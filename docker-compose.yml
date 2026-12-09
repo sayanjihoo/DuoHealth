@@ -1,0 +1,24 @@
+# Demo stack: mock MyDoc (two synthetic clinics) + gateway. `docker compose up --build`
+# Secrets come from .env (copy .env.example and generate JWT_SECRET / CLINIC_TOKEN_ENC_KEY).
+services:
+  mock:
+    build: { context: ., target: mock }
+    environment:
+      MOCK_PORT: 4010
+      MOCK_PUBLIC_URL: ${MOCK_PUBLIC_URL:-http://localhost:4010}
+      MOCK_TOKEN_ALPHA: ${MOCK_TOKEN_ALPHA:-demo-subscriber-token-alpha}
+      MOCK_TOKEN_BETA: ${MOCK_TOKEN_BETA:-demo-subscriber-token-beta}
+      MOCK_ENFORCE_RATE_LIMIT: ${MOCK_ENFORCE_RATE_LIMIT:-false}
+    ports: ["4010:4010"]
+    restart: unless-stopped
+
+  gateway:
+    build: { context: ., target: gateway }
+    env_file: .env
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      MOCK_MYDOC_URL: http://mock:4010/api
+      DEMO_SEED_CLINICS: "true"
+    ports: ["8080:8080"]
+    depends_on: [mock]
+    restart: unless-stopped
