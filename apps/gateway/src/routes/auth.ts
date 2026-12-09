@@ -192,22 +192,20 @@ export function registerAuthRoutes(app: FastifyInstance, deps: GatewayDeps): voi
 }
 
 export function registerLogoutRoute(app: FastifyInstance, deps: GatewayDeps): void {
-  app
-    .withTypeProvider<ZodTypeProvider>()
-    .post(
-      "/v1/auth/logout",
-      {
-        schema: {
-          tags: ["auth"],
-          summary: "Выйти и отозвать сессию",
-          security: [{ bearerAuth: [] }],
-        },
+  app.withTypeProvider<ZodTypeProvider>().post(
+    "/v1/auth/logout",
+    {
+      schema: {
+        tags: ["auth"],
+        summary: "Выйти и отозвать сессию",
+        security: [{ bearerAuth: [] }],
       },
-      async (req, reply) => {
-        const auth = req.auth!;
-        await deps.sessions.revoke(auth.session.id);
-        await audit(deps, auth, "auth.logout");
-        return reply.code(204).send();
-      },
-    );
+    },
+    async (req, reply) => {
+      const auth = req.auth!;
+      await deps.sessions.revoke(auth.session.id);
+      await audit(deps, auth, "auth.logout");
+      return reply.code(204).send();
+    },
+  );
 }

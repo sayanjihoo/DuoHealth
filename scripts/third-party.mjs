@@ -31,10 +31,18 @@ for (const ws of workspaces) {
         meta = JSON.parse(readFileSync(require.resolve(`${name}/package.json`), "utf8"));
       } catch {
         const dir = join(root, "node_modules", name, "package.json");
-        meta = existsSync(dir) ? JSON.parse(readFileSync(dir, "utf8")) : { version: "?", license: "?" };
+        meta = existsSync(dir)
+          ? JSON.parse(readFileSync(dir, "utf8"))
+          : { version: "?", license: "?" };
       }
       const license = typeof meta.license === "string" ? meta.license : (meta.license?.type ?? "?");
-      const entry = deps.get(name) ?? { name, version: meta.version, license, kind, usedBy: new Set() };
+      const entry = deps.get(name) ?? {
+        name,
+        version: meta.version,
+        license,
+        kind,
+        usedBy: new Set(),
+      };
       entry.usedBy.add(pkg.name);
       if (kind === "runtime") entry.kind = "runtime";
       deps.set(name, entry);
@@ -65,6 +73,8 @@ const md = [
 writeFileSync(join(root, "THIRD_PARTY.md"), md);
 console.log(`THIRD_PARTY.md: ${rows.length} packages`);
 if (bad.length) {
-  console.error(`Licences outside the allowed list:\n${bad.map((b) => `  ${b.name}: ${b.license}`).join("\n")}`);
+  console.error(
+    `Licences outside the allowed list:\n${bad.map((b) => `  ${b.name}: ${b.license}`).join("\n")}`,
+  );
   process.exit(1);
 }
