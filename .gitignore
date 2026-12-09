@@ -28,3 +28,5 @@ web-build/
 # local data
 *.sqlite
 .data/
+apps/mobile/dist/
+apps/mobile/.env
