@@ -1,0 +1,21 @@
+{
+  "name": "@mydoc/mydoc-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typed client for the existing MyDoc API (api.my-doc.kz): envelope, pagination, per-clinic rate limiter, error mapping",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mydoc/shared": "workspace:*",
+    "bottleneck": "^2.19.5",
+    "zod": "^4.6.7"
+  }
+}
