@@ -1,0 +1,26 @@
+import { buildGateway } from "./app";
+import { loadConfig } from "./config";
+
+const config = loadConfig();
+const { app, deps } = await buildGateway({ config });
+
+await app.listen({ host: config.host, port: config.port });
+app.log.info(
+  {
+    authProvider: config.authProvider,
+    storage: deps.storage.kind,
+    minTimeMs: config.mydocMinTimeMs,
+  },
+  `Gateway ready · Swagger UI: http://localhost:${config.port}/docs`,
+);
+
+// Warm reference data with background priority; failures are fine (lazy load later).
+void deps.registry
+  .warmUp()
+  .catch((error: unknown) => app.log.warn({ err: error }, "warm-up failed"));
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    void app.close().then(() => process.exit(0));
+  });
+}

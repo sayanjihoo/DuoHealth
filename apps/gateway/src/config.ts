@@ -1,0 +1,120 @@
+import { z } from "zod";
+
+const bool = z
+  .enum(["true", "false", "1", "0"])
+  .default("false")
+  .transform((v) => v === "true" || v === "1");
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  GATEWAY_HOST: z.string().default("0.0.0.0"),
+  GATEWAY_PORT: z.coerce.number().int().default(8080),
+  PORT: z.coerce.number().int().optional(),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  CORS_ORIGINS: z.string().default(""),
+
+  AUTH_PROVIDER: z.enum(["demo", "mydoc"]).default("demo"),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).default(30),
+  CLINIC_TOKEN_ENC_KEY: z
+    .string()
+    .refine(
+      (v) => Buffer.from(v, "base64").length === 32,
+      "CLINIC_TOKEN_ENC_KEY must be 32 bytes in base64",
+    ),
+  ADMIN_API_KEY: z.string().default(""),
+  /** Login attempts per minute per IP + phone */
+  LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(10),
+
+  MYDOC_MIN_TIME_MS: z.coerce.number().int().min(0).default(2000),
+  MYDOC_TIMEOUT_MS: z.coerce.number().int().min(1000).default(10_000),
+
+  STORAGE: z.enum(["memory", "postgres"]).default("memory"),
+  DATABASE_URL: z.string().optional(),
+  /** JSON file with clinics added by `pnpm clinic:add` (used with STORAGE=memory). */
+  CLINICS_FILE: z.string().optional(),
+
+  DEMO_SEED_CLINICS: bool,
+  MOCK_MYDOC_URL: z.string().url().default("http://localhost:4010/api"),
+  MOCK_TOKEN_ALPHA: z.string().default("demo-subscriber-token-alpha"),
+  MOCK_TOKEN_BETA: z.string().default("demo-subscriber-token-beta"),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+export interface GatewayConfig {
+  env: Env["NODE_ENV"];
+  host: string;
+  port: number;
+  logLevel: Env["LOG_LEVEL"];
+  corsOrigins: string[];
+  authProvider: Env["AUTH_PROVIDER"];
+  jwtSecret: string;
+  accessTokenTtlSec: number;
+  refreshTokenTtlDays: number;
+  clinicTokenKey: Buffer;
+  adminApiKey: string;
+  loginRateLimitPerMin: number;
+  mydocMinTimeMs: number;
+  mydocTimeoutMs: number;
+  storage: Env["STORAGE"];
+  databaseUrl: string | undefined;
+  clinicsFile: string | undefined;
+  demoSeedClinics: boolean;
+  mock: { url: string; tokens: { alpha: string; beta: string } };
+  version: string;
+}
+
+const WEAK_SECRETS = ["change-me", "AAAAAAAAAAAAAAAA"];
+
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConfig {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Invalid gateway configuration: ${issues}`);
+  }
+  const env = parsed.data;
+  const key = Buffer.from(env.CLINIC_TOKEN_ENC_KEY, "base64");
+
+  if (env.NODE_ENV === "production") {
+    if (WEAK_SECRETS.some((w) => env.JWT_SECRET.includes(w))) {
+      throw new Error("JWT_SECRET is a placeholder — generate one with `openssl rand -base64 48`");
+    }
+    if (key.every((b) => b === 0)) {
+      throw new Error(
+        "CLINIC_TOKEN_ENC_KEY is a placeholder — generate one with `openssl rand -base64 32`",
+      );
+    }
+    if (env.STORAGE === "postgres" && !env.DATABASE_URL)
+      throw new Error("DATABASE_URL is required");
+  }
+
+  return {
+    env: env.NODE_ENV,
+    host: env.GATEWAY_HOST,
+    port: env.PORT ?? env.GATEWAY_PORT,
+    logLevel: env.LOG_LEVEL,
+    corsOrigins: env.CORS_ORIGINS.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    authProvider: env.AUTH_PROVIDER,
+    jwtSecret: env.JWT_SECRET,
+    accessTokenTtlSec: env.ACCESS_TOKEN_TTL_SEC,
+    refreshTokenTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
+    clinicTokenKey: key,
+    adminApiKey: env.ADMIN_API_KEY,
+    loginRateLimitPerMin: env.LOGIN_RATE_LIMIT_PER_MIN,
+    mydocMinTimeMs: env.MYDOC_MIN_TIME_MS,
+    mydocTimeoutMs: env.MYDOC_TIMEOUT_MS,
+    storage: env.STORAGE,
+    databaseUrl: env.DATABASE_URL,
+    clinicsFile: env.CLINICS_FILE,
+    demoSeedClinics: env.DEMO_SEED_CLINICS,
+    mock: {
+      url: env.MOCK_MYDOC_URL,
+      tokens: { alpha: env.MOCK_TOKEN_ALPHA, beta: env.MOCK_TOKEN_BETA },
+    },
+    version: process.env.npm_package_version ?? "0.1.0",
+  };
+}

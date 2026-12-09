@@ -1,0 +1,74 @@
+import { buildMockApp } from "@mydoc/mock-mydoc";
+import { createInjectFetch } from "@mydoc/mock-mydoc/testing";
+import type { AuthResponse } from "@mydoc/shared";
+import { buildGateway } from "../app";
+import { loadConfig } from "../config";
+
+export const TEST_TOKENS = { alpha: "test-token-alpha", beta: "test-token-beta" };
+export const ADMIN_KEY = "test-admin-key-0123456789";
+
+export const PHONES = {
+  p1: "+7 700 000 00 01",
+  p2: "+7 700 000 00 02",
+  d1: "+7 700 000 01 01",
+  d2: "+7 700 000 01 02",
+  d3: "+7 700 000 01 03",
+};
+
+export function testConfig(overrides: Record<string, string> = {}) {
+  return loadConfig({
+    NODE_ENV: "test",
+    LOG_LEVEL: "silent",
+    JWT_SECRET: "test-secret-that-is-long-enough-0123456789",
+    CLINIC_TOKEN_ENC_KEY: Buffer.alloc(32, 7).toString("base64"),
+    MYDOC_MIN_TIME_MS: "0",
+    DEMO_SEED_CLINICS: "true",
+    MOCK_MYDOC_URL: "http://mock.test/api",
+    MOCK_TOKEN_ALPHA: TEST_TOKENS.alpha,
+    MOCK_TOKEN_BETA: TEST_TOKENS.beta,
+    ADMIN_API_KEY: ADMIN_KEY,
+    LOGIN_RATE_LIMIT_PER_MIN: "1000",
+    ...overrides,
+  });
+}
+
+/** Gateway + mock MyDoc wired through inject(): no ports, no network. */
+export async function createHarness(
+  options: { wrapFetch?: (f: typeof fetch) => typeof fetch; config?: Record<string, string> } = {},
+) {
+  const mock = buildMockApp({ tokens: TEST_TOKENS, publicBaseUrl: "http://mock.test" });
+  await mock.ready();
+  const baseFetch = createInjectFetch(mock);
+  const mydocFetch = options.wrapFetch ? options.wrapFetch(baseFetch) : baseFetch;
+  const { app, deps } = await buildGateway({
+    config: testConfig(options.config),
+    mydocFetch,
+    logger: false,
+  });
+  await app.ready();
+
+  const login = async (kind: "patient" | "doctor", phone: string, password = "demo1234") => {
+    const res = await app.inject({
+      method: "POST",
+      url: `/v1/auth/${kind}/login`,
+      payload: { phone, password },
+    });
+    if (res.statusCode !== 200) throw new Error(`login failed ${res.statusCode}: ${res.body}`);
+    return res.json() as AuthResponse;
+  };
+
+  const get = (url: string, token: string) =>
+    app.inject({ method: "GET", url, headers: { authorization: `Bearer ${token}` } });
+
+  return {
+    app,
+    deps,
+    mock,
+    login,
+    get,
+    close: async () => {
+      await app.close();
+      await mock.close();
+    },
+  };
+}

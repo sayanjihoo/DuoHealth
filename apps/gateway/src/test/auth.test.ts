@@ -1,0 +1,319 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  ApiErrorSchema,
+  AuthResponseSchema,
+  ClinicsResponseSchema,
+  HealthResponseSchema,
+  MeSchema,
+  type AuthResponse,
+} from "@mydoc/shared";
+import { ADMIN_KEY, createHarness, PHONES, TEST_TOKENS } from "./harness";
+
+let h: Awaited<ReturnType<typeof createHarness>>;
+
+beforeAll(async () => {
+  h = await createHarness();
+});
+afterAll(async () => {
+  await h.close();
+});
+
+const clinicIds = (body: unknown) => ClinicsResponseSchema.parse(body).clinics.map((c) => c.id);
+
+describe("meta", () => {
+  it("reports health and per-clinic capabilities", async () => {
+    const health = await h.app.inject({ url: "/health" });
+    expect(HealthResponseSchema.parse(health.json())).toMatchObject({
+      status: "ok",
+      authProvider: "demo",
+    });
+    const caps = await h.app.inject({ url: "/v1/meta/capabilities" });
+    expect(caps.json().clinics.alpha).toMatchObject({
+      booking: "live",
+      protocols: "demo",
+      bonuses: "unavailable",
+    });
+  });
+
+  it("publishes the OpenAPI document of our API", async () => {
+    const res = await h.app.inject({ url: "/docs/json" });
+    expect(res.statusCode).toBe(200);
+    expect(Object.keys(res.json().paths)).toEqual(
+      expect.arrayContaining(["/v1/auth/patient/login", "/v1/me", "/v1/clinics"]),
+    );
+  });
+});
+
+describe("patient login (ТЗ 2.1, 2.4, 3.1)", () => {
+  it("logs in by phone + password and links existing cards by IIN in every clinic", async () => {
+    const auth = await h.login("patient", PHONES.p1);
+    AuthResponseSchema.parse(auth);
+    expect(auth.me.roles).toEqual(["patient"]);
+    expect(auth.me.memberships.map((m) => m.clinicId).sort()).toEqual(["alpha", "beta"]);
+    expect(auth.me.phoneMasked).toBe("+7 700 ••• •• 01");
+    expect(JSON.stringify(auth)).not.toContain("000000000101");
+  });
+
+  it("shows only clinics with the patient's card for records, all clinics for booking", async () => {
+    const p2 = await h.login("patient", PHONES.p2);
+    expect(
+      clinicIds((await h.get("/v1/clinics?purpose=records", p2.tokens.accessToken)).json()),
+    ).toEqual(["alpha"]);
+    expect(
+      clinicIds((await h.get("/v1/clinics?purpose=booking", p2.tokens.accessToken)).json()).sort(),
+    ).toEqual(["alpha", "beta"]);
+  });
+
+  it("returns branches with addresses from the registry", async () => {
+    const p1 = await h.login("patient", PHONES.p1);
+    const { clinics } = ClinicsResponseSchema.parse(
+      (await h.get("/v1/clinics", p1.tokens.accessToken)).json(),
+    );
+    const alpha = clinics.find((c) => c.id === "alpha")!;
+    expect(alpha.source).toBe("mock");
+    expect(alpha.branches.map((b) => b.shortName)).toEqual(["Центр", "Северный"]);
+    expect(alpha.branches[0]!.address).toContain("демо-адрес");
+  });
+
+  it("gives the same answer for a wrong password and an unknown phone", async () => {
+    const wrong = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/patient/login",
+      payload: { phone: PHONES.p1, password: "nope" },
+    });
+    const unknown = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/patient/login",
+      payload: { phone: "+7 701 111 11 11", password: "demo1234" },
+    });
+    expect(wrong.statusCode).toBe(401);
+    expect(unknown.statusCode).toBe(401);
+    expect(ApiErrorSchema.parse(wrong.json()).error.message).toBe(unknown.json().error.message);
+  });
+
+  it("refuses patient login for a doctor-only account", async () => {
+    const res = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/patient/login",
+      payload: { phone: PHONES.d1, password: "demo1234" },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("validates the request body with field errors", async () => {
+    const res = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/patient/login",
+      payload: { phone: "1" },
+    });
+    expect(res.statusCode).toBe(400);
+    const body = ApiErrorSchema.parse(res.json());
+    expect(body.error.code).toBe("VALIDATION");
+    expect(Object.keys(body.error.fields ?? {})).toEqual(
+      expect.arrayContaining(["phone", "password"]),
+    );
+  });
+});
+
+describe("doctor login and clinic isolation (ТЗ 2.2, 3.2, 11.3)", () => {
+  it("sees only clinics where access was granted", async () => {
+    const d1 = await h.login("doctor", PHONES.d1);
+    expect(d1.me.roles).toEqual(["doctor"]);
+    expect(clinicIds((await h.get("/v1/clinics", d1.tokens.accessToken)).json())).toEqual([
+      "alpha",
+    ]);
+    const d3 = await h.login("doctor", PHONES.d3);
+    expect(clinicIds((await h.get("/v1/clinics", d3.tokens.accessToken)).json())).toEqual(["beta"]);
+  });
+
+  it("logs in with a one-time code only after it was requested", async () => {
+    const verify = (code: string) =>
+      h.app.inject({
+        method: "POST",
+        url: "/v1/auth/doctor/otp/verify",
+        payload: { phone: PHONES.d1, code },
+      });
+    expect((await verify("000000")).statusCode).toBe(401);
+    const requested = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/doctor/otp/request",
+      payload: { phone: PHONES.d1 },
+    });
+    expect(requested.json()).toMatchObject({ sent: true, channel: "whatsapp" });
+    expect(requested.json().demoHint).toContain("000000");
+    expect((await verify("123456")).statusCode).toBe(401);
+    const ok = await verify("000000");
+    expect(ok.statusCode).toBe(200);
+    expect((ok.json() as AuthResponse).me.activeRole).toBe("doctor");
+    expect((await verify("000000")).statusCode).toBe(401);
+  });
+
+  it("answers an OTP request identically for unknown phones", async () => {
+    const res = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/doctor/otp/request",
+      payload: { phone: "+7 701 222 22 22" },
+    });
+    expect(res.statusCode).toBe(200);
+  });
+});
+
+describe("two roles (ТЗ 2.3)", () => {
+  it("switches roles without leaking memberships of the other role", async () => {
+    const d2 = await h.login("doctor", PHONES.d2);
+    expect(d2.me.roles.sort()).toEqual(["doctor", "patient"]);
+    expect(d2.me.memberships.map((m) => m.clinicId).sort()).toEqual(["alpha", "beta"]);
+
+    const switched = await h.app.inject({
+      method: "POST",
+      url: "/v1/me/active-role",
+      headers: { authorization: `Bearer ${d2.tokens.accessToken}` },
+      payload: { role: "patient" },
+    });
+    const asPatient = AuthResponseSchema.parse(switched.json());
+    expect(asPatient.me.activeRole).toBe("patient");
+    expect(asPatient.me.memberships.map((m) => `${m.role}:${m.clinicId}`)).toEqual([
+      "patient:alpha",
+    ]);
+
+    // The token minted for the doctor role no longer works after the switch.
+    expect((await h.get("/v1/me", d2.tokens.accessToken)).statusCode).toBe(401);
+    expect(
+      MeSchema.parse((await h.get("/v1/me", asPatient.tokens.accessToken)).json()).activeRole,
+    ).toBe("patient");
+  });
+
+  it("never grants a role that was not proven at login", async () => {
+    const p1 = await h.login("patient", PHONES.p1);
+    const res = await h.app.inject({
+      method: "POST",
+      url: "/v1/me/active-role",
+      headers: { authorization: `Bearer ${p1.tokens.accessToken}` },
+      payload: { role: "doctor" },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+});
+
+describe("sessions (ТЗ 10.4, 10.7)", () => {
+  it("rejects requests without a token", async () => {
+    const res = await h.app.inject({ url: "/v1/me" });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("rotates refresh tokens and revokes the session on reuse", async () => {
+    const p1 = await h.login("patient", PHONES.p1);
+    const refresh = (token: string) =>
+      h.app.inject({ method: "POST", url: "/v1/auth/refresh", payload: { refreshToken: token } });
+    const first = await refresh(p1.tokens.refreshToken);
+    expect(first.statusCode).toBe(200);
+    const next = first.json().tokens;
+    expect(next.refreshToken).not.toBe(p1.tokens.refreshToken);
+
+    expect((await refresh(p1.tokens.refreshToken)).statusCode).toBe(401);
+    expect((await h.get("/v1/me", next.accessToken)).statusCode).toBe(401);
+    expect((await refresh(next.refreshToken)).statusCode).toBe(401);
+  });
+
+  it("logs out immediately", async () => {
+    const p2 = await h.login("patient", PHONES.p2);
+    const out = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/logout",
+      headers: { authorization: `Bearer ${p2.tokens.accessToken}` },
+    });
+    expect(out.statusCode).toBe(204);
+    expect((await h.get("/v1/me", p2.tokens.accessToken)).statusCode).toBe(401);
+  });
+
+  it("records consent to personal data processing", async () => {
+    const p2 = await h.login("patient", PHONES.p2);
+    const res = await h.app.inject({
+      method: "POST",
+      url: "/v1/me/consent",
+      headers: { authorization: `Bearer ${p2.tokens.accessToken}` },
+      payload: { version: "2026-12-10" },
+    });
+    expect(MeSchema.parse(res.json()).consentAcceptedAt).not.toBeNull();
+  });
+});
+
+describe("resilience", () => {
+  it("still logs the patient in when one clinic's MyDoc is down", async () => {
+    const harness = await createHarness({
+      wrapFetch: (inner) =>
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          const auth = new Headers(init?.headers).get("authorization");
+          if (auth === TEST_TOKENS.beta) throw new TypeError("fetch failed");
+          return inner(input, init);
+        }) as typeof fetch,
+    });
+    try {
+      const p1 = await harness.login("patient", PHONES.p1);
+      expect(p1.me.memberships.map((m) => m.clinicId)).toEqual(["alpha"]);
+    } finally {
+      await harness.close();
+    }
+  });
+
+  it("limits login attempts per IP and phone", async () => {
+    const harness = await createHarness({ config: { LOGIN_RATE_LIMIT_PER_MIN: "10" } });
+    try {
+      let last = 0;
+      for (let i = 0; i < 11; i += 1) {
+        last = (
+          await harness.app.inject({
+            method: "POST",
+            url: "/v1/auth/doctor/login",
+            payload: { phone: PHONES.d1, password: "wrong" },
+          })
+        ).statusCode;
+      }
+      expect(last).toBe(429);
+      // Another phone from the same IP is not blocked.
+      const other = await harness.app.inject({
+        method: "POST",
+        url: "/v1/auth/doctor/login",
+        payload: { phone: PHONES.d3, password: "demo1234" },
+      });
+      expect(other.statusCode).toBe(200);
+    } finally {
+      await harness.close();
+    }
+  });
+});
+
+describe("clinic onboarding without a release (ТЗ 1.2)", () => {
+  const add = (key: string | undefined, token = TEST_TOKENS.alpha) =>
+    h.app.inject({
+      method: "POST",
+      url: "/v1/admin/clinics",
+      headers: key ? { "x-admin-key": key } : {},
+      payload: { id: "gamma", name: "Клиника Гамма", baseUrl: "http://mock.test/api", token },
+    });
+
+  it("requires the admin key", async () => {
+    expect((await add(undefined)).statusCode).toBe(403);
+    expect((await add("wrong-key")).statusCode).toBe(403);
+  });
+
+  it("rejects a token MyDoc does not accept", async () => {
+    const res = await add(ADMIN_KEY, "not-a-real-token");
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("connects a clinic at runtime and keeps the token out of every response", async () => {
+    const res = await add(ADMIN_KEY);
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({
+      clinic: { id: "gamma", source: "mydoc" },
+      branchesFound: 2,
+    });
+    expect(res.body).not.toContain(TEST_TOKENS.alpha);
+    const caps = await h.app.inject({ url: "/v1/meta/capabilities" });
+    expect(Object.keys(caps.json().clinics).sort()).toEqual(["alpha", "beta", "gamma"]);
+    const stored = await h.deps.storage.clinics.get("gamma");
+    expect(stored?.encryptedToken).not.toContain(TEST_TOKENS.alpha);
+  });
+});

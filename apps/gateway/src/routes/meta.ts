@@ -1,0 +1,43 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { CapabilitiesResponseSchema, HealthResponseSchema } from "@mydoc/shared";
+import type { GatewayDeps } from "../http/context";
+
+const startedAt = Date.now();
+
+export function registerMetaRoutes(app: FastifyInstance, deps: GatewayDeps): void {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+
+  r.get(
+    "/health",
+    {
+      schema: {
+        tags: ["meta"],
+        summary: "Проверка работоспособности",
+        response: { 200: HealthResponseSchema },
+      },
+    },
+    async () => ({
+      status: "ok" as const,
+      version: deps.config.version,
+      uptimeSec: Math.round((Date.now() - startedAt) / 1000),
+      authProvider: deps.config.authProvider,
+      storage: deps.storage.kind,
+    }),
+  );
+
+  r.get(
+    "/v1/meta/capabilities",
+    {
+      schema: {
+        tags: ["meta"],
+        summary: "Режим каждой группы операций по клиникам: live / demo / unavailable",
+        response: { 200: CapabilitiesResponseSchema },
+      },
+    },
+    async () => ({
+      authProvider: deps.config.authProvider,
+      clinics: Object.fromEntries((await deps.registry.list()).map((c) => [c.id, c.capabilities])),
+    }),
+  );
+}

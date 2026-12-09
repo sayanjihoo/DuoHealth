@@ -1,0 +1,110 @@
+import type { FastifyRequest } from "fastify";
+import { AppError, type CapabilityMap, type Me, type Role } from "@mydoc/shared";
+import { maskPhone } from "@mydoc/shared";
+import type { AuthProvider } from "../auth/provider";
+import type { AuthContext, SessionService } from "../auth/sessions";
+import type { ClinicRegistry } from "../clinics/registry";
+import type { GatewayConfig } from "../config";
+import type { MembershipRecord, Storage } from "../storage/types";
+
+export interface GatewayDeps {
+  config: GatewayConfig;
+  storage: Storage;
+  registry: ClinicRegistry;
+  sessions: SessionService;
+  authProvider: AuthProvider;
+}
+
+declare module "fastify" {
+  interface FastifyRequest {
+    auth: AuthContext | null;
+  }
+}
+
+/** Capability modes of a real MyDoc clinic with today's API (ТЗ п. 9.1 vs api.my-doc.kz). */
+export const LIVE_CLINIC_CAPABILITIES: CapabilityMap = {
+  auth: "unavailable",
+  booking: "live",
+  records: "live",
+  protocols: "unavailable",
+  documents: "unavailable",
+  labResults: "unavailable",
+  media: "unavailable",
+  bonuses: "unavailable",
+  payments: "live",
+  onlinePayment: "unavailable",
+  events: "live",
+};
+
+/** Synthetic demo clinics: documented methods go to the mock, missing ones to /x-proposed. */
+export const DEMO_CLINIC_CAPABILITIES: CapabilityMap = {
+  ...LIVE_CLINIC_CAPABILITIES,
+  auth: "demo",
+  protocols: "demo",
+};
+
+/** Returns the authenticated context; route must be behind the auth guard. */
+export function authOf(req: FastifyRequest): AuthContext {
+  if (!req.auth) throw new AppError("UNAUTHORIZED");
+  return req.auth;
+}
+
+export function requireRole(req: FastifyRequest, role: Role): AuthContext {
+  const auth = authOf(req);
+  if (auth.role !== role) throw new AppError("FORBIDDEN", "Действие недоступно в текущей роли.");
+  return auth;
+}
+
+/**
+ * The membership of the active role in a clinic, or FORBIDDEN. MyDoc ids (patient, doctor) are
+ * always taken from here — never from the request.
+ */
+export async function membershipOf(
+  deps: GatewayDeps,
+  auth: AuthContext,
+  clinicId: string,
+): Promise<MembershipRecord> {
+  const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
+  const membership = memberships.find((m) => m.clinicId === clinicId);
+  if (!membership) throw new AppError("FORBIDDEN", "Нет доступа к данным этой клиники.");
+  return membership;
+}
+
+export async function buildMe(deps: GatewayDeps, auth: AuthContext): Promise<Me> {
+  const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
+  const clinics = new Map((await deps.registry.list()).map((c) => [c.id, c]));
+  return {
+    userId: auth.user.id,
+    displayName: auth.user.displayName,
+    phoneMasked: maskPhone(auth.user.phone),
+    roles: auth.session.roles,
+    activeRole: auth.role,
+    memberships: memberships
+      .filter((m) => clinics.has(m.clinicId))
+      .map((m) => ({
+        clinicId: m.clinicId,
+        clinicName: clinics.get(m.clinicId)!.name,
+        role: m.role,
+        branchIds: m.branchIds,
+      })),
+    consentAcceptedAt: auth.user.consentAcceptedAt?.toISOString() ?? null,
+    demo: deps.config.authProvider === "demo",
+  };
+}
+
+export async function audit(
+  deps: GatewayDeps,
+  auth: AuthContext | null,
+  action: string,
+  extra: { clinicId?: string; entity?: string; entityId?: string | number } = {},
+): Promise<void> {
+  await deps.storage.audit.append({
+    userId: auth?.user.id ?? null,
+    role: auth?.role ?? null,
+    action,
+    clinicId: extra.clinicId ?? null,
+    entity: extra.entity ?? null,
+    entityId: extra.entityId === undefined ? null : String(extra.entityId),
+    at: new Date(),
+  });
+}

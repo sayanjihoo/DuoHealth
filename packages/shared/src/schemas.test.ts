@@ -35,7 +35,14 @@ describe("api schemas", () => {
 
   it("requires a mode for every capability of a clinic", () => {
     const capabilities = Object.fromEntries(CAPABILITIES.map((c) => [c, "demo"]));
-    const clinic = { id: "alpha", name: "Альфа", city: null, branches: [], capabilities };
+    const clinic = {
+      id: "alpha",
+      name: "Альфа",
+      city: null,
+      source: "mock",
+      branches: [],
+      capabilities,
+    };
     expect(ClinicSchema.safeParse(clinic).success).toBe(true);
     const { booking: _omit, ...partial } = capabilities;
     expect(ClinicSchema.safeParse({ ...clinic, capabilities: partial }).success).toBe(false);

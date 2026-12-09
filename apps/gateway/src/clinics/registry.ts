@@ -1,0 +1,103 @@
+import { createClinicLimiter, MyDocClient, PRIORITY, type MyDocLogger } from "@mydoc/mydoc-client";
+import { AppError, type Branch, type Clinic } from "@mydoc/shared";
+import type { Bottleneck } from "@mydoc/mydoc-client";
+import { TtlCache } from "../lib/cache";
+import { decryptSecret } from "../lib/crypto";
+import type { ClinicRecord, Storage } from "../storage/types";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface RegistryOptions {
+  storage: Storage;
+  tokenKey: Buffer;
+  minTimeMs: number;
+  timeoutMs: number;
+  fetch?: typeof fetch;
+  logger?: MyDocLogger;
+}
+
+/**
+ * Registry of connected clinics. A new clinic is a new row (CLI or admin API) — no app release.
+ * Each clinic gets its own MyDoc client and its own limiter, because the 1 req / 2 s limit is
+ * per subscriber token.
+ */
+export class ClinicRegistry {
+  private readonly clients = new Map<string, { client: MyDocClient; limiter: Bottleneck }>();
+  private readonly branchCache = new TtlCache<Branch[]>(200);
+
+  constructor(private readonly options: RegistryOptions) {}
+
+  list(): Promise<ClinicRecord[]> {
+    return this.options.storage.clinics.list();
+  }
+
+  async get(id: string): Promise<ClinicRecord> {
+    const record = await this.options.storage.clinics.get(id);
+    if (!record) throw new AppError("NOT_FOUND", "Клиника не найдена.");
+    return record;
+  }
+
+  async client(id: string): Promise<MyDocClient> {
+    const existing = this.clients.get(id);
+    if (existing) return existing.client;
+    const record = await this.get(id);
+    const limiter = createClinicLimiter({ minTimeMs: this.options.minTimeMs });
+    const client = new MyDocClient({
+      baseUrl: record.baseUrl,
+      token: decryptSecret(record.encryptedToken, this.options.tokenKey),
+      clinicId: record.id,
+      limiter,
+      timeoutMs: this.options.timeoutMs,
+      ...(this.options.fetch ? { fetch: this.options.fetch } : {}),
+      ...(this.options.logger ? { logger: this.options.logger } : {}),
+    });
+    this.clients.set(id, { client, limiter });
+    return client;
+  }
+
+  /** Call after a clinic's token or URL changed. */
+  async invalidate(id: string): Promise<void> {
+    const entry = this.clients.get(id);
+    this.clients.delete(id);
+    this.branchCache.delete(`branches:${id}`);
+    await entry?.limiter.stop({ dropWaitingJobs: false }).catch(() => undefined);
+  }
+
+  /** Branches from MyDoc (cached 24 h) merged with addresses from the registry. */
+  async branches(id: string): Promise<Branch[]> {
+    const record = await this.get(id);
+    return this.branchCache.getOrLoad(`branches:${id}`, DAY_MS, async () => {
+      const client = await this.client(id);
+      const res = await client.branches({}, PRIORITY.normal);
+      return res.items.map((b) => ({
+        id: b.id,
+        name: b.name,
+        shortName: b.short_name,
+        address: record.branchesMeta[String(b.id)]?.address ?? null,
+      }));
+    });
+  }
+
+  /** Public view of a clinic for the app; never includes the token or base URL. */
+  async toPublic(record: ClinicRecord, branchIds: number[] = []): Promise<Clinic> {
+    const all = await this.branches(record.id);
+    return {
+      id: record.id,
+      name: record.name,
+      city: record.city,
+      source: record.source,
+      branches: branchIds.length ? all.filter((b) => branchIds.includes(b.id)) : all,
+      capabilities: record.capabilities,
+    };
+  }
+
+  /** Warm reference caches at startup with background priority. */
+  async warmUp(): Promise<void> {
+    const clinics = await this.list();
+    await Promise.allSettled(clinics.map((c) => this.branches(c.id)));
+  }
+
+  async close(): Promise<void> {
+    await Promise.allSettled([...this.clients.keys()].map((id) => this.invalidate(id)));
+  }
+}

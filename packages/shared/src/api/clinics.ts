@@ -37,10 +37,18 @@ export const BranchSchema = z.object({
 });
 export type Branch = z.infer<typeof BranchSchema>;
 
+/**
+ * Where the clinic's data really lives. "mock" = synthetic demo clinic served by apps/mock-mydoc:
+ * the app must say «демо-МИС», never «сохранено в MyDoc».
+ */
+export const ClinicSourceSchema = z.enum(["mydoc", "mock"]);
+export type ClinicSource = z.infer<typeof ClinicSourceSchema>;
+
 export const ClinicSchema = z.object({
   id: ClinicIdSchema,
   name: z.string(),
   city: z.string().nullable(),
+  source: ClinicSourceSchema,
   branches: z.array(BranchSchema),
   capabilities: CapabilityMapSchema,
 });

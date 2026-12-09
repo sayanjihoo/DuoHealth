@@ -1,0 +1,141 @@
+import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import Fastify, { type FastifyInstance } from "fastify";
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { AppError } from "@mydoc/shared";
+import { DemoAuthProvider, MyDocAuthProvider, type AuthProvider } from "./auth/provider";
+import { SessionService } from "./auth/sessions";
+import { ClinicRegistry } from "./clinics/registry";
+import type { GatewayConfig } from "./config";
+import { seedDemoAccounts, seedDemoClinics } from "./demo/seed";
+import type { GatewayDeps } from "./http/context";
+import { registerErrorHandling } from "./http/errors";
+import { registerAdminRoutes } from "./routes/admin";
+import { registerAuthRoutes, registerLogoutRoute } from "./routes/auth";
+import { registerClinicRoutes } from "./routes/clinics";
+import { registerMeRoutes } from "./routes/me";
+import { registerMetaRoutes } from "./routes/meta";
+import { createMemoryStorage } from "./storage/memory";
+import type { Storage } from "./storage/types";
+
+export interface BuildOptions {
+  config: GatewayConfig;
+  storage?: Storage;
+  /** Custom fetch for MyDoc calls (tests route it into the mock via inject). */
+  mydocFetch?: typeof fetch;
+  now?: () => number;
+  logger?: boolean;
+}
+
+/** Personal data and secrets never reach the logs. */
+const REDACT = [
+  "req.headers.authorization",
+  "req.headers.cookie",
+  'req.headers["x-admin-key"]',
+  "*.password",
+  "*.phone",
+  "*.iin",
+  "*.code",
+  "*.token",
+  "*.refreshToken",
+  "*.accessToken",
+  "*.fio",
+];
+
+export async function buildGateway(
+  options: BuildOptions,
+): Promise<{ app: FastifyInstance; deps: GatewayDeps }> {
+  const { config } = options;
+  const app = Fastify({
+    logger:
+      options.logger === false
+        ? false
+        : { level: config.logLevel, redact: { paths: REDACT, censor: "[redacted]" } },
+    trustProxy: true,
+    bodyLimit: 256 * 1024,
+  });
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  const storage = options.storage ?? createMemoryStorage({ clinicsFile: config.clinicsFile });
+  const registry = new ClinicRegistry({
+    storage,
+    tokenKey: config.clinicTokenKey,
+    minTimeMs: config.mydocMinTimeMs,
+    timeoutMs: config.mydocTimeoutMs,
+    ...(options.mydocFetch ? { fetch: options.mydocFetch } : {}),
+    logger: { debug: (o, m) => app.log.debug(o, m), warn: (o, m) => app.log.warn(o, m) },
+  });
+  const sessions = new SessionService({
+    storage,
+    jwtSecret: config.jwtSecret,
+    accessTokenTtlSec: config.accessTokenTtlSec,
+    refreshTokenTtlDays: config.refreshTokenTtlDays,
+    ...(options.now ? { now: options.now } : {}),
+  });
+  const authProvider: AuthProvider =
+    config.authProvider === "demo"
+      ? new DemoAuthProvider(storage, options.now)
+      : new MyDocAuthProvider();
+  const deps: GatewayDeps = { config, storage, registry, sessions, authProvider };
+
+  if (config.demoSeedClinics) await seedDemoClinics(storage, config);
+  if (config.authProvider === "demo") await seedDemoAccounts(storage);
+
+  registerErrorHandling(app);
+  await app.register(cors, {
+    origin: config.corsOrigins.length ? config.corsOrigins : false,
+    credentials: false,
+  });
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: () => new AppError("RATE_LIMITED"),
+  });
+  await app.register(swagger, {
+    openapi: {
+      info: {
+        title: "MyDoc Mobile Gateway API",
+        description:
+          "Тонкий шлюз между мобильным приложением MyDoc и существующим API MyDoc. Своей медицинской базы нет: " +
+          "данные идут транзитом из MyDoc, шлюз проверяет права и соблюдает лимит 1 запрос / 2 с на клинику.",
+        version: config.version,
+      },
+      components: {
+        securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },
+      },
+    },
+    transform: jsonSchemaTransform,
+  });
+  await app.register(swaggerUi, { routePrefix: "/docs" });
+
+  app.decorateRequest("auth", null);
+
+  // Public routes
+  registerMetaRoutes(app, deps);
+  registerAuthRoutes(app, deps);
+  registerAdminRoutes(app, deps, options.mydocFetch);
+
+  // Everything below requires a valid session.
+  await app.register(async (secured) => {
+    secured.addHook("onRequest", async (req) => {
+      const header = req.headers.authorization;
+      if (!header?.startsWith("Bearer ")) throw new AppError("UNAUTHORIZED");
+      req.auth = await sessions.authenticate(header.slice("Bearer ".length));
+    });
+    registerLogoutRoute(secured, deps);
+    registerMeRoutes(secured, deps);
+    registerClinicRoutes(secured, deps);
+  });
+
+  app.addHook("onClose", async () => {
+    await registry.close();
+  });
+
+  return { app, deps };
+}
