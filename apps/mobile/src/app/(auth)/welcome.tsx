@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
+import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { clinicAccents, colors, radius, space } from "@/theme/tokens";
 
 /**
@@ -45,6 +46,7 @@ export default function Welcome() {
       </View>
 
       <View style={styles.actions}>
+        <LanguageSwitch label={false} />
         <Button title={t("welcome.patient")} onPress={() => router.push("/patient-login")} />
         <Button
           title={t("welcome.doctor")}

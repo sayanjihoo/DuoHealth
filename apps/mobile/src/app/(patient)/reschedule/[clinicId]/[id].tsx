@@ -12,6 +12,7 @@ import { isApiError } from "@/lib/api";
 import { formatDayLong } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /** Same doctor and services, new day and time (PATCH /appointments/{id}). */
 export default function Reschedule() {
@@ -37,8 +38,8 @@ export default function Reschedule() {
     return (
       <Screen topInset={false}>
         <EmptyState
-          title="Запись не найдена"
-          action={{ title: "Назад", onPress: () => router.back() }}
+          title={tr("Запись не найдена")}
+          action={{ title: tr("Назад"), onPress: () => router.back() }}
         />
       </Screen>
     );
@@ -51,10 +52,13 @@ export default function Reschedule() {
         <Notice
           tone="success"
           icon="checkmark-circle-outline"
-          title="Запись перенесена"
-          body={`Теперь: ${formatDayLong(moved.day)}, ${moved.timeFrom}. Изменение сохранено в МИС клиники.`}
+          title={tr("Запись перенесена")}
+          body={tr("Теперь: {{v0}}, {{timeFrom}}. Изменение сохранено в МИС клиники.", {
+            v0: formatDayLong(moved.day),
+            timeFrom: moved.timeFrom,
+          })}
         />
-        <Button title="Готово" onPress={() => router.back()} />
+        <Button title={tr("Готово")} onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -65,7 +69,7 @@ export default function Reschedule() {
     <Screen topInset={false}>
       <Card accent={accentOf(a.place.clinicId)}>
         <AppText variant="caption" tone="muted">
-          Сейчас
+          {tr("Сейчас")}
         </AppText>
         <AppText variant="bodyStrong">
           {formatDayLong(a.day)}, {a.timeFrom}
@@ -75,7 +79,7 @@ export default function Reschedule() {
         </AppText>
       </Card>
 
-      <AppText variant="title3">Новое время</AppText>
+      <AppText variant="title3">{tr("Новое время")}</AppText>
       <SlotPicker
         clinicId={a.place.clinicId}
         branchId={a.place.branchId}
@@ -99,7 +103,7 @@ export default function Reschedule() {
 
       <View style={styles.footer}>
         <Button
-          title={time && day ? `Перенести на ${time}` : "Выберите время"}
+          title={time && day ? tr("Перенести на {{time}}", { time }) : tr("Выберите время")}
           disabled={!time || !day || slotGone}
           loading={move.isPending}
           onPress={() => day && time && move.mutate({ day, time })}

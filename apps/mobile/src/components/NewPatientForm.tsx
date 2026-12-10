@@ -6,6 +6,7 @@ import { colors, radius, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { Field, PhoneField } from "./Field";
 import { Segmented } from "./Segmented";
+import { tr } from "@/i18n/tr";
 
 export interface NewPatientDraft {
   fullName: string;
@@ -60,11 +61,11 @@ export function validatePatient(
 ): { patient: NewPatient } | { errors: Errors } {
   const errors: Errors = {};
   const birthDate = birthDateToIso(draft.birthDate);
-  if (!birthDate) errors.birthDate = "Дата рождения в формате ДД.ММ.ГГГГ";
-  if (!draft.sex) errors.sex = "Укажите пол";
+  if (!birthDate) errors.birthDate = tr("Дата рождения в формате ДД.ММ.ГГГГ");
+  if (!draft.sex) errors.sex = tr("Укажите пол");
   if (draft.phone.length > 0 && draft.phone.length !== 10)
-    errors.phone = "Номер полностью: +7 и 10 цифр";
-  if (!draft.phone && !loginPhone) errors.phone = "Укажите номер WhatsApp";
+    errors.phone = tr("Номер полностью: +7 и 10 цифр");
+  if (!draft.phone && !loginPhone) errors.phone = tr("Укажите номер WhatsApp");
   const parsed = NewPatientSchema.safeParse({
     fullName: draft.fullName,
     birthDate: birthDate ?? "0000-00-00",
@@ -78,7 +79,7 @@ export function validatePatient(
     for (const issue of parsed.error.issues) {
       const field = issue.path[0] as keyof NewPatientDraft;
       if (field === "birthDate" || field === "sex") continue;
-      errors[field] ??= issue.message;
+      errors[field] ??= tr(issue.message);
     }
   }
   if (Object.keys(errors).length || !parsed.success) return { errors };
@@ -108,37 +109,38 @@ export function NewPatientForm({
   return (
     <View style={styles.form}>
       <AppText variant="caption" tone="muted">
-        В этой клинике у вас ещё нет карточки. Клиника заведёт её по этим данным; если карточка с
-        таким ИИН уже есть, запись добавится в неё, а данные в ней не изменятся.
+        {tr(
+          "В этой клинике у вас ещё нет карточки. Клиника заведёт её по этим данным; если карточка с таким ИИН уже есть, запись добавится в неё, а данные в ней не изменятся.",
+        )}
       </AppText>
       <Field
-        label="Фамилия, имя, отчество"
+        label={tr("Фамилия, имя, отчество")}
         value={value.fullName}
         onChangeText={(t) => set("fullName", t)}
         autoCapitalize="words"
         autoComplete="name"
         textContentType="name"
-        placeholder="Иванова Анна Сергеевна"
+        placeholder={tr("Иванова Анна Сергеевна")}
         error={errors.fullName}
       />
       <Field
-        label="Дата рождения"
+        label={tr("Дата рождения")}
         value={value.birthDate}
         onChangeText={(t) => set("birthDate", maskBirthDate(t))}
         keyboardType="number-pad"
-        placeholder="ДД.ММ.ГГГГ"
+        placeholder={tr("ДД.ММ.ГГГГ")}
         maxLength={10}
         error={errors.birthDate}
       />
       <View style={styles.group}>
         <AppText variant="label" tone="muted">
-          Пол
+          {tr("Пол")}
         </AppText>
         <Segmented
           value={value.sex ?? ("" as "female")}
           options={[
-            { value: "female", label: "Женский" },
-            { value: "male", label: "Мужской" },
+            { value: "female", label: tr("Женский") },
+            { value: "male", label: tr("Мужской") },
           ]}
           onChange={(v) => set("sex", v)}
         />
@@ -150,31 +152,31 @@ export function NewPatientForm({
       </View>
       <View style={styles.group}>
         <AppText variant="label" tone="muted">
-          Документ
+          {tr("Документ")}
         </AppText>
         <Segmented
           value={value.resident ? "iin" : "passport"}
           options={[
-            { value: "iin", label: "ИИН (резидент РК)" },
-            { value: "passport", label: "Паспорт" },
+            { value: "iin", label: tr("ИИН (резидент РК)") },
+            { value: "passport", label: tr("Паспорт") },
           ]}
           onChange={(v) => set("resident", v === "iin")}
         />
       </View>
       {value.resident ? (
         <Field
-          label="ИИН"
+          label={tr("ИИН")}
           value={value.iin}
           onChangeText={(t) => set("iin", t.replace(/\D/g, "").slice(0, 12))}
           keyboardType="number-pad"
-          placeholder="12 цифр"
+          placeholder={tr("12 цифр")}
           maxLength={12}
-          hint="Клиника найдёт по нему вашу карточку, если она уже есть"
+          hint={tr("Клиника найдёт по нему вашу карточку, если она уже есть")}
           error={errors.iin}
         />
       ) : (
         <Field
-          label="Номер паспорта"
+          label={tr("Номер паспорта")}
           value={value.passport}
           onChangeText={(t) => set("passport", t)}
           autoCapitalize="characters"
@@ -183,8 +185,8 @@ export function NewPatientForm({
       )}
       {otherPhone ? (
         <PhoneField
-          label="Номер WhatsApp"
-          hint="Сюда клиника пришлёт подтверждение и напоминание"
+          label={tr("Номер WhatsApp")}
+          hint={tr("Сюда клиника пришлёт подтверждение и напоминание")}
           value={value.phone}
           onChangeDigits={(d) => set("phone", d)}
           error={errors.phone}
@@ -192,15 +194,15 @@ export function NewPatientForm({
       ) : (
         <View style={styles.group}>
           <AppText variant="label" tone="muted">
-            Номер WhatsApp
+            {tr("Номер WhatsApp")}
           </AppText>
           <View style={styles.phoneRow}>
             <AppText variant="bodyStrong" style={styles.flex}>
-              {loginPhoneMasked} — номер входа
+              {tr("{{loginPhoneMasked}} — номер входа", { loginPhoneMasked })}
             </AppText>
             <Pressable onPress={() => setOtherPhone(true)} accessibilityRole="button" hitSlop={12}>
               <AppText variant="label" tone="primary">
-                Другой номер
+                {tr("Другой номер")}
               </AppText>
             </Pressable>
           </View>
@@ -216,8 +218,9 @@ export function NewPatientForm({
           {value.consent ? <Ionicons name="checkmark" size={18} color={colors.surface} /> : null}
         </View>
         <AppText variant="caption" style={styles.flex}>
-          Согласен(на) на обработку моих персональных данных клиникой и MyDoc для записи на приём
-          (Закон РК «О персональных данных и их защите»).
+          {tr(
+            "Согласен(на) на обработку моих персональных данных клиникой и MyDoc для записи на приём (Закон РК «О персональных данных и их защите»).",
+          )}
         </AppText>
       </Pressable>
       {errors.consent ? (

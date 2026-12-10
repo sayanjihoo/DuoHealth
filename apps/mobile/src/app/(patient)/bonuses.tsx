@@ -10,6 +10,7 @@ import { isApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /** ТЗ 4.9: bonuses of the clinic in the ribbon — never summed across clinics. */
 export default function Bonuses() {
@@ -28,7 +29,7 @@ export default function Bonuses() {
         isApiError(query.error) && query.error.code === "CAPABILITY_UNAVAILABLE" ? (
           <Notice
             icon="construct-outline"
-            title="Требует метода API MyDoc"
+            title={tr("Требует метода API MyDoc")}
             body={query.error.message}
           />
         ) : (
@@ -39,11 +40,11 @@ export default function Bonuses() {
         <>
           <Card>
             <AppText variant="caption" tone="muted">
-              Бонусы · {clinic?.name}
+              {tr("Бонусы · {{name}}", { name: clinic?.name })}
             </AppText>
             <AppText variant="title1">{data.balance.toLocaleString("ru-RU")}</AppText>
             <AppText variant="body" tone="muted">
-              бонусов на счёте в этой клинике
+              {tr("бонусов на счёте в этой клинике")}
             </AppText>
             {data.rules ? (
               <AppText variant="caption" tone="muted">
@@ -51,7 +52,7 @@ export default function Bonuses() {
               </AppText>
             ) : null}
           </Card>
-          <SectionTitle>История</SectionTitle>
+          <SectionTitle>{tr("История")}</SectionTitle>
           {data.history.length ? (
             <ListGroup>
               {data.history.map((h, i) => (
@@ -70,10 +71,10 @@ export default function Bonuses() {
               ))}
             </ListGroup>
           ) : (
-            <EmptyState title="Начислений пока нет" />
+            <EmptyState title={tr("Начислений пока нет")} />
           )}
           {data.mode === "demo" ? (
-            <Notice title="Демо-данные" body="В API MyDoc пока нет метода бонусов." />
+            <Notice title={tr("Демо-данные")} body={tr("В API MyDoc пока нет метода бонусов.")} />
           ) : null}
         </>
       ) : null}

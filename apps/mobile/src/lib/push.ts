@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
 import { Platform } from "react-native";
+import { N_, tr } from "@/i18n/tr";
 
 /**
  * Push on iOS and Android (ТЗ 8.2) through Expo: the phone gets an Expo push token, the gateway
@@ -30,8 +31,9 @@ export interface PushData {
 /** Keep in step with ANDROID_CHANNEL_ID on the gateway. */
 const ANDROID_CHANNEL_ID = "default";
 
-const NO_PROJECT =
-  "Сборка без идентификатора проекта EAS — push недоступны. Входящие в приложении работают.";
+const NO_PROJECT = N_(
+  "Сборка без идентификатора проекта EAS — push недоступны. Входящие в приложении работают.",
+);
 
 function easProjectId(): string | null {
   const extra = Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined;
@@ -67,7 +69,7 @@ export async function obtainPushToken(ask: boolean): Promise<PushToken | PushPer
   if (Platform.OS === "android") {
     // Android 13+ shows the permission prompt only once a channel exists.
     await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
-      name: "Записи и лист ожидания",
+      name: tr("Записи и лист ожидания"),
       importance: Notifications.AndroidImportance.HIGH,
     });
   }

@@ -7,11 +7,12 @@ import { AppText } from "./AppText";
 import { Chip } from "./Pieces";
 import { EmptyState, ErrorState, LoadingState } from "./States";
 import { colors, space } from "@/theme/tokens";
+import { N_, tr } from "@/i18n/tr";
 
 const PARTS: { key: StartTimeItem["part"]; label: string }[] = [
-  { key: "morning", label: "Утро" },
-  { key: "day", label: "День" },
-  { key: "evening", label: "Вечер" },
+  { key: "morning", label: N_("Утро") },
+  { key: "day", label: N_("День") },
+  { key: "evening", label: N_("Вечер") },
 ];
 
 /**
@@ -47,15 +48,17 @@ export function SlotPicker({
     if (!day && data?.date) onDay(data.date);
   }, [day, data?.date, onDay]);
 
-  if (query.isLoading) return <LoadingState label="Ищем свободное время…" />;
+  if (query.isLoading) return <LoadingState label={tr("Ищем свободное время…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!data) return null;
 
   if (data.availableDates.length === 0) {
     return (
       <EmptyState
-        title="Свободного времени нет"
-        body="У врача нет окон на ближайшие недели. Выберите другого врача или позвоните в клинику."
+        title={tr("Свободного времени нет")}
+        body={tr(
+          "У врача нет окон на ближайшие недели. Выберите другого врача или позвоните в клинику.",
+        )}
       />
     );
   }
@@ -84,12 +87,12 @@ export function SlotPicker({
 
       {query.isFetching && !query.isLoading ? (
         <AppText variant="caption" tone="muted">
-          Обновляем время…
+          {tr("Обновляем время…")}
         </AppText>
       ) : null}
 
       {data.times.length === 0 ? (
-        <EmptyState title="На этот день времени уже нет" body="Выберите другой день." />
+        <EmptyState title={tr("На этот день времени уже нет")} body={tr("Выберите другой день.")} />
       ) : (
         PARTS.map((part) => {
           const times = data.times.filter((t) => t.part === part.key);
@@ -97,7 +100,7 @@ export function SlotPicker({
           return (
             <View key={part.key} style={styles.part}>
               <AppText variant="label" tone="muted">
-                {part.label}
+                {tr(part.label)}
               </AppText>
               <View style={styles.grid}>
                 {times.map((t) => (
@@ -115,7 +118,9 @@ export function SlotPicker({
         })
       )}
       <AppText variant="caption" tone="muted">
-        Длительность приёма — около {data.durationMin} мин. Время местное (UTC+5).
+        {tr("Длительность приёма — около {{durationMin}} мин. Время местное (UTC+5).", {
+          durationMin: data.durationMin,
+        })}
       </AppText>
     </View>
   );

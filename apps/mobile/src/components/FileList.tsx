@@ -6,6 +6,7 @@ import { colors, space } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { ListGroup } from "./ListRow";
 import { StatusChip } from "./Pieces";
+import { tr } from "@/i18n/tr";
 
 const ICON: Record<string, React.ComponentProps<typeof Ionicons>["name"]> = {
   conclusion: "document-text-outline",
@@ -63,11 +64,11 @@ export function FileList({
               <View style={styles.chips}>
                 {"status" in f ? (
                   <StatusChip
-                    label={f.status === "ready" ? "Готов" : "В работе"}
+                    label={f.status === "ready" ? tr("Готов") : tr("В работе")}
                     tone={f.status === "ready" ? "success" : "warning"}
                   />
                 ) : null}
-                {f.signed ? <StatusChip label="Подписан" tone="info" /> : null}
+                {f.signed ? <StatusChip label={tr("Подписан")} tone="info" /> : null}
               </View>
             </View>
           </Pressable>
@@ -75,7 +76,7 @@ export function FileList({
             <Pressable
               onPress={() => void shareFile(f)}
               accessibilityRole="button"
-              accessibilityLabel={`Поделиться: ${f.title}`}
+              accessibilityLabel={tr("Поделиться: {{title}}", { title: f.title })}
               hitSlop={8}
               style={styles.share}
             >

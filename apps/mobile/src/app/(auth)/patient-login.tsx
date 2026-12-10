@@ -11,10 +11,11 @@ import { PasswordField, PhoneField } from "@/components/Field";
 import { Screen } from "@/components/Screen";
 import { ErrorState } from "@/components/States";
 import { isApiError } from "@/lib/api";
+import { N_, tr } from "@/i18n/tr";
 
 const schema = z.object({
-  phone: z.string().length(10, "Введите номер полностью: +7 и 10 цифр"),
-  password: z.string().min(1, "Введите пароль"),
+  phone: z.string().length(10, N_("Введите номер полностью: +7 и 10 цифр")),
+  password: z.string().min(1, N_("Введите пароль")),
 });
 type Form = z.infer<typeof schema>;
 
@@ -51,7 +52,7 @@ export default function PatientLogin() {
             onChangeDigits={field.onChange}
             onBlur={field.onBlur}
             hint={t("login.phoneHint")}
-            error={formState.errors.phone?.message}
+            error={formState.errors.phone?.message && tr(formState.errors.phone.message)}
             returnKeyType="next"
           />
         )}
@@ -66,7 +67,11 @@ export default function PatientLogin() {
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             hint={t("login.patientPasswordHint")}
-            error={formState.errors.password?.message ?? credentialsError}
+            error={
+              formState.errors.password?.message
+                ? tr(formState.errors.password.message)
+                : credentialsError
+            }
             returnKeyType="go"
             onSubmitEditing={submit}
           />

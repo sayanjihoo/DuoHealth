@@ -4,6 +4,7 @@ import { colors, radius, space } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { Field } from "./Field";
 import { Chip } from "./Pieces";
+import { tr } from "@/i18n/tr";
 
 export type ProtocolValues = Record<string, string | number | boolean | string[] | null>;
 
@@ -81,12 +82,12 @@ function FieldView({
       return (
         <Field
           label={label}
-          hint={field.type === "date" ? (field.hint ?? "Например, 2026-12-24") : field.hint}
+          hint={field.type === "date" ? (field.hint ?? tr("Например, 2026-12-24")) : field.hint}
           error={error}
           value={typeof value === "string" ? value : ""}
           editable={!readOnly}
           multiline={field.type === "textarea"}
-          placeholder={field.type === "date" ? "ГГГГ-ММ-ДД" : undefined}
+          placeholder={field.type === "date" ? tr("ГГГГ-ММ-ДД") : undefined}
           style={field.type === "textarea" ? styles.textarea : undefined}
           onChangeText={(text) => onChange(text === "" ? null : text)}
         />

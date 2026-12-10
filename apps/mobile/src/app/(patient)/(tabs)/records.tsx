@@ -13,6 +13,7 @@ import { formatDay } from "@/lib/format";
 import { isApiError } from "@/lib/api";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 type Tab = "visits" | "labs" | "docs" | "media";
 
@@ -43,16 +44,16 @@ export default function Records() {
       }}
     >
       <AppText variant="title2" accessibilityRole="header">
-        Медкарта
+        {tr("Медкарта")}
       </AppText>
       <Segmented
         value={tab}
         onChange={setTab}
         options={[
-          { value: "visits", label: "Приёмы" },
-          { value: "labs", label: "Анализы" },
-          { value: "docs", label: "Документы" },
-          { value: "media", label: "Снимки" },
+          { value: "visits", label: tr("Приёмы") },
+          { value: "labs", label: tr("Анализы") },
+          { value: "docs", label: tr("Документы") },
+          { value: "media", label: tr("Снимки") },
         ]}
       />
 
@@ -64,8 +65,8 @@ export default function Records() {
           ) : null}
           {query.isSuccess && visits.length === 0 ? (
             <EmptyState
-              title="Приёмов с протоколами пока нет"
-              body="После приёма здесь появится заключение врача из МИС клиники."
+              title={tr("Приёмов с протоколами пока нет")}
+              body={tr("После приёма здесь появится заключение врача из МИС клиники.")}
             />
           ) : null}
           <View style={styles.list}>
@@ -79,7 +80,10 @@ export default function Records() {
                     params: { clinicId: v.place.clinicId, id: String(v.id) },
                   })
                 }
-                accessibilityLabel={`Приём ${formatDay(v.day)}, ${v.doctor.name}`}
+                accessibilityLabel={tr("Приём {{v0}}, {{name}}", {
+                  v0: formatDay(v.day),
+                  name: v.doctor.name,
+                })}
               >
                 <AppText variant="title3">{formatDay(v.day, { withWeekday: true })}</AppText>
                 <AppText variant="bodyStrong">{v.doctor.name}</AppText>
@@ -102,7 +106,7 @@ export default function Records() {
             isApiError(files.error) && files.error.code === "CAPABILITY_UNAVAILABLE" ? (
               <Notice
                 icon="construct-outline"
-                title="Требует метода API MyDoc"
+                title={tr("Требует метода API MyDoc")}
                 body={files.error.message}
               />
             ) : (
@@ -124,19 +128,21 @@ export default function Records() {
                   <EmptyState
                     title={
                       tab === "labs"
-                        ? "Результатов анализов нет"
+                        ? tr("Результатов анализов нет")
                         : tab === "docs"
-                          ? "Документов нет"
-                          : "Снимков и видео нет"
+                          ? tr("Документов нет")
+                          : tr("Снимков и видео нет")
                     }
-                    body="Файлы появятся здесь после загрузки в МИС клиники."
+                    body={tr("Файлы появятся здесь после загрузки в МИС клиники.")}
                   />
                 );
               })()}
               {files.data.mode === "demo" ? (
                 <Notice
-                  title="Демо-данные"
-                  body="В API MyDoc пока нет методов документов, анализов и снимков. Файлы — демо-заглушки, интерфейс готов к подключению."
+                  title={tr("Демо-данные")}
+                  body={tr(
+                    "В API MyDoc пока нет методов документов, анализов и снимков. Файлы — демо-заглушки, интерфейс готов к подключению.",
+                  )}
                 />
               ) : null}
             </>

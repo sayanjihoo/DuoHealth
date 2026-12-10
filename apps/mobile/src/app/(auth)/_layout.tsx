@@ -1,5 +1,6 @@
 import { Stack } from "expo-router";
 import { colors, fonts } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 export default function AuthLayout() {
   return (
@@ -16,7 +17,7 @@ export default function AuthLayout() {
       <Stack.Screen name="welcome" options={{ headerShown: false }} />
       <Stack.Screen name="patient-login" options={{ title: "" }} />
       <Stack.Screen name="doctor-login" options={{ title: "" }} />
-      <Stack.Screen name="guest-book" options={{ title: "Запись к врачу" }} />
+      <Stack.Screen name="guest-book" options={{ title: tr("Запись к врачу") }} />
     </Stack>
   );
 }

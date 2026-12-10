@@ -13,6 +13,7 @@ import { Button } from "./Button";
 import { Card, Notice } from "./Pieces";
 import { Screen } from "./Screen";
 import { EmptyState, ErrorState, LoadingState } from "./States";
+import { tr } from "@/i18n/tr";
 
 const ICON: Record<InboxItemDto["kind"], React.ComponentProps<typeof Ionicons>["name"]> = {
   "appointment.created": "calendar-outline",
@@ -23,10 +24,10 @@ const ICON: Record<InboxItemDto["kind"], React.ComponentProps<typeof Ionicons>["
 
 function ago(iso: string): string {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-  if (minutes < 1) return "только что";
-  if (minutes < 60) return `${minutes} мин назад`;
+  if (minutes < 1) return tr("только что");
+  if (minutes < 60) return tr("{{minutes}} мин назад", { minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} ч назад`;
+  if (hours < 24) return tr("{{hours}} ч назад", { hours });
   return new Date(iso).toLocaleDateString("ru-RU", { timeZone: "Asia/Almaty" });
 }
 
@@ -54,14 +55,16 @@ export function InboxView({ topInset = true }: { topInset?: boolean }) {
       onRefresh={() => void query.refetch()}
     >
       <AppText variant="title2" accessibilityRole="header">
-        Входящие
+        {tr("Входящие")}
       </AppText>
       {query.isLoading ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.isSuccess && query.data.items.length === 0 ? (
         <EmptyState
-          title="Пока ничего нового"
-          body="Здесь появятся новые записи, переносы и отмены из МИС клиники и предложения листа ожидания."
+          title={tr("Пока ничего нового")}
+          body={tr(
+            "Здесь появятся новые записи, переносы и отмены из МИС клиники и предложения листа ожидания.",
+          )}
         />
       ) : null}
       <View style={styles.list}>
@@ -70,11 +73,12 @@ export function InboxView({ topInset = true }: { topInset?: boolean }) {
         ))}
       </View>
       <AppText variant="caption" tone="muted">
-        Уведомления клиники в WhatsApp приходят как раньше — push по тем же событиям выключены по
-        умолчанию.
+        {tr(
+          "Уведомления клиники в WhatsApp приходят как раньше — push по тем же событиям выключены по умолчанию.",
+        )}
       </AppText>
       <Button
-        title="Настроить push-уведомления"
+        title={tr("Настроить push-уведомления")}
         variant="quiet"
         onPress={() =>
           router.push(role === "doctor" ? "/d/notification-settings" : "/notification-settings")
@@ -123,7 +127,7 @@ function Item({ item }: { item: InboxItemDto }) {
         <AppText variant="bodyStrong" style={styles.flex}>
           {item.title}
         </AppText>
-        {!item.read ? <View style={styles.dot} accessibilityLabel="Новое" /> : null}
+        {!item.read ? <View style={styles.dot} accessibilityLabel={tr("Новое")} /> : null}
       </View>
       {when ? <AppText variant="title3">{when}</AppText> : null}
       <AppText variant="body" tone="muted">
@@ -138,7 +142,7 @@ function Item({ item }: { item: InboxItemDto }) {
           <Notice
             tone="success"
             icon="checkmark-circle-outline"
-            title={item.appointmentId ? "Запись перенесена" : "Вы записаны"}
+            title={item.appointmentId ? tr("Запись перенесена") : tr("Вы записаны")}
             body={`${formatDay(accept.data.appointment.day, { withWeekday: true })}, ${accept.data.appointment.timeFrom} · ${accept.data.appointment.doctor.name}`}
           />
         ) : (
@@ -146,7 +150,9 @@ function Item({ item }: { item: InboxItemDto }) {
             {accept.error ? <ErrorState error={accept.error} /> : null}
             <Button
               title={
-                item.appointmentId ? "Перенести мою запись на это время" : "Записаться на это время"
+                item.appointmentId
+                  ? tr("Перенести мою запись на это время")
+                  : tr("Записаться на это время")
               }
               loading={accept.isPending}
               disabled={Boolean(accept.error)}

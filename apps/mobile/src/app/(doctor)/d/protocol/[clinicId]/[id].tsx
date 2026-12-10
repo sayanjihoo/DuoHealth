@@ -22,6 +22,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { isApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /**
  * ТЗ 5.7–5.9: open an existing protocol template, fill it, save as a draft or as final.
@@ -117,10 +118,10 @@ export default function ProtocolScreen() {
 
       {templateId === null ? (
         <View style={styles.list}>
-          <AppText variant="title3">Выберите шаблон</AppText>
+          <AppText variant="title3">{tr("Выберите шаблон")}</AppText>
           {templates.isLoading ? <LoadingState /> : null}
           {templates.data?.templates.length === 0 ? (
-            <EmptyState title="В клинике нет шаблонов" />
+            <EmptyState title={tr("В клинике нет шаблонов")} />
           ) : null}
           {templates.data?.templates.map((t) => (
             <Card key={t.id} onPress={() => setTemplateId(t.id)} accessibilityLabel={t.name}>
@@ -129,15 +130,17 @@ export default function ProtocolScreen() {
           ))}
           {templates.data?.mode === "demo" ? (
             <Notice
-              title="Шаблоны демо-МИС"
-              body="В API MyDoc нет метода шаблонов. Структура полей та же, что пришлёт MyDoc."
+              title={tr("Шаблоны демо-МИС")}
+              body={tr(
+                "В API MyDoc нет метода шаблонов. Структура полей та же, что пришлёт MyDoc.",
+              )}
             />
           ) : null}
         </View>
       ) : null}
 
       {templateId !== null && template.isLoading ? (
-        <LoadingState label="Открываем шаблон…" />
+        <LoadingState label={tr("Открываем шаблон…")} />
       ) : null}
       {template.error ? <ErrorState error={template.error} /> : null}
 
@@ -149,17 +152,18 @@ export default function ProtocolScreen() {
             </AppText>
             {existing ? (
               <AppText variant="caption" tone="muted">
-                {existing.status === "final" ? "Итоговый протокол" : "Черновик"} · сохранён{" "}
+                {existing.status === "final" ? tr("Итоговый протокол") : tr("Черновик")}{" "}
+                {tr("· сохранён")}{" "}
                 {new Date(existing.updatedAt).toLocaleString("ru-RU", { timeZone: "Asia/Almaty" })}
               </AppText>
             ) : (
               <AppText variant="caption" tone="muted">
-                * — обязательные поля для итогового протокола
+                {tr("* — обязательные поля для итогового протокола")}
               </AppText>
             )}
             {!existing && !readOnly ? (
               <Button
-                title="Другой шаблон"
+                title={tr("Другой шаблон")}
                 variant="quiet"
                 onPress={() => {
                   setTemplateId(null);
@@ -185,7 +189,7 @@ export default function ProtocolScreen() {
             <Notice
               tone="danger"
               icon="alert-circle-outline"
-              title="Проверьте поля протокола"
+              title={tr("Проверьте поля протокола")}
               body={describeErrors(template.data.template, errors)}
             />
           ) : null}
@@ -196,13 +200,15 @@ export default function ProtocolScreen() {
             <Notice
               tone="success"
               icon="checkmark-circle-outline"
-              title={done.status === "final" ? "Протокол сохранён" : "Черновик сохранён"}
+              title={done.status === "final" ? tr("Протокол сохранён") : tr("Черновик сохранён")}
               body={
                 done.mode === "demo"
                   ? done.status === "final"
-                    ? "Сохранён в демо-МИС. Пациент увидит заключение в своей медкарте."
-                    : "Черновик сохранён в демо-МИС. Пациенту он не виден, пока не станет итоговым."
-                  : "Сохранён в МИС клиники."
+                    ? tr("Сохранён в демо-МИС. Пациент увидит заключение в своей медкарте.")
+                    : tr(
+                        "Черновик сохранён в демо-МИС. Пациенту он не виден, пока не станет итоговым.",
+                      )
+                  : tr("Сохранён в МИС клиники.")
               }
             />
           ) : null}
@@ -210,19 +216,19 @@ export default function ProtocolScreen() {
           {!readOnly ? (
             <View style={styles.actions}>
               <Button
-                title="Сохранить итоговый протокол"
+                title={tr("Сохранить итоговый протокол")}
                 loading={save.isPending && save.variables?.status === "final"}
                 onPress={() => submit("final")}
               />
               <Button
-                title="Сохранить черновик"
+                title={tr("Сохранить черновик")}
                 variant="secondary"
                 loading={save.isPending && save.variables?.status === "draft"}
                 onPress={() => submit("draft")}
               />
               {done?.status === "final" ? (
                 <Button
-                  title="К расписанию"
+                  title={tr("К расписанию")}
                   variant="quiet"
                   onPress={() => router.dismissTo("/schedule")}
                 />

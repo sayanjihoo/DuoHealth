@@ -9,6 +9,7 @@ import { ErrorState, LoadingState } from "@/components/States";
 import { formatDayLong } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /** Protocol of a past visit (ТЗ 4.5): groups from MyDoc /patientseeing, shown as plain text. */
 export default function VisitScreen() {
@@ -46,14 +47,14 @@ export default function VisitScreen() {
 
           {v.place.source === "mock" ? (
             <Notice
-              title="Демо-данные"
-              body="Текст протокола вымышленный и не является медицинским документом."
+              title={tr("Демо-данные")}
+              body={tr("Текст протокола вымышленный и не является медицинским документом.")}
             />
           ) : null}
 
           {attached.length ? (
             <View style={styles.files}>
-              <AppText variant="title3">Файлы приёма</AppText>
+              <AppText variant="title3">{tr("Файлы приёма")}</AppText>
               <FileList files={attached} showDate={false} />
             </View>
           ) : null}

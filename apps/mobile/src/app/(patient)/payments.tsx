@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDay, formatMoney } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /**
  * Payments and fiscal receipts — always of ONE clinic, the one in the ribbon (ТЗ 4.10: finances
@@ -35,24 +36,24 @@ export default function Payments() {
         <>
           <Card>
             <AppText variant="caption" tone="muted">
-              Всего оплачено · {clinic?.name}
+              {tr("Всего оплачено · {{name}}", { name: clinic?.name })}
             </AppText>
             <AppText variant="title1">{formatMoney(data.totalPaid)}</AppText>
           </Card>
 
           <Button
-            title="Оплатить онлайн"
+            title={tr("Оплатить онлайн")}
             disabled={data.onlinePayment === "unavailable"}
             hint={
               data.onlinePayment === "unavailable"
-                ? "Kaspi и WebKassa — после метода API MyDoc"
+                ? tr("Kaspi и WebKassa — после метода API MyDoc")
                 : undefined
             }
           />
 
-          <SectionTitle>Чеки</SectionTitle>
+          <SectionTitle>{tr("Чеки")}</SectionTitle>
           {data.receipts.length === 0 ? (
-            <EmptyState title="Чеков пока нет" />
+            <EmptyState title={tr("Чеков пока нет")} />
           ) : (
             <ListGroup>
               {data.receipts.map((r) => (
@@ -61,7 +62,11 @@ export default function Payments() {
                   disabled={!r.url}
                   onPress={() => r.url && void Linking.openURL(r.url)}
                   accessibilityRole={r.url ? "link" : "text"}
-                  accessibilityLabel={`Чек ${r.number}, ${formatMoney(r.amount)}, ${formatDay(r.day)}`}
+                  accessibilityLabel={tr("Чек {{number}}, {{v1}}, {{v2}}", {
+                    number: r.number,
+                    v1: formatMoney(r.amount),
+                    v2: formatDay(r.day),
+                  })}
                   style={({ pressed }) => [
                     styles.row,
                     pressed && { backgroundColor: colors.primarySoft },
@@ -69,7 +74,9 @@ export default function Payments() {
                 >
                   <Ionicons name="receipt-outline" size={22} color={colors.primary} />
                   <View style={styles.main}>
-                    <AppText variant="bodyStrong">Чек № {r.number}</AppText>
+                    <AppText variant="bodyStrong">
+                      {tr("Чек № {{number}}", { number: r.number })}
+                    </AppText>
                     <AppText variant="caption" tone="muted">
                       {formatDay(r.day)} · {r.place.branchName}
                     </AppText>
@@ -83,15 +90,17 @@ export default function Payments() {
             </ListGroup>
           )}
 
-          <SectionTitle>История оплат</SectionTitle>
+          <SectionTitle>{tr("История оплат")}</SectionTitle>
           {data.payments.length === 0 ? (
-            <EmptyState title="Оплат пока нет" />
+            <EmptyState title={tr("Оплат пока нет")} />
           ) : (
             <ListGroup>
               {data.payments.map((p) => (
                 <View key={p.id} style={styles.row}>
                   <View style={styles.main}>
-                    <AppText variant="body">{p.kind === "refund" ? "Возврат" : "Оплата"}</AppText>
+                    <AppText variant="body">
+                      {p.kind === "refund" ? tr("Возврат") : tr("Оплата")}
+                    </AppText>
                     <AppText variant="caption" tone="muted">
                       {formatDay(p.day)} · {p.place.branchName}
                     </AppText>
@@ -106,7 +115,10 @@ export default function Payments() {
           )}
 
           {clinic?.source === "mock" ? (
-            <Notice title="Демо-данные" body="Платежи и чеки из демо-МИС, не настоящие." />
+            <Notice
+              title={tr("Демо-данные")}
+              body={tr("Платежи и чеки из демо-МИС, не настоящие.")}
+            />
           ) : null}
         </>
       ) : null}

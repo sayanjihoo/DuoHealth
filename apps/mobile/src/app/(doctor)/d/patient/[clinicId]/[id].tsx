@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDay, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /** ТЗ 5.3–5.5: card within the doctor's rights and history of visits in this clinic. */
 export default function DoctorPatient() {
@@ -32,19 +33,21 @@ export default function DoctorPatient() {
             <View style={styles.rows}>
               {data.patient.birthDate ? (
                 <InfoRow
-                  label="Дата рождения"
-                  value={`${formatDay(data.patient.birthDate)}${data.patient.age !== null ? ` (${data.patient.age} лет)` : ""}`}
+                  label={tr("Дата рождения")}
+                  value={`${formatDay(data.patient.birthDate)}${data.patient.age !== null ? tr(" ({{age}} лет)", { age: data.patient.age }) : ""}`}
                 />
               ) : null}
               {data.patient.sex ? (
                 <InfoRow
-                  label="Пол"
-                  value={data.patient.sex === "female" ? "женский" : "мужской"}
+                  label={tr("Пол")}
+                  value={data.patient.sex === "female" ? tr("женский") : tr("мужской")}
                 />
               ) : null}
-              {data.patient.phone ? <InfoRow label="Телефон" value={data.patient.phone} /> : null}
+              {data.patient.phone ? (
+                <InfoRow label={tr("Телефон")} value={data.patient.phone} />
+              ) : null}
               {data.patient.iinMasked ? (
-                <InfoRow label="ИИН" value={data.patient.iinMasked} />
+                <InfoRow label={tr("ИИН")} value={data.patient.iinMasked} />
               ) : null}
             </View>
           </Card>
@@ -53,8 +56,11 @@ export default function DoctorPatient() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: "visits", label: `Приёмы (${data.visits.length})` },
-              { value: "appointments", label: `Записи (${data.appointments.length})` },
+              { value: "visits", label: tr("Приёмы ({{length}})", { length: data.visits.length }) },
+              {
+                value: "appointments",
+                label: tr("Записи ({{length}})", { length: data.appointments.length }),
+              },
             ]}
           />
 
@@ -62,18 +68,18 @@ export default function DoctorPatient() {
             data.visits.length ? (
               data.visits.map((v) => <VisitCard key={v.id} visit={v} />)
             ) : (
-              <EmptyState title="Протоколов в этой клинике нет" />
+              <EmptyState title={tr("Протоколов в этой клинике нет")} />
             )
           ) : (
             <View style={styles.list}>
-              <SectionTitle>Все записи в клинике</SectionTitle>
+              <SectionTitle>{tr("Все записи в клинике")}</SectionTitle>
               {data.appointments.map((a) => (
                 <Card key={a.id}>
                   <View style={styles.between}>
                     <AppText variant="bodyStrong">
                       {formatDay(a.day, { withWeekday: true })}, {a.timeFrom}
                     </AppText>
-                    <StatusChip label={STATUS_LABEL[a.status]} tone={STATUS_TONE[a.status]} />
+                    <StatusChip label={tr(STATUS_LABEL[a.status])} tone={STATUS_TONE[a.status]} />
                   </View>
                   <AppText variant="caption" tone="muted">
                     {a.doctor.name} · {a.services.join(", ")} · {a.place.branchName}

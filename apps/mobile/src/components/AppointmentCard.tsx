@@ -4,6 +4,7 @@ import { formatDay, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { AppText } from "./AppText";
 import { Card, StatusChip } from "./Pieces";
 import { space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /**
  * One visit in a list. The stripe is the clinic's ribbon colour: the person sees at a glance
@@ -24,13 +25,13 @@ export function AppointmentCard({
     <Card
       accent={accent}
       {...(onPress ? { onPress } : {})}
-      accessibilityLabel={`${when}. ${a.doctor.name}. ${service}. ${a.place.clinicName}. ${STATUS_LABEL[a.status]}`}
+      accessibilityLabel={`${when}. ${a.doctor.name}. ${service}. ${a.place.clinicName}. ${tr(STATUS_LABEL[a.status])}`}
     >
       <View style={styles.top}>
         <AppText variant="title3" style={a.status === "cancelled" ? styles.struck : undefined}>
           {when}
         </AppText>
-        <StatusChip label={STATUS_LABEL[a.status]} tone={STATUS_TONE[a.status]} />
+        <StatusChip label={tr(STATUS_LABEL[a.status])} tone={STATUS_TONE[a.status]} />
       </View>
       <View style={styles.lines}>
         <AppText variant="bodyStrong">{a.doctor.name}</AppText>

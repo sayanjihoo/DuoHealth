@@ -1,16 +1,16 @@
 import { Pressable, ScrollView, StyleSheet } from "react-native";
 import { addDaysToMyDocDate, todayInMyDoc } from "@mydoc/shared";
 import { colors, radius, space, type as typeScale } from "@/theme/tokens";
+import { calendar } from "@/lib/format";
 import { AppText } from "./AppText";
-
-const WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
-const MONTHS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+import { tr } from "@/i18n/tr";
 
 /** Weekday and month from a MyDoc date, computed in UTC so the device time zone never shifts it. */
 export function describeDay(day: string): { weekday: string; date: number; month: string } {
   const [y, m, d] = day.split("-").map(Number) as [number, number, number];
-  const weekday = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]!;
-  return { weekday, date: d, month: MONTHS[m - 1]! };
+  const cal = calendar();
+  const weekday = cal.dayStrip[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]!;
+  return { weekday, date: d, month: cal.monthsShort[m - 1]! };
 }
 
 /** Horizontal strip of days starting today (MyDoc time, UTC+5). */
@@ -46,7 +46,7 @@ export function DayStrip({
             style={[styles.day, selected && { backgroundColor: accent, borderColor: accent }]}
           >
             <AppText variant="caption" tone={selected ? "onPrimary" : "muted"}>
-              {day === today ? "Сегодня" : weekday}
+              {day === today ? tr("Сегодня") : weekday}
             </AppText>
             <AppText
               variant="title3"

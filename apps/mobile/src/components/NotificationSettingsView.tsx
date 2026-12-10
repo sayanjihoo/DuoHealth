@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { Notice } from "./Pieces";
 import { Screen } from "./Screen";
 import { ErrorState, LoadingState } from "./States";
+import { tr } from "@/i18n/tr";
 
 /**
  * Push settings of the active role (ТЗ 8.2): push on this phone, and which events to push.
@@ -23,7 +24,7 @@ export function NotificationSettingsView() {
 
       <View style={styles.section}>
         <AppText variant="title3" accessibilityRole="header">
-          Какие события присылать
+          {tr("Какие события присылать")}
         </AppText>
         {settings.isLoading ? <LoadingState /> : null}
         {settings.error ? (
@@ -41,7 +42,10 @@ export function NotificationSettingsView() {
         </View>
         {settings.data ? (
           <AppText variant="caption" tone="muted">
-            {`Во «Входящих» приложения события видны всегда. Push не содержит медицинских сведений, клиники и времени — только «${neutralPushText(settings.data.role, "appointment.updated").body}»`}
+            {tr(
+              "Во «Входящих» приложения события видны всегда. Push не содержит медицинских сведений, клиники и времени — только «{{body}}»",
+              { body: neutralPushText(settings.data.role, "appointment.updated").body },
+            )}
           </AppText>
         ) : null}
       </View>
@@ -59,8 +63,8 @@ function PhoneSection({ push }: { push: ReturnType<typeof usePushOnThisPhone> })
       <Notice
         tone="neutral"
         icon="notifications-off-outline"
-        title="Push выключены на сервере"
-        body="Новые события приходят во «Входящие» приложения."
+        title={tr("Push выключены на сервере")}
+        body={tr("Новые события приходят во «Входящие» приложения.")}
       />
     );
   } else if (permission?.kind === "unsupported") {
@@ -68,8 +72,8 @@ function PhoneSection({ push }: { push: ReturnType<typeof usePushOnThisPhone> })
       <Notice
         tone="neutral"
         icon="phone-portrait-outline"
-        title="Push недоступны в этой версии"
-        body={permission.reason}
+        title={tr("Push недоступны в этой версии")}
+        body={tr(permission.reason)}
       />
     );
   } else if (permission?.kind === "denied" || blocked?.kind === "denied") {
@@ -78,11 +82,11 @@ function PhoneSection({ push }: { push: ReturnType<typeof usePushOnThisPhone> })
         <Notice
           tone="warning"
           icon="notifications-off-outline"
-          title="Уведомления запрещены в настройках телефона"
-          body="Разрешите уведомления для MyDoc в настройках телефона и вернитесь сюда."
+          title={tr("Уведомления запрещены в настройках телефона")}
+          body={tr("Разрешите уведомления для MyDoc в настройках телефона и вернитесь сюда.")}
         />
         <Button
-          title="Открыть настройки телефона"
+          title={tr("Открыть настройки телефона")}
           variant="secondary"
           onPress={() => void Linking.openSettings()}
         />
@@ -94,12 +98,14 @@ function PhoneSection({ push }: { push: ReturnType<typeof usePushOnThisPhone> })
         <Notice
           tone="success"
           icon="notifications-outline"
-          title="Push включены на этом телефоне"
-          body="Приходят только для текущей роли. После выхода из аккаунта push на этот телефон не приходят."
+          title={tr("Push включены на этом телефоне")}
+          body={tr(
+            "Приходят только для текущей роли. После выхода из аккаунта push на этот телефон не приходят.",
+          )}
         />
         {disable.error ? <ErrorState error={disable.error} /> : null}
         <Button
-          title="Выключить push на этом телефоне"
+          title={tr("Выключить push на этом телефоне")}
           variant="quiet"
           loading={disable.isPending}
           onPress={() => disable.mutate()}
@@ -111,8 +117,8 @@ function PhoneSection({ push }: { push: ReturnType<typeof usePushOnThisPhone> })
       <>
         {enable.error ? <ErrorState error={enable.error} /> : null}
         <Button
-          title="Включить push"
-          hint="Телефон спросит разрешение на уведомления"
+          title={tr("Включить push")}
+          hint={tr("Телефон спросит разрешение на уведомления")}
           loading={enable.isPending || permission === null}
           onPress={() => enable.mutate()}
         />
@@ -123,7 +129,7 @@ function PhoneSection({ push }: { push: ReturnType<typeof usePushOnThisPhone> })
   return (
     <View style={styles.section}>
       <AppText variant="title2" accessibilityRole="header">
-        Уведомления
+        {tr("Уведомления")}
       </AppText>
       {body}
     </View>
@@ -138,8 +144,8 @@ function EventRow({
   onChange: (value: boolean) => void;
 }) {
   const note = setting.whatsapp
-    ? "Клиника уже присылает это в WhatsApp"
-    : "В WhatsApp не приходит — рекомендуем оставить push";
+    ? tr("Клиника уже присылает это в WhatsApp")
+    : tr("В WhatsApp не приходит — рекомендуем оставить push");
   return (
     <Pressable
       onPress={() => onChange(!setting.push)}

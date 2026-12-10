@@ -11,8 +11,15 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDayLong, formatMoney, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
+import { N_, tr } from "@/i18n/tr";
 
-const REASONS = ["Планы изменились", "Плохо себя чувствую", "Записался по ошибке", "Другое"];
+/** Sent to the MIS as written here (the registry reads Russian); shown translated. */
+const REASONS = [
+  N_("Планы изменились"),
+  N_("Плохо себя чувствую"),
+  N_("Записался по ошибке"),
+  N_("Другое"),
+];
 
 /** One visit: details, address, and — while clinic rules allow — reschedule and cancel (ТЗ 4.3). */
 export default function AppointmentDetails() {
@@ -46,9 +53,9 @@ export default function AppointmentDetails() {
     return (
       <Screen topInset={false}>
         <EmptyState
-          title="Запись не найдена"
-          body="Возможно, её изменили в клинике. Обновите список записей."
-          action={{ title: "К моим записям", onPress: () => router.back() }}
+          title={tr("Запись не найдена")}
+          body={tr("Возможно, её изменили в клинике. Обновите список записей.")}
+          action={{ title: tr("К моим записям"), onPress: () => router.back() }}
         />
       </Screen>
     );
@@ -72,34 +79,34 @@ export default function AppointmentDetails() {
       </View>
 
       <Card>
-        <StatusChip label={STATUS_LABEL[shown.status]} tone={STATUS_TONE[shown.status]} />
+        <StatusChip label={tr(STATUS_LABEL[shown.status])} tone={STATUS_TONE[shown.status]} />
         <AppText variant="time">{shown.timeFrom}</AppText>
         <AppText variant="title3">
-          {formatDayLong(shown.day)}, до {shown.timeTo}
+          {tr("{{v0}}, до {{timeTo}}", { v0: formatDayLong(shown.day), timeTo: shown.timeTo })}
         </AppText>
         <View style={styles.rows}>
           <InfoRow
-            label="Врач"
+            label={tr("Врач")}
             value={`${shown.doctor.name}${shown.doctor.position ? `, ${shown.doctor.position}` : ""}`}
           />
-          <InfoRow label="Услуга" value={shown.services.map((s) => s.name).join(", ")} />
-          <InfoRow label="Клиника" value={shown.place.clinicName} />
-          <InfoRow label="Филиал" value={shown.place.branchName} />
-          {address ? <InfoRow label="Адрес" value={address} /> : null}
-          <InfoRow label="Стоимость" value={formatMoney(shown.totalCost)} strong />
+          <InfoRow label={tr("Услуга")} value={shown.services.map((s) => s.name).join(", ")} />
+          <InfoRow label={tr("Клиника")} value={shown.place.clinicName} />
+          <InfoRow label={tr("Филиал")} value={shown.place.branchName} />
+          {address ? <InfoRow label={tr("Адрес")} value={address} /> : null}
+          <InfoRow label={tr("Стоимость")} value={formatMoney(shown.totalCost)} strong />
         </View>
-        {address ? <Button title="Как добраться" variant="quiet" onPress={openMap} /> : null}
+        {address ? <Button title={tr("Как добраться")} variant="quiet" onPress={openMap} /> : null}
       </Card>
 
       {shown.place.source === "mock" ? (
-        <Notice title="Демо-клиника" body="Данные из демо-МИС (заглушка API MyDoc)." />
+        <Notice title={tr("Демо-клиника")} body={tr("Данные из демо-МИС (заглушка API MyDoc).")} />
       ) : null}
 
       {shown.status === "prepaid" && shown.canCancel ? (
         <Notice
           tone="warning"
-          title="По записи внесена предоплата"
-          body="При отмене деньги возвращает клиника по своим правилам."
+          title={tr("По записи внесена предоплата")}
+          body={tr("При отмене деньги возвращает клиника по своим правилам.")}
         />
       ) : null}
 
@@ -107,7 +114,7 @@ export default function AppointmentDetails() {
 
       {shown.canReschedule ? (
         <Button
-          title="Перенести"
+          title={tr("Перенести")}
           variant="secondary"
           onPress={() =>
             router.push({
@@ -130,27 +137,33 @@ export default function AppointmentDetails() {
       ) : null}
 
       {shown.canCancel && !confirming ? (
-        <Button title="Отменить запись" variant="danger" onPress={() => setConfirming(true)} />
+        <Button
+          title={tr("Отменить запись")}
+          variant="danger"
+          onPress={() => setConfirming(true)}
+        />
       ) : null}
 
       {confirming && shown.status !== "cancelled" ? (
         <Card>
-          <AppText variant="title3">Отменить запись?</AppText>
+          <AppText variant="title3">{tr("Отменить запись?")}</AppText>
           <AppText variant="body" tone="muted">
-            Время освободится, и на него сможет записаться другой пациент. Причина — по желанию.
+            {tr(
+              "Время освободится, и на него сможет записаться другой пациент. Причина — по желанию.",
+            )}
           </AppText>
           <View style={styles.reasons}>
             {REASONS.map((r) => (
-              <Chip key={r} label={r} selected={reason === r} onPress={() => setReason(r)} />
+              <Chip key={r} label={tr(r)} selected={reason === r} onPress={() => setReason(r)} />
             ))}
           </View>
           <Button
-            title="Да, отменить"
+            title={tr("Да, отменить")}
             variant="danger"
             loading={cancel.isPending}
             onPress={() => cancel.mutate(reason ?? undefined)}
           />
-          <Button title="Не отменять" variant="quiet" onPress={() => setConfirming(false)} />
+          <Button title={tr("Не отменять")} variant="quiet" onPress={() => setConfirming(false)} />
         </Card>
       ) : null}
 
@@ -158,14 +171,16 @@ export default function AppointmentDetails() {
         <Notice
           tone="success"
           icon="checkmark-circle-outline"
-          title="Запись отменена"
-          body="Отмена сохранена в МИС клиники."
+          title={tr("Запись отменена")}
+          body={tr("Отмена сохранена в МИС клиники.")}
         />
       ) : null}
 
       {!shown.canCancel && ["waiting", "confirmed", "prepaid"].includes(shown.status) ? (
         <AppText variant="caption" tone="muted">
-          До приёма меньше 2 часов — отменить или перенести запись можно по телефону клиники.
+          {tr(
+            "До приёма меньше 2 часов — отменить или перенести запись можно по телефону клиники.",
+          )}
         </AppText>
       ) : null}
     </Screen>

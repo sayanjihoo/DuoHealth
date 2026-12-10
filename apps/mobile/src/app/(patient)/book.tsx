@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { useClinics } from "@/api/queries";
 import { useSession } from "@/state/session";
 import { useActiveClinic } from "@/state/useActiveClinic";
+import { tr } from "@/i18n/tr";
 
 /**
  * «Записаться» in the cabinet (ТЗ 4.2). Every clinic with online booking is in the ribbon: where
@@ -32,7 +33,7 @@ export default function Book() {
     return (
       <Screen header={header}>
         <AppText variant="title2" accessibilityRole="header">
-          Запись к врачу
+          {tr("Запись к врачу")}
         </AppText>
         {error ? (
           <ErrorState
@@ -41,8 +42,10 @@ export default function Book() {
           />
         ) : (
           <EmptyState
-            title="Нет клиник с онлайн-записью"
-            body="Ни одна подключённая клиника сейчас не принимает онлайн-запись. Позвоните в клинику."
+            title={tr("Нет клиник с онлайн-записью")}
+            body={tr(
+              "Ни одна подключённая клиника сейчас не принимает онлайн-запись. Позвоните в клинику.",
+            )}
           />
         )}
       </Screen>

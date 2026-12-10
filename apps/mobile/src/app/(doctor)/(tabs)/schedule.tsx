@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDayLong, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, radius, space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /**
  * ТЗ 5.1–5.2: the doctor's day in the clinic and branch of the ribbon — time, duration, service,
@@ -40,7 +41,7 @@ export default function Schedule() {
         </AppText>
         {schedule.isSuccess ? (
           <AppText variant="caption" tone="muted">
-            {items.length ? `Записей: ${items.length}` : "Записей нет"}
+            {items.length ? tr("Записей: {{length}}", { length: items.length }) : tr("Записей нет")}
             {schedule.data.doctor ? ` · ${schedule.data.doctor.name}` : ""}
           </AppText>
         ) : null}
@@ -53,14 +54,16 @@ export default function Schedule() {
         <EmptyState title={t("doctor.noClinics")} />
       ) : null}
 
-      {schedule.isLoading ? <LoadingState label="Загружаем расписание из МИС…" /> : null}
+      {schedule.isLoading ? <LoadingState label={tr("Загружаем расписание из МИС…")} /> : null}
       {schedule.error ? (
         <ErrorState error={schedule.error} onRetry={() => void schedule.refetch()} />
       ) : null}
       {schedule.isSuccess && items.length === 0 ? (
         <EmptyState
-          title="На этот день записей нет"
-          body="Новые записи пациентов появятся здесь сами — расписание обновляется каждую минуту."
+          title={tr("На этот день записей нет")}
+          body={tr(
+            "Новые записи пациентов появятся здесь сами — расписание обновляется каждую минуту.",
+          )}
         />
       ) : null}
 
@@ -94,8 +97,8 @@ function Row({
 }) {
   const p = item.patient;
   const who = [
-    p.age !== null ? `${p.age} лет` : null,
-    p.sex === "female" ? "ж" : p.sex === "male" ? "м" : null,
+    p.age !== null ? tr("{{age}} лет", { age: p.age }) : null,
+    p.sex === "female" ? tr("ж") : p.sex === "male" ? tr("м") : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -103,13 +106,13 @@ function Row({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${item.timeFrom}, ${p.name}, ${item.services.map((s) => s.name).join(", ")}, ${STATUS_LABEL[item.status]}`}
+      accessibilityLabel={`${item.timeFrom}, ${p.name}, ${item.services.map((s) => s.name).join(", ")}, ${tr(STATUS_LABEL[item.status])}`}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.primarySoft }]}
     >
       <View style={[styles.timeCol, { borderRightColor: accent ?? colors.primary }]}>
         <AppText variant="title3">{item.timeFrom}</AppText>
         <AppText variant="caption" tone="muted">
-          {item.durationMin} мин
+          {tr("{{durationMin}} мин", { durationMin: item.durationMin })}
         </AppText>
       </View>
       <View style={styles.body}>
@@ -119,8 +122,8 @@ function Row({
         </AppText>
         <AppText variant="body">{item.services.map((s) => s.name).join(", ")}</AppText>
         <View style={styles.chips}>
-          <StatusChip label={STATUS_LABEL[item.status]} tone={STATUS_TONE[item.status]} />
-          {item.fromApp ? <StatusChip label="Из приложения" tone="neutral" /> : null}
+          <StatusChip label={tr(STATUS_LABEL[item.status])} tone={STATUS_TONE[item.status]} />
+          {item.fromApp ? <StatusChip label={tr("Из приложения")} tone="neutral" /> : null}
         </View>
       </View>
     </Pressable>

@@ -7,6 +7,7 @@ import { ErrorState, LoadingState } from "@/components/States";
 import { formatDay } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /** ТЗ 4.1: the patient's card in every clinic. View only — the MIS has no edit method yet. */
 export default function Profile() {
@@ -26,14 +27,17 @@ export default function Profile() {
             <AppText variant="title3">{c.fullName}</AppText>
             <View style={styles.rows}>
               {c.birthDate ? (
-                <InfoRow label="Дата рождения" value={formatDay(c.birthDate)} />
+                <InfoRow label={tr("Дата рождения")} value={formatDay(c.birthDate)} />
               ) : null}
               {c.sex ? (
-                <InfoRow label="Пол" value={c.sex === "female" ? "женский" : "мужской"} />
+                <InfoRow
+                  label={tr("Пол")}
+                  value={c.sex === "female" ? tr("женский") : tr("мужской")}
+                />
               ) : null}
-              {c.phone ? <InfoRow label="Телефон" value={c.phone} /> : null}
-              {c.iinMasked ? <InfoRow label="ИИН" value={c.iinMasked} /> : null}
-              {c.address ? <InfoRow label="Адрес" value={c.address} /> : null}
+              {c.phone ? <InfoRow label={tr("Телефон")} value={c.phone} /> : null}
+              {c.iinMasked ? <InfoRow label={tr("ИИН")} value={c.iinMasked} /> : null}
+              {c.address ? <InfoRow label={tr("Адрес")} value={c.address} /> : null}
             </View>
           </Card>
         ))}
@@ -41,8 +45,10 @@ export default function Profile() {
       {data && !data.editable ? (
         <Notice
           icon="create-outline"
-          title="Как изменить данные"
-          body="Данные карточки хранятся в МИС клиники. Чтобы исправить их, обратитесь в регистратуру — в API MyDoc пока нет метода правки."
+          title={tr("Как изменить данные")}
+          body={tr(
+            "Данные карточки хранятся в МИС клиники. Чтобы исправить их, обратитесь в регистратуру — в API MyDoc пока нет метода правки.",
+          )}
         />
       ) : null}
     </Screen>

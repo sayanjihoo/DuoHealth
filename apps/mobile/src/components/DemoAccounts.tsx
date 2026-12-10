@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useHealth } from "@/api/queries";
 import { colors, radius, space } from "@/theme/tokens";
 import { AppText } from "./AppText";
+import { N_, tr } from "@/i18n/tr";
 
 export interface DemoAccount {
   name: string;
@@ -13,18 +14,18 @@ export interface DemoAccount {
 
 /** Synthetic accounts from the mock clinics (AGENTS.md §10). Shown only when the gateway runs in demo mode. */
 export const DEMO_PATIENTS: DemoAccount[] = [
-  { name: "Серикова Динара", detail: "Карточки в «Альфе» и «Бете»", phone: "7000000001" },
-  { name: "Петров Алексей", detail: "Карточка в «Альфе»", phone: "7000000002" },
-  { name: "Нурланов Ерлан", detail: "Пациент «Альфы», также врач", phone: "7000000102" },
+  { name: "Серикова Динара", detail: N_("Карточки в «Альфе» и «Бете»"), phone: "7000000001" },
+  { name: "Петров Алексей", detail: N_("Карточка в «Альфе»"), phone: "7000000002" },
+  { name: "Нурланов Ерлан", detail: N_("Пациент «Альфы», также врач"), phone: "7000000102" },
 ];
 export const DEMO_DOCTORS: DemoAccount[] = [
-  { name: "Ахметова Айгерим", detail: "Терапевт в «Альфе»", phone: "7000000101" },
+  { name: "Ахметова Айгерим", detail: N_("Терапевт в «Альфе»"), phone: "7000000101" },
   {
     name: "Нурланов Ерлан",
-    detail: "Кардиолог в «Альфе» и «Бете», также пациент",
+    detail: N_("Кардиолог в «Альфе» и «Бете», также пациент"),
     phone: "7000000102",
   },
-  { name: "Ким Елена", detail: "Педиатр в «Бете»", phone: "7000000103" },
+  { name: "Ким Елена", detail: N_("Педиатр в «Бете»"), phone: "7000000103" },
 ];
 export const DEMO_PASSWORD = "demo1234";
 
@@ -55,7 +56,7 @@ export function DemoAccounts({
             {a.name}
           </AppText>
           <AppText variant="caption" tone="muted">
-            {a.detail}
+            {tr(a.detail)}
           </AppText>
         </Pressable>
       ))}

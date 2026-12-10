@@ -10,11 +10,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { authApi } from "@/api/queries";
 import { PushBridge } from "@/components/PushBridge";
 import { SessionExpiredModal } from "@/components/SessionExpiredModal";
+import { restoreLanguage } from "@/i18n/language";
 import { isApiError, refreshSession } from "@/lib/api";
 import { configurePush } from "@/lib/push";
 import { useSession } from "@/state/session";
@@ -42,6 +44,7 @@ function useBootstrap() {
     let cancelled = false;
     (async () => {
       const { restore, signOut } = useSession.getState();
+      await restoreLanguage();
       try {
         if (await refreshSession()) {
           const me = await authApi.me();
@@ -70,6 +73,8 @@ export default function RootLayout() {
     GolosText_700Bold,
   });
   const booted = useBootstrap();
+  // A new language re-creates the screens: texts are read when a screen renders.
+  const { i18n } = useTranslation();
   const status = useSession((s) => s.status);
   const role = useSession((s) => s.me?.activeRole);
   const ready = (fontsLoaded || Boolean(fontError)) && booted;
@@ -85,24 +90,26 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
-        >
-          <Stack.Screen name="index" />
-          <Stack.Protected guard={!inside}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Protected guard={inside}>
-            <Stack.Screen name="consent" options={{ gestureEnabled: false }} />
-            <Stack.Screen name="choose-role" options={{ gestureEnabled: false }} />
-          </Stack.Protected>
-          <Stack.Protected guard={inside && role === "patient"}>
-            <Stack.Screen name="(patient)" />
-          </Stack.Protected>
-          <Stack.Protected guard={inside && role === "doctor"}>
-            <Stack.Screen name="(doctor)" />
-          </Stack.Protected>
-        </Stack>
+        <Fragment key={i18n.language}>
+          <Stack
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
+          >
+            <Stack.Screen name="index" />
+            <Stack.Protected guard={!inside}>
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+            <Stack.Protected guard={inside}>
+              <Stack.Screen name="consent" options={{ gestureEnabled: false }} />
+              <Stack.Screen name="choose-role" options={{ gestureEnabled: false }} />
+            </Stack.Protected>
+            <Stack.Protected guard={inside && role === "patient"}>
+              <Stack.Screen name="(patient)" />
+            </Stack.Protected>
+            <Stack.Protected guard={inside && role === "doctor"}>
+              <Stack.Screen name="(doctor)" />
+            </Stack.Protected>
+          </Stack>
+        </Fragment>
         <SessionExpiredModal />
         <PushBridge />
       </QueryClientProvider>

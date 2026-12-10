@@ -26,16 +26,17 @@ import { Card, Chip, InfoRow, Notice } from "./Pieces";
 import { SlotPicker } from "./SlotPicker";
 import { EmptyState, ErrorState, LoadingState } from "./States";
 import { WaitlistJoin } from "./WaitlistJoin";
+import { N_, tr } from "@/i18n/tr";
 
 type Step = "branch" | "service" | "doctor" | "time" | "confirm" | "done";
 const ORDER: Step[] = ["branch", "service", "doctor", "time", "confirm"];
 const TITLES: Record<Step, string> = {
-  branch: "Выберите филиал",
-  service: "Выберите услугу",
-  doctor: "Выберите врача",
-  time: "Выберите дату и время",
-  confirm: "Проверьте запись",
-  done: "Вы записаны",
+  branch: N_("Выберите филиал"),
+  service: N_("Выберите услугу"),
+  doctor: N_("Выберите врача"),
+  time: N_("Выберите дату и время"),
+  confirm: N_("Проверьте запись"),
+  done: N_("Вы записаны"),
 };
 /** MyDoc answers that mean «pick another time» — the wizard goes back to the time step. */
 const BACK_TO_TIME = new Set(["SLOT_TAKEN", "NO_WINDOW"]);
@@ -53,7 +54,7 @@ export function BookingWizard({
   hasCard,
   loginPhoneMasked,
   onMine,
-  mineTitle = "Мои записи",
+  mineTitle = N_("Мои записи"),
 }: {
   clinic: Clinic;
   initialBranchId: number | null;
@@ -116,21 +117,21 @@ export function BookingWizard({
             <Pressable
               onPress={back}
               accessibilityRole="button"
-              accessibilityLabel="Назад"
+              accessibilityLabel={tr("Назад")}
               hitSlop={12}
               style={styles.backBtn}
             >
               <Ionicons name="arrow-back" size={22} color={colors.primary} />
               <AppText variant="label" tone="primary">
-                Назад
+                {tr("Назад")}
               </AppText>
             </Pressable>
           ) : null}
           <AppText variant="caption" tone="muted">
-            Шаг {stepIndex} из {stepCount}
+            {tr("Шаг {{stepIndex}} из {{stepCount}}", { stepIndex, stepCount })}
           </AppText>
           <AppText variant="title2" accessibilityRole="header">
-            {TITLES[step]}
+            {tr(TITLES[step])}
           </AppText>
           <Breadcrumbs
             items={[
@@ -298,13 +299,15 @@ function ServiceStep({
     [data, category],
   );
 
-  if (query.isLoading) return <LoadingState label="Загружаем услуги клиники…" />;
+  if (query.isLoading) return <LoadingState label={tr("Загружаем услуги клиники…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!data?.services.length) {
     return (
       <EmptyState
-        title="Нет услуг для онлайн-записи"
-        body="В этом филиале сейчас нет услуг со свободным временем. Попробуйте другой филиал или позвоните в клинику."
+        title={tr("Нет услуг для онлайн-записи")}
+        body={tr(
+          "В этом филиале сейчас нет услуг со свободным временем. Попробуйте другой филиал или позвоните в клинику.",
+        )}
       />
     );
   }
@@ -313,7 +316,7 @@ function ServiceStep({
     <View style={styles.list}>
       {data.categories.length > 1 ? (
         <View style={styles.chips}>
-          <Chip label="Все" selected={category === null} onPress={() => setCategory(null)} />
+          <Chip label={tr("Все")} selected={category === null} onPress={() => setCategory(null)} />
           {data.categories.map((c) => (
             <Chip
               key={c.id}
@@ -363,11 +366,13 @@ function DoctorStep({
   onPick: (d: BookingDoctor) => void;
 }) {
   const query = useBookingDoctors(clinicId, branchId, [serviceId]);
-  if (query.isLoading) return <LoadingState label="Загружаем врачей…" />;
+  if (query.isLoading) return <LoadingState label={tr("Загружаем врачей…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const doctors = query.data?.doctors ?? [];
   if (!doctors.length) {
-    return <EmptyState title="Нет врачей с онлайн-записью" body="Выберите другую услугу." />;
+    return (
+      <EmptyState title={tr("Нет врачей с онлайн-записью")} body={tr("Выберите другую услугу.")} />
+    );
   }
   return (
     <View style={styles.list}>
@@ -458,25 +463,29 @@ function ConfirmStep(props: {
         <AppText variant="title3">{formatDayLong(day)}</AppText>
         <View style={styles.summary}>
           <InfoRow
-            label="Врач"
+            label={tr("Врач")}
             value={`${doctor.name}${doctor.position ? `, ${doctor.position}` : ""}`}
           />
           <InfoRow
-            label="Услуга"
+            label={tr("Услуга")}
             value={`${service.name}, ${formatDuration(service.durationMin)}`}
           />
-          <InfoRow label="Клиника" value={props.clinicName} />
+          <InfoRow label={tr("Клиника")} value={props.clinicName} />
           <InfoRow
-            label="Филиал"
+            label={tr("Филиал")}
             value={[branch.shortName ?? branch.name, branch.address].filter(Boolean).join(", ")}
           />
-          <InfoRow label="Стоимость" value={formatMoney(doctor.cost || service.cost)} strong />
+          <InfoRow
+            label={tr("Стоимость")}
+            value={formatMoney(doctor.cost || service.cost)}
+            strong
+          />
         </View>
       </Card>
       {hasCard ? null : (
         <Card>
           <AppText variant="title3" accessibilityRole="header">
-            Данные пациента
+            {tr("Данные пациента")}
           </AppText>
           <NewPatientForm
             value={draft}
@@ -488,11 +497,13 @@ function ConfirmStep(props: {
       )}
       {props.demo ? (
         <Notice
-          title="Демо-клиника"
+          title={tr("Демо-клиника")}
           body={
             hasCard
-              ? "Запись сохранится в демо-МИС (заглушка API MyDoc), а не в настоящей клинике."
-              : "Карточка и запись сохранятся в демо-МИС (заглушка API MyDoc), а не в настоящей клинике. Вводите вымышленные данные."
+              ? tr("Запись сохранится в демо-МИС (заглушка API MyDoc), а не в настоящей клинике.")
+              : tr(
+                  "Карточка и запись сохранятся в демо-МИС (заглушка API MyDoc), а не в настоящей клинике. Вводите вымышленные данные.",
+                )
           }
         />
       ) : null}
@@ -500,14 +511,16 @@ function ConfirmStep(props: {
         <ErrorState error={error} />
       ) : null}
       <Button
-        title={error && isApiError(error) && error.retryable ? "Повторить запись" : "Записаться"}
+        title={
+          error && isApiError(error) && error.retryable ? tr("Повторить запись") : tr("Записаться")
+        }
         loading={mutation.isPending}
         onPress={submit}
-        hint="Запись сразу сохранится в МИС клиники"
+        hint={tr("Запись сразу сохранится в МИС клиники")}
       />
       <AppText variant="caption" tone="muted" style={styles.center}>
-        Клиника пришлёт подтверждение в WhatsApp.
-        {hasCard ? " Отменить или перенести запись можно в «Мои записи»." : ""}
+        {tr("Клиника пришлёт подтверждение в WhatsApp.")}
+        {hasCard ? tr(" Отменить или перенести запись можно в «Мои записи».") : ""}
       </AppText>
     </View>
   );
@@ -538,12 +551,14 @@ function DoneStep({
         <Ionicons name="checkmark-circle" size={64} color={colors.success} />
       </View>
       <AppText variant="title2" style={styles.center} accessibilityRole="header">
-        Вы записаны
+        {tr("Вы записаны")}
       </AppText>
       <AppText variant="body" tone="muted" style={styles.center}>
         {demo
-          ? "Запись сохранена в демо-МИС. Врач увидит её в своём расписании."
-          : "Запись сохранена в МИС клиники через API MyDoc. Врач увидит её в своём расписании."}
+          ? tr("Запись сохранена в демо-МИС. Врач увидит её в своём расписании.")
+          : tr(
+              "Запись сохранена в МИС клиники через API MyDoc. Врач увидит её в своём расписании.",
+            )}
       </AppText>
       <Card>
         <AppText variant="title3">
@@ -561,25 +576,29 @@ function DoneStep({
       </Card>
       {guest ? (
         <Notice
-          title="Подтверждение придёт в WhatsApp"
-          body="Чтобы видеть записи, переносить их и читать заключения врача, войдите в приложение по номеру телефона."
+          title={tr("Подтверждение придёт в WhatsApp")}
+          body={tr(
+            "Чтобы видеть записи, переносить их и читать заключения врача, войдите в приложение по номеру телефона.",
+          )}
         />
       ) : firstVisit && linked ? (
         <Notice
           tone="success"
           icon="link-outline"
-          title="Карточка клиники добавлена"
-          body="Клиника теперь в «Мои записи» и в медкарте."
+          title={tr("Карточка клиники добавлена")}
+          body={tr("Клиника теперь в «Мои записи» и в медкарте.")}
         />
       ) : firstVisit ? (
         <Notice
           tone="warning"
-          title="Карточка пока не привязана"
-          body="В клинике уже есть карточка с этим ИИН и другим номером телефона. Запись создана; чтобы видеть её в приложении, попросите регистратуру указать в карточке номер, с которым вы входите."
+          title={tr("Карточка пока не привязана")}
+          body={tr(
+            "В клинике уже есть карточка с этим ИИН и другим номером телефона. Запись создана; чтобы видеть её в приложении, попросите регистратуру указать в карточке номер, с которым вы входите.",
+          )}
         />
       ) : null}
-      <Button title={mineTitle} onPress={onMine} />
-      <Button title="Записаться ещё" variant="secondary" onPress={onAgain} />
+      <Button title={tr(mineTitle)} onPress={onMine} />
+      <Button title={tr("Записаться ещё")} variant="secondary" onPress={onAgain} />
     </View>
   );
 }

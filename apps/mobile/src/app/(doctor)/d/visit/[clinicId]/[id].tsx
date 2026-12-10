@@ -9,6 +9,7 @@ import { ErrorState, LoadingState } from "@/components/States";
 import { formatDayLong, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /** One visit in the doctor's schedule: patient, mark «пришёл/не пришёл», card, protocol. */
 export default function DoctorVisit() {
@@ -29,22 +30,29 @@ export default function DoctorVisit() {
           <Card accent={accentOf(a.place.clinicId)}>
             <View style={styles.top}>
               <AppText variant="time">{a.timeFrom}</AppText>
-              <StatusChip label={STATUS_LABEL[a.status]} tone={STATUS_TONE[a.status]} />
+              <StatusChip label={tr(STATUS_LABEL[a.status])} tone={STATUS_TONE[a.status]} />
             </View>
             <AppText variant="title3">
-              {formatDayLong(a.day)}, до {a.timeTo} · {a.durationMin} мин
+              {tr("{{v0}}, до {{timeTo}} · {{durationMin}} мин", {
+                v0: formatDayLong(a.day),
+                timeTo: a.timeTo,
+                durationMin: a.durationMin,
+              })}
             </AppText>
             <View style={styles.rows}>
               <InfoRow
-                label="Пациент"
-                value={`${a.patient.name}${a.patient.age !== null ? `, ${a.patient.age} лет` : ""}`}
+                label={tr("Пациент")}
+                value={`${a.patient.name}${a.patient.age !== null ? tr(", {{age}} лет", { age: a.patient.age }) : ""}`}
                 strong
               />
-              <InfoRow label="Услуга" value={a.services.map((s) => s.name).join(", ")} />
-              <InfoRow label="Клиника" value={`${a.place.clinicName}, ${a.place.branchName}`} />
-              {a.comment ? <InfoRow label="Комментарий" value={a.comment} /> : null}
+              <InfoRow label={tr("Услуга")} value={a.services.map((s) => s.name).join(", ")} />
+              <InfoRow
+                label={tr("Клиника")}
+                value={`${a.place.clinicName}, ${a.place.branchName}`}
+              />
+              {a.comment ? <InfoRow label={tr("Комментарий")} value={a.comment} /> : null}
               {a.fromApp ? (
-                <InfoRow label="Источник" value="Запись из мобильного приложения" />
+                <InfoRow label={tr("Источник")} value={tr("Запись из мобильного приложения")} />
               ) : null}
             </View>
           </Card>
@@ -53,14 +61,14 @@ export default function DoctorVisit() {
             <View style={styles.actions}>
               {a.status !== "came" ? (
                 <Button
-                  title="Пациент пришёл"
+                  title={tr("Пациент пришёл")}
                   loading={setStatus.isPending && setStatus.variables === "came"}
                   onPress={() => setStatus.mutate("came")}
                 />
               ) : null}
               {a.status !== "noShow" && a.status !== "came" ? (
                 <Button
-                  title="Не пришёл"
+                  title={tr("Не пришёл")}
                   variant="secondary"
                   loading={setStatus.isPending && setStatus.variables === "noShow"}
                   onPress={() => setStatus.mutate("noShow")}
@@ -68,7 +76,7 @@ export default function DoctorVisit() {
               ) : null}
               {a.status === "came" || a.status === "noShow" ? (
                 <Button
-                  title="Вернуть «Ожидает приёма»"
+                  title={tr("Вернуть «Ожидает приёма»")}
                   variant="quiet"
                   onPress={() => setStatus.mutate("waiting")}
                 />
@@ -78,7 +86,7 @@ export default function DoctorVisit() {
           {setStatus.error ? <ErrorState error={setStatus.error} /> : null}
 
           <Button
-            title="Карточка и история пациента"
+            title={tr("Карточка и история пациента")}
             variant="secondary"
             onPress={() =>
               router.push({
@@ -89,7 +97,9 @@ export default function DoctorVisit() {
           />
           {a.actions.protocol !== "unavailable" ? (
             <Button
-              title={a.actions.protocol === "edit" ? "Протокол приёма" : "Посмотреть протокол"}
+              title={
+                a.actions.protocol === "edit" ? tr("Протокол приёма") : tr("Посмотреть протокол")
+              }
               onPress={() =>
                 router.push({
                   pathname: "/d/protocol/[clinicId]/[id]",
@@ -100,15 +110,17 @@ export default function DoctorVisit() {
           ) : (
             <Notice
               icon="construct-outline"
-              title="Протоколы — в десктопе МИС"
-              body="В API MyDoc пока нет методов шаблонов и сохранения протокола."
+              title={tr("Протоколы — в десктопе МИС")}
+              body={tr("В API MyDoc пока нет методов шаблонов и сохранения протокола.")}
             />
           )}
 
           {a.place.source === "mock" ? (
             <Notice
-              title="Демо-клиника"
-              body="Статус приёма и протокол сохраняются в демо-МИС через предлагаемые методы API."
+              title={tr("Демо-клиника")}
+              body={tr(
+                "Статус приёма и протокол сохраняются в демо-МИС через предлагаемые методы API.",
+              )}
             />
           ) : null}
         </>

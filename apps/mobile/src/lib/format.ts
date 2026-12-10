@@ -1,29 +1,81 @@
 import { addDaysToMyDocDate, todayInMyDoc, type AppointmentStatus } from "@mydoc/shared";
+import i18n from "i18next";
+import { N_, tr } from "@/i18n/tr";
 
-const WEEKDAYS_SHORT = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
-const WEEKDAYS = [
-  "воскресенье",
-  "понедельник",
-  "вторник",
-  "среда",
-  "четверг",
-  "пятница",
-  "суббота",
-];
-const MONTHS_GEN = [
-  "января",
-  "февраля",
-  "марта",
-  "апреля",
-  "мая",
-  "июня",
-  "июля",
-  "августа",
-  "сентября",
-  "октября",
-  "ноября",
-  "декабря",
-];
+// i18n-skip: calendar words of both languages, chosen by calendar() below.
+/** Calendar words per language: Kazakh dates read «12 желтоқсан, жұма», Russian «пятница, 12 декабря». */
+const CALENDAR = {
+  ru: {
+    weekdaysShort: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
+    weekdays: ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"],
+    months: [
+      "января",
+      "февраля",
+      "марта",
+      "апреля",
+      "мая",
+      "июня",
+      "июля",
+      "августа",
+      "сентября",
+      "октября",
+      "ноября",
+      "декабря",
+    ],
+    monthsShort: [
+      "янв",
+      "фев",
+      "мар",
+      "апр",
+      "мая",
+      "июн",
+      "июл",
+      "авг",
+      "сен",
+      "окт",
+      "ноя",
+      "дек",
+    ],
+    dayStrip: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"],
+  },
+  kk: {
+    weekdaysShort: ["жс", "дс", "сс", "ср", "бс", "жм", "сб"],
+    weekdays: ["жексенбі", "дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі"],
+    months: [
+      "қаңтар",
+      "ақпан",
+      "наурыз",
+      "сәуір",
+      "мамыр",
+      "маусым",
+      "шілде",
+      "тамыз",
+      "қыркүйек",
+      "қазан",
+      "қараша",
+      "желтоқсан",
+    ],
+    monthsShort: [
+      "қаң",
+      "ақп",
+      "нау",
+      "сәу",
+      "мам",
+      "мау",
+      "шіл",
+      "там",
+      "қыр",
+      "қаз",
+      "қар",
+      "жел",
+    ],
+    dayStrip: ["Жс", "Дс", "Сс", "Ср", "Бс", "Жм", "Сб"],
+  },
+} as const;
+
+export function calendar() {
+  return i18n.language === "kk" ? CALENDAR.kk : CALENDAR.ru;
+}
 
 function parts(day: string) {
   const [y, m, d] = day.split("-").map(Number) as [number, number, number];
@@ -35,20 +87,25 @@ function parts(day: string) {
 /** "12 декабря", "Сегодня", "Завтра" — relative to MyDoc today (UTC+5). */
 export function formatDay(day: string, { withWeekday = false } = {}): string {
   const today = todayInMyDoc();
-  if (day === today) return "Сегодня";
-  if (day === addDaysToMyDocDate(today, 1)) return "Завтра";
+  if (day === today) return tr("Сегодня");
+  if (day === addDaysToMyDocDate(today, 1)) return tr("Завтра");
   const { y, m, d, weekday } = parts(day);
+  const cal = calendar();
   const year = Number(today.slice(0, 4)) === y ? "" : ` ${y}`;
-  const base = `${d} ${MONTHS_GEN[m - 1]}${year}`;
-  return withWeekday ? `${base}, ${WEEKDAYS_SHORT[weekday]}` : base;
+  const base = `${d} ${cal.months[m - 1]}${year}`;
+  return withWeekday ? `${base}, ${cal.weekdaysShort[weekday]}` : base;
 }
 
-/** "пятница, 12 декабря" */
+/** "пятница, 12 декабря" / "12 желтоқсан, жұма" */
 export function formatDayLong(day: string): string {
   const { y, m, d, weekday } = parts(day);
+  const cal = calendar();
   const today = todayInMyDoc();
   const year = Number(today.slice(0, 4)) === y ? "" : ` ${y}`;
-  return `${WEEKDAYS[weekday]}, ${d} ${MONTHS_GEN[m - 1]}${year}`;
+  const date = `${d} ${cal.months[m - 1]}${year}`;
+  return i18n.language === "kk"
+    ? `${date}, ${cal.weekdays[weekday]}`
+    : `${cal.weekdays[weekday]}, ${date}`;
 }
 
 /** Narrow no-break space (thousands) and no-break space (before ₸) — never split on a line end. */
@@ -65,23 +122,23 @@ export function formatMoney(amount: number): string {
 
 export function formatPriceRange(min: number, max: number): string {
   if (!max || min === max) return formatMoney(min || max);
-  return `от ${formatMoney(min)}`;
+  return tr("от {{v0}}", { v0: formatMoney(min) });
 }
 
 export function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} мин`;
+  if (minutes < 60) return tr("{{minutes}} мин", { minutes });
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return m ? `${h} ч ${m} мин` : `${h} ч`;
+  return m ? tr("{{h}} ч {{m}} мин", { h, m }) : tr("{{h}} ч", { h });
 }
 
 export const STATUS_LABEL: Record<AppointmentStatus, string> = {
-  waiting: "Ожидает приёма",
-  confirmed: "Подтверждена",
-  prepaid: "Есть предоплата",
-  came: "Приём состоялся",
-  noShow: "Неявка",
-  cancelled: "Отменена",
+  waiting: N_("Ожидает приёма"),
+  confirmed: N_("Подтверждена"),
+  prepaid: N_("Есть предоплата"),
+  came: N_("Приём состоялся"),
+  noShow: N_("Неявка"),
+  cancelled: N_("Отменена"),
 };
 
 export type StatusTone = "neutral" | "success" | "warning" | "danger" | "info";

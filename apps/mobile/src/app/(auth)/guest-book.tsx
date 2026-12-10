@@ -8,6 +8,7 @@ import { Chip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { clinicAccent, space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /**
  * Booking without an account, from the first screen (ТЗ 2.4): clinic → the same wizard as in the
@@ -34,7 +35,7 @@ export default function GuestBook() {
         {query.error ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : (
-          <EmptyState title="Нет клиник с онлайн-записью" body="Позвоните в клинику." />
+          <EmptyState title={tr("Нет клиник с онлайн-записью")} body={tr("Позвоните в клинику.")} />
         )}
       </Screen>
     );
@@ -45,17 +46,17 @@ export default function GuestBook() {
       <Screen>
         <View style={styles.head}>
           <AppText variant="title2" accessibilityRole="header">
-            Запись без аккаунта
+            {tr("Запись без аккаунта")}
           </AppText>
           <AppText variant="caption" tone="muted">
-            Выберите клинику. Если вы уже лечились в ней, запись добавится в вашу карточку.
+            {tr("Выберите клинику. Если вы уже лечились в ней, запись добавится в вашу карточку.")}
           </AppText>
           {clinics.length > 1 ? (
             <View style={styles.chips}>
               {clinics.map((c) => (
                 <Chip
                   key={c.id}
-                  label={c.source === "mock" ? `${c.name} · демо` : c.name}
+                  label={c.source === "mock" ? tr("{{name}} · демо", { name: c.name }) : c.name}
                   selected={c.id === clinic.id}
                   onPress={() => setClinicId(c.id)}
                 />
@@ -69,7 +70,7 @@ export default function GuestBook() {
           accent={clinicAccent(clinic.id, order)}
           hasCard={false}
           loginPhoneMasked={null}
-          mineTitle="Войти в приложение"
+          mineTitle={tr("Войти в приложение")}
           onMine={() => router.replace("/patient-login")}
         />
       </Screen>

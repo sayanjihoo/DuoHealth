@@ -4,6 +4,7 @@ import { isApiError } from "@/lib/api";
 import { colors, radius, space } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { Button } from "./Button";
+import { tr } from "@/i18n/tr";
 
 export function LoadingState({ label }: { label?: string }) {
   const { t } = useTranslation();
@@ -20,7 +21,7 @@ export function LoadingState({ label }: { label?: string }) {
 /** Says what went wrong (the server's Russian message) and offers retry when it can help. */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { t } = useTranslation();
-  const message = isApiError(error) ? error.message : "Не удалось загрузить данные.";
+  const message = isApiError(error) ? error.message : tr("Не удалось загрузить данные.");
   const retryable = isApiError(error) ? error.retryable : true;
   return (
     <View style={[styles.block, { backgroundColor: colors.dangerSoft }]} accessibilityRole="alert">

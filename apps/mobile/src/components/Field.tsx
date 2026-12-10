@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from "rea
 import { useTranslation } from "react-i18next";
 import { colors, fonts, radius, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
+import { tr } from "@/i18n/tr";
 
 export interface FieldProps extends TextInputProps {
   label: string;
@@ -121,7 +122,7 @@ export function PasswordField(props: Omit<FieldProps, "secureTextEntry" | "trail
           style={styles.toggle}
         >
           <AppText variant="label" tone="primary">
-            {visible ? "Скрыть" : "Показать"}
+            {visible ? tr("Скрыть") : tr("Показать")}
           </AppText>
         </Pressable>
       }

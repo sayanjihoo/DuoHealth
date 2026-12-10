@@ -1,4 +1,5 @@
 import type { PushData, PushPermission, PushToken } from "./push";
+import { N_ } from "@/i18n/tr";
 
 /**
  * Web build: browsers get no push (AGENTS.md §9.5) — the inbox still works. Metro picks this file
@@ -6,7 +7,7 @@ import type { PushData, PushPermission, PushToken } from "./push";
  */
 const WEB: PushPermission = {
   kind: "unsupported",
-  reason: "В браузере push не приходят — установите приложение на телефон. Входящие работают.",
+  reason: N_("В браузере push не приходят — установите приложение на телефон. Входящие работают."),
 };
 
 export type { PushData, PushPermission, PushToken };

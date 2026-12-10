@@ -10,6 +10,7 @@ import { Segmented } from "@/components/Segmented";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 /**
  * All visits of the patient in every clinic at once (ТЗ 4.3, 4.4). Each card carries its clinic's
@@ -25,14 +26,14 @@ export default function Appointments() {
   return (
     <Screen refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
       <AppText variant="title2" accessibilityRole="header">
-        Мои записи
+        {tr("Мои записи")}
       </AppText>
       <Segmented
         value={scope}
         onChange={setScope}
         options={[
-          { value: "upcoming", label: "Предстоящие" },
-          { value: "past", label: "Прошедшие" },
+          { value: "upcoming", label: tr("Предстоящие") },
+          { value: "past", label: tr("Прошедшие") },
         ]}
       />
 
@@ -40,8 +41,10 @@ export default function Appointments() {
         <Notice
           tone="warning"
           icon="cloud-offline-outline"
-          title="Список может быть неполным"
-          body={`Не ответила: ${query.data.unavailableClinics.map((c) => c.clinicName).join(", ")}. Потяните вниз, чтобы обновить.`}
+          title={tr("Список может быть неполным")}
+          body={tr("Не ответила: {{v0}}. Потяните вниз, чтобы обновить.", {
+            v0: query.data.unavailableClinics.map((c) => c.clinicName).join(", "),
+          })}
         />
       ) : null}
 
@@ -51,12 +54,12 @@ export default function Appointments() {
       {query.isSuccess && list.length === 0 ? (
         scope === "upcoming" ? (
           <EmptyState
-            title="Предстоящих записей нет"
-            body="Запишитесь к врачу — запись появится здесь и в МИС клиники."
-            action={{ title: "Записаться к врачу", onPress: () => router.push("/book") }}
+            title={tr("Предстоящих записей нет")}
+            body={tr("Запишитесь к врачу — запись появится здесь и в МИС клиники.")}
+            action={{ title: tr("Записаться к врачу"), onPress: () => router.push("/book") }}
           />
         ) : (
-          <EmptyState title="Прошедших записей нет" />
+          <EmptyState title={tr("Прошедших записей нет")} />
         )
       ) : null}
 

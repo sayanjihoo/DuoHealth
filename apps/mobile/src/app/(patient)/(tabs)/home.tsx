@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { useSession } from "@/state/session";
 import { space } from "@/theme/tokens";
+import { tr } from "@/i18n/tr";
 
 export default function PatientHome() {
   const { t } = useTranslation();
@@ -52,8 +53,8 @@ export default function PatientHome() {
         <Notice
           tone="success"
           icon="flash-outline"
-          title="Появилось более раннее время"
-          body="Нажмите, чтобы записаться или перенести запись в одно касание."
+          title={tr("Появилось более раннее время")}
+          body={tr("Нажмите, чтобы записаться или перенести запись в одно касание.")}
           onPress={() => router.push("/notifications")}
         />
       ) : null}
@@ -78,7 +79,7 @@ export default function PatientHome() {
         ) : upcoming.isSuccess ? (
           <EmptyState
             title={t("patient.noVisits")}
-            body="Выберите услугу, врача и время — запись сохранится в МИС клиники."
+            body={tr("Выберите услугу, врача и время — запись сохранится в МИС клиники.")}
           />
         ) : null}
         <Button title={t("patient.book")} onPress={() => router.push("/book")} />
@@ -86,24 +87,24 @@ export default function PatientHome() {
 
       <ListGroup>
         <ListRow
-          title={unread ? `Уведомления · ${unread} новых` : "Уведомления"}
-          detail="Записи, переносы, отмены и лист ожидания"
+          title={unread ? tr("Уведомления · {{unread}} новых", { unread }) : tr("Уведомления")}
+          detail={tr("Записи, переносы, отмены и лист ожидания")}
           tone={unread ? "primary" : "ink"}
           onPress={() => router.push("/notifications")}
         />
         <ListRow
           title={t("patient.myAppointments")}
-          detail={list.length ? `Предстоящих: ${list.length}` : undefined}
+          detail={list.length ? tr("Предстоящих: {{length}}", { length: list.length }) : undefined}
           onPress={() => router.push("/appointments")}
         />
         <ListRow
           title={t("patient.tabs.records")}
-          detail="Приёмы и заключения врачей"
+          detail={tr("Приёмы и заключения врачей")}
           onPress={() => router.push("/records")}
         />
         <ListRow
           title={t("profile.payments")}
-          detail="Отдельно по каждой клинике"
+          detail={tr("Отдельно по каждой клинике")}
           onPress={() => router.push("/payments")}
         />
       </ListGroup>

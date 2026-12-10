@@ -5,6 +5,7 @@ import { useSignOut, useSwitchRole } from "@/api/queries";
 import { useSession } from "@/state/session";
 import { space } from "@/theme/tokens";
 import { AppText } from "./AppText";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { ListGroup, ListRow } from "./ListRow";
 import { Screen } from "./Screen";
 import { ErrorState } from "./States";
@@ -42,6 +43,8 @@ export function ProfileView({ extraRows }: { extraRows?: React.ReactNode }) {
       </View>
 
       {extraRows ? <ListGroup>{extraRows}</ListGroup> : null}
+
+      <LanguageSwitch />
 
       <ListGroup>
         {otherRole ? (

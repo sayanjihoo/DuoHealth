@@ -5,6 +5,7 @@ import { formatDay } from "@/lib/format";
 import { Button } from "./Button";
 import { Notice } from "./Pieces";
 import { ErrorState } from "./States";
+import { tr } from "@/i18n/tr";
 
 const WAIT_DAYS = 14;
 
@@ -38,8 +39,21 @@ export function WaitlistJoin(props: {
         <Notice
           tone="success"
           icon="notifications-outline"
-          title="Вы в листе ожидания"
-          body={`Пришлём уведомление, если освободится время${props.appointmentId ? " раньше вашей записи" : until ? ` до ${formatDay(until)}` : ""}. Кто первым запишется, тот и получит время.`}
+          title={tr("Вы в листе ожидания")}
+          body={
+            props.appointmentId
+              ? tr(
+                  "Пришлём уведомление, если освободится время раньше вашей записи. Кто первым запишется, тот и получит время.",
+                )
+              : until
+                ? tr(
+                    "Пришлём уведомление, если освободится время до {{date}}. Кто первым запишется, тот и получит время.",
+                    { date: formatDay(until) },
+                  )
+                : tr(
+                    "Пришлём уведомление, если освободится время. Кто первым запишется, тот и получит время.",
+                  )
+          }
         />
         <PushOffer />
       </>
@@ -51,11 +65,15 @@ export function WaitlistJoin(props: {
     <>
       {join.error ? <ErrorState error={join.error} /> : null}
       <Button
-        title={props.appointmentId ? "Хочу раньше" : "Нет удобного времени? Встать в лист ожидания"}
+        title={
+          props.appointmentId
+            ? tr("Хочу раньше")
+            : tr("Нет удобного времени? Встать в лист ожидания")
+        }
         hint={
           props.appointmentId
-            ? "Сообщим, если у врача освободится более раннее время"
-            : `Сообщим, если освободится время в ближайшие ${WAIT_DAYS} дней`
+            ? tr("Сообщим, если у врача освободится более раннее время")
+            : tr("Сообщим, если освободится время в ближайшие {{WAIT_DAYS}} дней", { WAIT_DAYS })
         }
         variant="secondary"
         loading={join.isPending}
@@ -86,8 +104,8 @@ function PushOffer() {
     <>
       {push.enable.error ? <ErrorState error={push.enable.error} /> : null}
       <Button
-        title="Сообщить push-уведомлением"
-        hint="Предложение придёт, даже если приложение закрыто"
+        title={tr("Сообщить push-уведомлением")}
+        hint={tr("Предложение придёт, даже если приложение закрыто")}
         variant="secondary"
         loading={push.enable.isPending}
         onPress={() => push.enable.mutate()}

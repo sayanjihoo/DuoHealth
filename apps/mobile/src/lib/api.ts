@@ -3,10 +3,11 @@ import { ApiErrorSchema, AuthTokensSchema, type ErrorCode } from "@mydoc/shared"
 import { useSession } from "@/state/session";
 import { API_URL, REQUEST_TIMEOUT_MS } from "./config";
 import { REFRESH_TOKEN_KEY, secureStorage } from "./secureStorage";
+import { tr } from "@/i18n/tr";
 
 export type ClientErrorCode = ErrorCode | "NETWORK" | "TIMEOUT";
 
-/** Every failure the UI sees: a code, a Russian message to show as is, and whether to offer retry. */
+/** Every failure the UI sees: a code, a message to show as is, and whether to offer retry. */
 export class ApiError extends Error {
   constructor(
     readonly code: ClientErrorCode,
@@ -41,12 +42,12 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     return await fetch(`${API_URL}${path}`, { ...init, signal: controller.signal });
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new ApiError("TIMEOUT", "Сервер долго не отвечает. Повторите попытку.", true);
+      throw new ApiError("TIMEOUT", tr("Сервер долго не отвечает. Повторите попытку."), true);
     }
     // `fields` is for field-level validation only; the technical cause goes to Error.cause.
     const networkError = new ApiError(
       "NETWORK",
-      "Нет связи с сервером. Проверьте интернет и повторите.",
+      tr("Нет связи с сервером. Проверьте интернет и повторите."),
       true,
     );
     (networkError as Error).cause = error;
@@ -61,11 +62,13 @@ async function toApiError(res: Response): Promise<ApiError> {
   const parsed = ApiErrorSchema.safeParse(body);
   if (parsed.success) {
     const e = parsed.data.error;
-    return new ApiError(e.code, e.message, e.retryable, res.status, e.fields ?? {});
+    // Server texts are Russian; known ones are shown in Kazakh too (i18n/kkDict.ts).
+    const fields = Object.fromEntries(Object.entries(e.fields ?? {}).map(([k, v]) => [k, tr(v)]));
+    return new ApiError(e.code, tr(e.message), e.retryable, res.status, fields);
   }
   return new ApiError(
     "INTERNAL",
-    "Сервер ответил ошибкой. Повторите позже.",
+    tr("Сервер ответил ошибкой. Повторите позже."),
     res.status >= 500,
     res.status,
   );
@@ -136,7 +139,7 @@ export async function api<S extends z.ZodType>(
   if (!parsed.success) {
     throw new ApiError(
       "INTERNAL",
-      "Сервер прислал неожиданный ответ. Обновите приложение.",
+      tr("Сервер прислал неожиданный ответ. Обновите приложение."),
       false,
       res.status,
     );

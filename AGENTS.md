@@ -21,7 +21,7 @@
 | Формы | react-hook-form + zod |
 | Хранение секретов на устройстве | expo-secure-store (на web — только память) |
 | Push | expo-notifications + expo-server-sdk на шлюзе |
-| i18n | i18next + expo-localization; `ru` — основной, `kk` — заготовка ключей |
+| i18n | i18next + expo-localization; `ru` и `kk` — полный перевод; тексты в коде — `tr("…")`, казахский — `i18n/kkDict.ts`, проверка `scripts/check-i18n.mjs` в `pnpm lint` |
 | Шлюз (BFF) | Node.js LTS, Fastify, TypeScript, zod, @fastify/swagger (OpenAPI нашего API), pino с редактированием PII |
 | Хранилище шлюза | PostgreSQL через Prisma; за интерфейсами репозиториев есть in-memory реализация для тестов и запуска без Docker |
 | Лимитер запросов к MyDoc | Bottleneck: отдельный экземпляр на каждую клинику (токен), `minTime` 2000 мс, `maxConcurrent` 1, приоритеты |
