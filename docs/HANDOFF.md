@@ -10,7 +10,7 @@
 | --- | --- |
 | Репозиторий | `github.com/sayanjihoo/DuoHealth`, ветка `main`, CI зелёный |
 | Покрытие ТЗ | **90%** (live 49%) — `docs/tz-coverage.md`, пересчёт `node scripts/tz-coverage.mjs` |
-| Тесты | 164 (shared 38, mydoc-client 14, mock 16, gateway 96) — `pnpm test`; шлюз ещё и на PostgreSQL: `TEST_DATABASE_URL=… pnpm --filter @mydoc/gateway test` (102, в CI — сервис `postgres:16`) |
+| Тесты | 169 (shared 38, mydoc-client 14, mock 16, gateway 101) — `pnpm test`; шлюз ещё и на PostgreSQL: `TEST_DATABASE_URL=… pnpm --filter @mydoc/gateway test` (107, в CI — сервис `postgres:16`) |
 | Фазы AGENTS.md §16 | 0, 1, 2 — готовы по коду; 3 (шлифовка, сдача) — документы готовы, сдача за людьми |
 | Дедлайн | **13 дек 23:59** форма; заморозка 18:00 → тег `v1.0`; после 23:59 в `main` не пушить |
 | Автор коммитов | все коммиты агента — «DuoTech Agent». Положение п. 5.5: нужен вклад команды — люди коммитят от своих аккаунтов (Саян `sayanjihoo`, Адиль) |
@@ -197,6 +197,9 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
 6. ~~Шлифовка (Фаза 3)~~ — сделано: офлайн (ожидание сети и автодогрузка, плашки), «Размер
    текста», аудит доступности `a11y_audit.py` — 0 замечаний. Осталось людям: проверка с чужого
    телефона (VoiceOver/TalkBack, крупный системный шрифт).
+7. ~~Подключение клиники без консоли~~ — сделано: страница `/admin` на шлюзе (`admin/page.ts`,
+   `routes/admin.ts`, `GET`/`POST /v1/admin/clinics`), e2e `walk_admin.py`. Осталось людям:
+   переменная `ADMIN_API_KEY` в Railway (`docs/deploy.md`).
 
 ### Перед сдачей (13 дек)
 - [ ] `pnpm install && pnpm lint && pnpm typecheck && pnpm test` на чистом клоне.
@@ -224,6 +227,7 @@ python3 scripts/e2e/walk_documents.py /tmp/shots    # врач выдаёт сп
 python3 scripts/e2e/walk_offline.py /tmp/shots      # без сети → ожидание → данные сами; размер текста
 python3 scripts/e2e/walk_past_visit.py /tmp/shots   # прошедшая запись → протокол и документы приёма
 python3 scripts/e2e/a11y_audit.py /tmp/shots        # доступность 19 экранов, обычный и крупный текст
+ADMIN_KEY=… python3 scripts/e2e/walk_admin.py /tmp/shots  # /admin: подключить клинику → она в приложении (шлюз с ADMIN_API_KEY)
 python3 scripts/e2e/walk_patient.py /tmp/shots      # старый прогон пациента, селекторы могут требовать правки
 
 # демо «всё в одном», как на хостинге

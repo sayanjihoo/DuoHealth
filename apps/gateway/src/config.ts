@@ -26,7 +26,14 @@ const EnvSchema = z.object({
       (v) => isBase64Key(v) || v.length >= 32,
       "CLINIC_TOKEN_ENC_KEY must be 32 bytes in base64 or a passphrase of at least 32 characters",
     ),
-  ADMIN_API_KEY: z.string().default(""),
+  /** Opens /admin and /v1/admin/* (connecting clinics). Empty = no admin surface at all. */
+  ADMIN_API_KEY: z
+    .string()
+    .default("")
+    .refine(
+      (v) => v === "" || v.length >= 24,
+      "ADMIN_API_KEY must be empty or at least 24 characters — generate one with `openssl rand -base64 32`",
+    ),
   /** Login attempts per minute per IP + phone */
   LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(10),
 

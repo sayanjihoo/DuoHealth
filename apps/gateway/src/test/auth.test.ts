@@ -7,7 +7,8 @@ import {
   MeSchema,
   type AuthResponse,
 } from "@mydoc/shared";
-import { ADMIN_KEY, createHarness, PHONES, TEST_TOKENS } from "./harness";
+import { encryptSecret } from "../lib/crypto";
+import { ADMIN_KEY, createHarness, PHONES, TEST_TOKENS, testConfig } from "./harness";
 
 let h: Awaited<ReturnType<typeof createHarness>>;
 
@@ -316,6 +317,84 @@ describe("clinic onboarding without a release (ТЗ 1.2)", () => {
     expect(Object.keys(caps.json().clinics).sort()).toEqual(["alpha", "beta", "gamma"]);
     const stored = await h.deps.storage.clinics.get("gamma");
     expect(stored?.encryptedToken).not.toContain(TEST_TOKENS.alpha);
+  });
+
+  it("lists connected clinics for the admin key only, without tokens or MIS addresses", async () => {
+    const list = (key?: string) =>
+      h.app.inject({ url: "/v1/admin/clinics", headers: key ? { "x-admin-key": key } : {} });
+    expect((await list()).statusCode).toBe(403);
+    expect((await list("wrong-key")).statusCode).toBe(403);
+    const res = await list(ADMIN_KEY);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    const clinics = res.json().clinics as Array<Record<string, unknown>>;
+    expect(clinics.map((c) => c.id).sort()).toEqual(["alpha", "beta", "gamma"]);
+    expect(clinics.find((c) => c.id === "gamma")).toMatchObject({
+      name: "Клиника Гамма",
+      source: "mydoc",
+      status: "ok",
+      branches: 2,
+    });
+    expect(res.body).not.toContain(TEST_TOKENS.alpha);
+    expect(res.body).not.toContain("mock.test");
+    expect(res.body).not.toContain("encryptedToken");
+  });
+
+  it("marks a clinic whose MIS does not answer instead of failing the whole list", async () => {
+    await h.deps.storage.clinics.upsert({
+      ...(await h.deps.storage.clinics.get("gamma"))!,
+      id: "broken",
+      name: "Клиника со старым токеном",
+      encryptedToken: encryptSecret("revoked-token", h.deps.config.clinicTokenKey),
+    });
+    const res = await h.app.inject({
+      url: "/v1/admin/clinics",
+      headers: { "x-admin-key": ADMIN_KEY },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().clinics.find((c: { id: string }) => c.id === "broken")).toMatchObject({
+      status: "unavailable",
+      branches: null,
+    });
+  });
+
+  it("serves the /admin page with a strict content security policy", async () => {
+    const page = await h.app.inject({ url: "/admin" });
+    expect(page.statusCode).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.headers["content-security-policy"]).toContain("script-src 'self'");
+    expect(page.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(page.headers["x-frame-options"]).toBe("DENY");
+    expect(page.body).toContain("Подключение клиники");
+    expect(page.body).not.toContain(ADMIN_KEY);
+    const script = await h.app.inject({ url: "/admin/app.js" });
+    expect(script.statusCode).toBe(200);
+    expect(script.headers["content-type"]).toContain("javascript");
+    expect(script.body).toContain("/v1/admin/clinics");
+  });
+});
+
+describe("admin surface without ADMIN_API_KEY", () => {
+  it("does not exist: page, script and API all answer 404", async () => {
+    const env = await createHarness({ config: { ADMIN_API_KEY: "" } });
+    try {
+      for (const url of ["/admin", "/admin/app.js", "/v1/admin/clinics"]) {
+        const res = await env.app.inject({ url, headers: { "x-admin-key": "" } });
+        expect(res.statusCode, url).toBe(404);
+      }
+      const post = await env.app.inject({
+        method: "POST",
+        url: "/v1/admin/clinics",
+        payload: { id: "x", name: "Клиника", token: TEST_TOKENS.alpha },
+      });
+      expect(post.statusCode).toBe(404);
+    } finally {
+      await env.close();
+    }
+  });
+
+  it("refuses a short admin key at startup", () => {
+    expect(() => testConfig({ ADMIN_API_KEY: "short-key" })).toThrow(/ADMIN_API_KEY/);
   });
 });
 
