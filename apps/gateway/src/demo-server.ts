@@ -52,7 +52,8 @@ const forward = async (url: string, reply: FastifyReply) => {
   return reply
     .code(res.statusCode)
     .type(String(res.headers["content-type"] ?? "text/html; charset=utf-8"))
-    .send(res.body);
+    // rawPayload, not body: PNG signatures and seals must reach the browser byte for byte.
+    .send(res.rawPayload);
 };
 app.get("/demo-mis", { schema: { hide: true } }, (req, reply) => forward(req.url, reply));
 app.get("/demo-checks/:sub/:token", { schema: { hide: true } }, (req, reply) =>
