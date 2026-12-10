@@ -152,11 +152,11 @@ function EventRow({
       onPress={() => onChange(!setting.push)}
       accessibilityRole="switch"
       accessibilityState={{ checked: setting.push }}
-      accessibilityLabel={`${setting.label}. ${note}`}
+      accessibilityLabel={`${tr(setting.label)}. ${note}`}
       style={styles.row}
     >
       <View style={styles.rowText}>
-        <AppText variant="body">{setting.label}</AppText>
+        <AppText variant="body">{tr(setting.label)}</AppText>
         <AppText variant="caption" tone="muted">
           {note}
         </AppText>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Linking, Platform, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import type { Appointment } from "@mydoc/shared";
 import { useAppointments, useCancelAppointment } from "@/api/patient";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
@@ -25,17 +26,38 @@ const REASONS = [
 
 /**
  * One visit: details, address, and — while clinic rules allow — reschedule and cancel (ТЗ 4.3);
- * a past one also leads to its protocol and documents (ТЗ 4.4).
+ * a past one also leads to its protocol and documents (ТЗ 4.4). «Готовы результаты приёма»
+ * (`results=1`) opens here too: the doctor may finish the protocol while the visit still counts
+ * as upcoming, so the other list is looked up when the visit is not in the expected one.
  */
 export default function AppointmentDetails() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ clinicId: string; id: string; scope?: string }>();
-  const scope = params.scope === "past" ? "past" : "upcoming";
-  const query = useAppointments(scope);
+  const params = useLocalSearchParams<{
+    clinicId: string;
+    id: string;
+    scope?: string;
+    results?: string;
+  }>();
+  const expected = params.scope === "past" ? "past" : "upcoming";
+  const wantResults = params.results === "1";
+  const first = useAppointments(expected);
+  const isThis = (x: Appointment) =>
+    x.place.clinicId === params.clinicId && String(x.id) === params.id;
+  const inFirst = first.data?.appointments.find(isThis);
+  const second = useAppointments(expected === "past" ? "upcoming" : "past", {
+    enabled: first.isSuccess && !inFirst,
+  });
+  const inSecond = second.data?.appointments.find(isThis);
+  const query = first.isSuccess && !inFirst ? second : first;
+  const a = inFirst ?? inSecond;
+  const scope = inFirst
+    ? expected
+    : inSecond
+      ? expected === "past"
+        ? "upcoming"
+        : "past"
+      : expected;
   const { accentOf } = useActiveClinic("records");
-  const a = query.data?.appointments.find(
-    (x) => x.place.clinicId === params.clinicId && String(x.id) === params.id,
-  );
   const cancel = useCancelAppointment(params.clinicId, Number(params.id));
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
@@ -107,7 +129,9 @@ export default function AppointmentDetails() {
         <Notice title={tr("Демо-клиника")} body={tr("Данные из демо-МИС (заглушка API MyDoc).")} />
       ) : null}
 
-      {scope === "past" && shown.status !== "cancelled" && shown.status !== "noShow" ? (
+      {(scope === "past" || wantResults) &&
+      shown.status !== "cancelled" &&
+      shown.status !== "noShow" ? (
         <VisitResults appointment={shown} />
       ) : null}
 

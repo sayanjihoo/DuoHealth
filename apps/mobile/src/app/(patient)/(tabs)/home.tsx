@@ -6,6 +6,7 @@ import { useAppointments } from "@/api/patient";
 import { AppText } from "@/components/AppText";
 import { AppointmentCard } from "@/components/AppointmentCard";
 import { Button } from "@/components/Button";
+import { visitResultsHref } from "@/components/InboxView";
 import { ClinicRibbon } from "@/components/ClinicRibbon";
 import { ListGroup, ListRow } from "@/components/ListRow";
 import { Notice, SectionTitle } from "@/components/Pieces";
@@ -26,6 +27,7 @@ export default function PatientHome() {
   const inbox = useInbox();
   const unread = inbox.data?.unread ?? 0;
   const offer = inbox.data?.items.find((i) => i.kind === "waitlist.offer" && !i.read);
+  const results = inbox.data?.items.find((i) => i.kind === "visit.results" && !i.read);
   const firstName = me?.displayName.split(" ")[1] ?? me?.displayName ?? "";
   const list = upcoming.data?.appointments ?? [];
   const next = list[0];
@@ -60,6 +62,16 @@ export default function PatientHome() {
         />
       ) : null}
 
+      {results ? (
+        <Notice
+          tone="info"
+          icon="document-text-outline"
+          title={tr("Готовы результаты приёма")}
+          body={tr("Протокол или документ врача — нажмите, чтобы посмотреть.")}
+          onPress={() => router.push(visitResultsHref(results))}
+        />
+      ) : null}
+
       <View style={styles.section}>
         <SectionTitle>{t("patient.nextVisit")}</SectionTitle>
         {awaitingData(upcoming) ? <LoadingState /> : null}
@@ -89,7 +101,7 @@ export default function PatientHome() {
       <ListGroup>
         <ListRow
           title={unread ? tr("Уведомления · {{unread}} новых", { unread }) : tr("Уведомления")}
-          detail={tr("Записи, переносы, отмены и лист ожидания")}
+          detail={tr("Записи, переносы, отмены, результаты приёмов")}
           tone={unread ? "primary" : "ink"}
           onPress={() => router.push("/notifications")}
         />

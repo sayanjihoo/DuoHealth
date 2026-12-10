@@ -4,6 +4,7 @@ export * from "./phone";
 export * from "./iin";
 export * from "./slots";
 export * from "./visitMatch";
+export * from "./texts";
 export * from "./api/auth";
 export * from "./api/me";
 export * from "./api/clinics";

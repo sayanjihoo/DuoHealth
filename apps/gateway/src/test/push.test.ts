@@ -84,6 +84,7 @@ describe("push settings (ТЗ 8.2, AGENTS.md §8.9)", () => {
     expect(patient).toMatchObject({ role: "patient", devices: 0, pushEnabled: true });
     expect(Object.fromEntries(patient.settings.map((s) => [s.event, s.push]))).toEqual({
       "waitlist.offer": true,
+      "visit.results": true,
       "appointment.created": false,
       "appointment.updated": false,
       "appointment.cancelled": false,

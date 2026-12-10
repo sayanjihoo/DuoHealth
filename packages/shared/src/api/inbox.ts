@@ -15,6 +15,7 @@ export const InboxItemSchema = z.object({
     "appointment.updated",
     "appointment.cancelled",
     "waitlist.offer",
+    "visit.results",
   ]),
   /** Neutral text — no names, services or doctors (ТЗ 10) */
   title: z.string(),

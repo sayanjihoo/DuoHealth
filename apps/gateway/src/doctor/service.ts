@@ -149,6 +149,21 @@ export async function schedule(
   return { date, doctor: await deps.directory.doctor(m.clinicId, me), items };
 }
 
+/** «Готовы результаты приёма» for the patient of this visit (see Notifications.visitResults). */
+export async function notifyResults(
+  deps: GatewayDeps,
+  clinicId: string,
+  row: MyDocJournalRecord,
+): Promise<void> {
+  const t = timesOf(row);
+  await deps.notifications.visitResults(clinicId, {
+    id: row.id,
+    patientId: row.patient_id,
+    day: t.day,
+    time: t.timeFrom,
+  });
+}
+
 /** The doctor's own visit, or NOT_FOUND — never another doctor's. */
 export async function loadOwnVisit(
   deps: GatewayDeps,
@@ -420,6 +435,7 @@ export async function saveProtocol(
     );
   }
   const proposed = await proposedFor(deps, m.clinicId);
+  const before = body.status === "final" ? await proposed.protocol(appointmentId) : null;
   const saved = await proposed.saveProtocol(appointmentId, {
     template_id: body.templateId,
     author_id: doctorId(m),
@@ -431,5 +447,9 @@ export async function saveProtocol(
     entity: "appointment",
     entityId: appointmentId,
   });
+  // The patient hears about it once: when the protocol becomes final, not on each later edit.
+  if (saved.status === "final" && before?.status !== "final") {
+    await notifyResults(deps, m.clinicId, row);
+  }
   return toProtocol(saved);
 }

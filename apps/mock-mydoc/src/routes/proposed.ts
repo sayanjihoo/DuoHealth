@@ -5,7 +5,12 @@
  * is visible through the documented read method.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { formatMyDocDateTime, validateProtocolValues } from "@mydoc/shared";
+import {
+  formatMyDocDateTime,
+  myDocDayTimeToDate,
+  secondsToHHMM,
+  validateProtocolValues,
+} from "@mydoc/shared";
 import type { MyDocPatientSeeing } from "@mydoc/mydoc-client";
 import { fail } from "../envelope";
 import { appendLog, MockBusinessError } from "../journal";
@@ -55,7 +60,9 @@ function upsertSeeing(s: Subscriber, saved: SavedProtocol, template: ProtocolTem
     id: saved.seeing_id,
     patient_id: row.patient_id,
     user_id: saved.author_id,
-    create_date: saved.updated_at,
+    // Dated by the visit, like the seeded ones (journal.ts seeingForVisit): the protocol belongs
+    // to the visit even when the doctor writes it up earlier or later in the demo.
+    create_date: Math.floor(myDocDayTimeToDate(row.day, secondsToHHMM(row.to)).getTime() / 1000),
     status: saved.status === "final" ? 1 : 0,
     token: `seeing-${s.key}-${saved.seeing_id}`,
     branch_id: row.branch_id,

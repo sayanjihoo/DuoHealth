@@ -68,12 +68,13 @@ export const patientKeys = {
   payments: (u: string, clinicId: string) => ["patient", u, "payments", clinicId] as const,
 };
 
-export function useAppointments(scope: "upcoming" | "past") {
+export function useAppointments(scope: "upcoming" | "past", options: { enabled?: boolean } = {}) {
   const u = useUserKey();
   return useQuery({
     queryKey: patientKeys.appointments(u, scope),
     queryFn: () =>
       api(`/v1/patient/appointments?scope=${scope}`, { schema: AppointmentsResponseSchema }),
+    enabled: options.enabled ?? true,
   });
 }
 

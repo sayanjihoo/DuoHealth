@@ -3,14 +3,17 @@
 // through tr()/N_() and has a Kazakh version in apps/mobile/src/i18n/kkDict.ts. Fails when
 //  - a text passed to tr()/N_() has no Kazakh version, or
 //  - a Russian string is left outside tr()/N_() (it would stay Russian in the Kazakh interface).
-// Data from the clinic's MIS is not in the code, so it is not checked. `--list` prints the missing
-// texts as a ready-to-fill object.
+// Data from the clinic's MIS is not in the code, so it is not checked. Texts the gateway sends and
+// the app shows through tr() (inbox lines, notification settings) live in SERVER_TEXTS: every
+// Russian string there needs a Kazakh version too. `--list` prints the missing texts as a
+// ready-to-fill object.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const root = fileURLToPath(new URL("../apps/mobile/src", import.meta.url));
+const SERVER_TEXTS = [fileURLToPath(new URL("../packages/shared/src/texts.ts", import.meta.url))];
 const CYR = /[А-Яа-яЁё]/;
 /** Not interface text: demo people's names, comments-only files, the dictionaries themselves. */
 const SKIP = [/\/i18n\//, /\.test\.tsx?$/];
@@ -45,6 +48,14 @@ function dictKeys() {
 const known = dictKeys();
 const missing = new Set();
 const loose = [];
+for (const file of SERVER_TEXTS) {
+  const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+  const visit = (n) => {
+    if (ts.isStringLiteralLike(n) && CYR.test(n.text) && !known.has(n.text)) missing.add(n.text);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+}
 for (const file of walk(root).filter((f) => /\.tsx?$/.test(f) && !SKIP.some((r) => r.test(f)))) {
   const text = readFileSync(file, "utf8");
   if (!CYR.test(text)) continue;

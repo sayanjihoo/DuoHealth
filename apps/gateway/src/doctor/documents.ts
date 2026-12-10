@@ -13,7 +13,7 @@ import { audit, type GatewayDeps } from "../http/context";
 import { statusOf } from "../patient/appointments";
 import { safeUrl } from "../patient/records";
 import type { MembershipRecord } from "../storage/types";
-import { doctorId, getTemplate, loadOwnVisit } from "./service";
+import { doctorId, getTemplate, loadOwnVisit, notifyResults } from "./service";
 
 /**
  * Documents the doctor issues at a visit (ТЗ 5.10): a certificate is filled from a template of
@@ -130,6 +130,7 @@ export async function createDocument(
     entity: "document",
     entityId: saved.id,
   });
+  if (saved.status === "signed") await notifyResults(deps, m.clinicId, row);
   return toDocument(saved);
 }
 
@@ -141,7 +142,7 @@ export async function updateDocument(
   documentId: number,
   body: UpdateDocumentBody,
 ): Promise<DoctorDocument> {
-  await loadOwnVisit(deps, m, appointmentId);
+  const row = await loadOwnVisit(deps, m, appointmentId);
   const proposed = await proposedFor(deps, m.clinicId);
   const existing = (await proposed.visitDocuments(appointmentId)).find(
     (d) => d.id === documentId && d.author_id === doctorId(m),
@@ -165,6 +166,7 @@ export async function updateDocument(
       entity: "document",
       entityId: documentId,
     });
+    if (saved.status === "signed") await notifyResults(deps, m.clinicId, row);
     return toDocument(saved);
   } catch (error) {
     // Signed in the meantime (another device or the desktop): the doctor sees it, not a 500.

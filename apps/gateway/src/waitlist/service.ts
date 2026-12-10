@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   AppError,
+  INBOX_TEXTS,
   addDaysToMyDocDate,
   isAppError,
   todayInMyDoc,
@@ -36,9 +37,6 @@ export const WAITLIST = {
   checksPerMinute: 6,
   horizonDays: 30,
 } as const;
-
-const OFFER_TITLE = "Появилось более раннее время";
-const OFFER_BODY = "Время не забронировано: кто первым запишется, тот его и получит.";
 
 export class Waitlist {
   private readonly budget = new Map<string, { windowStart: number; used: number }>();
@@ -248,8 +246,8 @@ export class Waitlist {
       role: "patient",
       clinicId: s.clinicId,
       kind: "waitlist.offer",
-      title: OFFER_TITLE,
-      body: OFFER_BODY,
+      title: INBOX_TEXTS.patient["waitlist.offer"].title,
+      body: INBOX_TEXTS.patient["waitlist.offer"].body,
       appointmentId: s.appointmentId,
       offerId: offer.id,
       day,

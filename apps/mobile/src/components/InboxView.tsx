@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { InboxItemDto } from "@mydoc/shared";
 import { useAcceptOffer, useInbox, useMarkInboxRead } from "@/api/inbox";
@@ -21,7 +21,21 @@ const ICON: Record<InboxItemDto["kind"], React.ComponentProps<typeof Ionicons>["
   "appointment.updated": "swap-horizontal-outline",
   "appointment.cancelled": "close-circle-outline",
   "waitlist.offer": "flash-outline",
+  "visit.results": "document-text-outline",
 };
+
+/** «Готовы результаты приёма» opens the visit with its protocol and documents (ТЗ 4.4, 4.11). */
+export function visitResultsHref(item: Pick<InboxItemDto, "clinicId" | "appointmentId">): Href {
+  return {
+    pathname: "/appointment/[clinicId]/[id]",
+    params: {
+      clinicId: item.clinicId,
+      id: String(item.appointmentId),
+      scope: "past",
+      results: "1",
+    },
+  };
+}
 
 function ago(iso: string): string {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -34,7 +48,9 @@ function ago(iso: string): string {
 
 /**
  * Inbox for both roles (ТЗ 4.11, 5.11): changes of visits from MyDoc's change feed and waitlist
- * offers. Texts are neutral; details open in the visit itself. Opening marks everything read.
+ * offers, «готовы результаты приёма». Texts are neutral and come from the gateway in Russian
+ * (`INBOX_TEXTS` in @mydoc/shared) — tr() shows them in the interface language. Details open in
+ * the visit itself. Opening marks everything read.
  */
 export function InboxView({ topInset = true }: { topInset?: boolean }) {
   const router = useRouter();
@@ -105,6 +121,8 @@ function Item({ item }: { item: InboxItemDto }) {
         pathname: "/d/visit/[clinicId]/[id]",
         params: { clinicId: item.clinicId, id: String(item.appointmentId) },
       });
+    } else if (item.kind === "visit.results") {
+      router.push(visitResultsHref(item));
     } else if (item.kind !== "appointment.cancelled") {
       router.push({
         pathname: "/appointment/[clinicId]/[id]",
@@ -121,18 +139,18 @@ function Item({ item }: { item: InboxItemDto }) {
     <Card
       accent={accentOf(item.clinicId)}
       {...(tappable ? { onPress: open } : {})}
-      accessibilityLabel={`${item.title}. ${when ?? ""}. ${item.clinicName}`}
+      accessibilityLabel={`${tr(item.title)}. ${when ?? ""}. ${item.clinicName}`}
     >
       <View style={styles.head}>
         <Ionicons name={ICON[item.kind]} size={20} color={colors.primary} />
         <AppText variant="bodyStrong" style={styles.flex}>
-          {item.title}
+          {tr(item.title)}
         </AppText>
         {!item.read ? <View style={styles.dot} accessibilityLabel={tr("Новое")} /> : null}
       </View>
       {when ? <AppText variant="title3">{when}</AppText> : null}
       <AppText variant="body" tone="muted">
-        {item.body}
+        {tr(item.body)}
       </AppText>
       <AppText variant="caption" tone="muted">
         {item.clinicName} · {ago(item.createdAt)}

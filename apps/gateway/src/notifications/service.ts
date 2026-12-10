@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   AppError,
+  INBOX_TEXTS,
   NOTIFICATION_MATRIX,
   neutralPushText,
   notificationEventsOf,
@@ -45,6 +46,58 @@ export class Notifications {
       this.log?.(
         { kind: item.kind, err: scrub(error instanceof Error ? error.message : String(error)) },
         "push failed",
+      );
+    }
+  }
+
+  /**
+   * ТЗ 4.11 «готовы результаты»: MyDoc's change feed has no such event, but the doctor finishes
+   * the protocol and signs documents through this gateway, so it knows the moment itself. Tells
+   * every account linked to the visit's patient card; one unread line per visit, so a protocol
+   * and two documents of the same visit are one notification. Never throws: the protocol is
+   * already saved in the MIS, and the doctor must not see an error because of a notification.
+   */
+  async visitResults(
+    clinicId: string,
+    visit: { id: number; patientId: number; day: string; time: string },
+  ): Promise<void> {
+    try {
+      const text = INBOX_TEXTS.patient["visit.results"];
+      const members = await this.deps.storage.memberships.findByMyDocId(
+        clinicId,
+        "patient",
+        visit.patientId,
+      );
+      for (const m of members) {
+        const recent = await this.deps.storage.inbox.list(m.userId, "patient", 50);
+        const pending = recent.some(
+          (i) =>
+            i.kind === "visit.results" &&
+            !i.readAt &&
+            i.clinicId === clinicId &&
+            i.appointmentId === visit.id,
+        );
+        if (pending) continue;
+        await this.deliver({
+          id: randomUUID(),
+          userId: m.userId,
+          role: "patient",
+          clinicId,
+          kind: "visit.results",
+          title: text.title,
+          body: text.body,
+          appointmentId: visit.id,
+          offerId: null,
+          day: visit.day,
+          time: visit.time,
+          createdAt: new Date(this.deps.now()),
+          readAt: null,
+        });
+      }
+    } catch (error) {
+      this.log?.(
+        { clinicId, err: error instanceof Error ? error.message : String(error) },
+        "visit results notification failed",
       );
     }
   }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RoleSchema, type Role } from "./auth";
+import { NOTIFICATION_LABELS } from "../texts";
 
 // ---------- push notifications (ТЗ 4.11, 5.11, 8.2, 10.5) ----------
 
@@ -9,6 +10,8 @@ export const NotificationEventSchema = z.enum([
   "appointment.updated",
   "appointment.cancelled",
   "waitlist.offer",
+  /** The doctor finished the protocol or signed a document (ТЗ 4.11 «готовы результаты») */
+  "visit.results",
 ]);
 export type NotificationEvent = z.infer<typeof NotificationEventSchema>;
 
@@ -30,27 +33,45 @@ interface ChannelRule {
 export const NOTIFICATION_MATRIX: Record<Role, Partial<Record<NotificationEvent, ChannelRule>>> = {
   patient: {
     "waitlist.offer": {
-      label: "Появилось более раннее время (лист ожидания)",
+      label: NOTIFICATION_LABELS.patient["waitlist.offer"],
       whatsapp: false,
       pushByDefault: true,
     },
-    "appointment.created": { label: "Новая запись", whatsapp: true, pushByDefault: false },
-    "appointment.updated": { label: "Перенос записи", whatsapp: true, pushByDefault: false },
-    "appointment.cancelled": { label: "Отмена записи", whatsapp: true, pushByDefault: false },
-  },
-  doctor: {
+    // Not in MyDoc's change feed and not sent by WhatsApp: the gateway knows it itself.
+    "visit.results": {
+      label: NOTIFICATION_LABELS.patient["visit.results"],
+      whatsapp: false,
+      pushByDefault: true,
+    },
     "appointment.created": {
-      label: "Новая запись в расписании",
+      label: NOTIFICATION_LABELS.patient["appointment.created"],
       whatsapp: true,
       pushByDefault: false,
     },
     "appointment.updated": {
-      label: "Запись в расписании изменилась",
+      label: NOTIFICATION_LABELS.patient["appointment.updated"],
+      whatsapp: true,
+      pushByDefault: false,
+    },
+    "appointment.cancelled": {
+      label: NOTIFICATION_LABELS.patient["appointment.cancelled"],
+      whatsapp: true,
+      pushByDefault: false,
+    },
+  },
+  doctor: {
+    "appointment.created": {
+      label: NOTIFICATION_LABELS.doctor["appointment.created"],
+      whatsapp: true,
+      pushByDefault: false,
+    },
+    "appointment.updated": {
+      label: NOTIFICATION_LABELS.doctor["appointment.updated"],
       whatsapp: false,
       pushByDefault: true,
     },
     "appointment.cancelled": {
-      label: "Запись в расписании отменена",
+      label: NOTIFICATION_LABELS.doctor["appointment.cancelled"],
       whatsapp: false,
       pushByDefault: true,
     },

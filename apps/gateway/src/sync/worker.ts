@@ -5,7 +5,7 @@ import {
   type MyDocJournalLogEntry,
   type CursorPagination,
 } from "@mydoc/mydoc-client";
-import { formatMyDocDateTime, normalizeMyDocDay, secondsToHHMM } from "@mydoc/shared";
+import { formatMyDocDateTime, INBOX_TEXTS, normalizeMyDocDay, secondsToHHMM } from "@mydoc/shared";
 import type { GatewayDeps } from "../http/context";
 import type { InboxKind } from "../storage/types";
 import type { Waitlist } from "../waitlist/service";
@@ -21,26 +21,11 @@ import type { Waitlist } from "../waitlist/service";
 const MAX_PAGES_PER_TICK = 5;
 const SWEEP_EVERY_MS = 10 * 60_000;
 
-const TEXTS: Record<"patient" | "doctor", Record<14 | 15 | 16, { title: string; body: string }>> = {
-  patient: {
-    14: { title: "Запись создана", body: "Запись сохранена в МИС клиники." },
-    15: { title: "Запись изменена", body: "Время или детали записи изменились." },
-    16: {
-      title: "Запись отменена",
-      body: "Если это ошибка — запишитесь снова или позвоните в клинику.",
-    },
-  },
-  doctor: {
-    14: { title: "Новая запись", body: "В вашем расписании новая запись." },
-    15: { title: "Запись изменена", body: "Запись в вашем расписании изменилась." },
-    16: { title: "Запись отменена", body: "Время в вашем расписании освободилось." },
-  },
-};
-const KIND: Record<14 | 15 | 16, InboxKind> = {
+const KIND = {
   14: "appointment.created",
   15: "appointment.updated",
   16: "appointment.cancelled",
-};
+} as const satisfies Record<14 | 15 | 16, InboxKind>;
 
 const int = (v: unknown): number | null => {
   const n = Number(v);
@@ -165,7 +150,7 @@ export class SyncWorker {
         : []),
     ];
     for (const t of targets) {
-      const text = TEXTS[t.role][op];
+      const text = INBOX_TEXTS[t.role][KIND[op]];
       await this.deps.notifications.deliver({
         id: randomUUID(),
         userId: t.userId,
