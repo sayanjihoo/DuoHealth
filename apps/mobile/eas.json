@@ -14,13 +14,13 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-GATEWAY-HOST"
+        "EXPO_PUBLIC_API_URL": "https://mydocgateway-production.up.railway.app"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-GATEWAY-HOST"
+        "EXPO_PUBLIC_API_URL": "https://mydocgateway-production.up.railway.app"
       }
     }
   },
