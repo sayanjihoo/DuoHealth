@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AppError, ApiErrorSchema, ERROR_CODES, ERROR_DEFAULTS } from "./errors";
 import { CAPABILITIES, ClinicSchema } from "./api/clinics";
 import { OtpVerifyBodySchema, PasswordLoginBodySchema } from "./api/auth";
+import { NewPatientSchema } from "./api/patient";
 
 describe("errors", () => {
   it("has defaults for every code", () => {
@@ -46,5 +47,33 @@ describe("api schemas", () => {
     expect(ClinicSchema.safeParse(clinic).success).toBe(true);
     const { booking: _omit, ...partial } = capabilities;
     expect(ClinicSchema.safeParse({ ...clinic, capabilities: partial }).success).toBe(false);
+  });
+});
+
+describe("first-visit form (ТЗ 2.4)", () => {
+  const base = {
+    fullName: "Иванова Анна-Мария Сергеевна",
+    birthDate: "1990-02-01",
+    sex: "female",
+    iin: "000000000555",
+    consent: true,
+  };
+
+  it("accepts a resident with IIN and no phone (signed in: the login phone is used)", () => {
+    expect(NewPatientSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("needs consent, a surname and a name, and the right document", () => {
+    expect(NewPatientSchema.safeParse({ ...base, consent: false }).success).toBe(false);
+    expect(NewPatientSchema.safeParse({ ...base, fullName: "Анна" }).success).toBe(false);
+    expect(NewPatientSchema.safeParse({ ...base, fullName: "Анна 123" }).success).toBe(false);
+    expect(NewPatientSchema.safeParse({ ...base, iin: undefined }).success).toBe(false);
+    expect(NewPatientSchema.safeParse({ ...base, iin: undefined, resident: false }).success).toBe(
+      false,
+    );
+    expect(
+      NewPatientSchema.safeParse({ ...base, iin: undefined, resident: false, passport: "N1234567" })
+        .success,
+    ).toBe(true);
   });
 });

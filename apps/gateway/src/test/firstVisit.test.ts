@@ -147,7 +147,8 @@ describe("first visit to a clinic without a card (ТЗ 2.4, scenario B)", () => 
     const token = p2.tokens.accessToken;
     const slot = await slotInBeta("/v1/patient", token, 1);
     const idem = key();
-    const body = { ...slot, patient: patient() };
+    // No phone in the form: the login phone is used.
+    const body = { ...slot, patient: patient({ phone: undefined }) };
     const res = await post("/v1/patient/clinics/beta/first-appointment", token, body, idem);
     expect(res.statusCode).toBe(201);
     const { appointment, linked } = FirstAppointmentResponseSchema.parse(res.json());
@@ -156,7 +157,7 @@ describe("first visit to a clinic without a card (ТЗ 2.4, scenario B)", () => 
     expect(appointment.place.clinicId).toBe("beta");
 
     const card = await betaCard(NEW_IIN);
-    expect(card.fio).toBe("Петров Алексей Викторович");
+    expect(card).toMatchObject({ fio: "Петров Алексей Викторович", phone: "+7 700 000 00 02" });
 
     const again = await post("/v1/patient/clinics/beta/first-appointment", token, body, idem);
     expect(again.statusCode).toBe(200);
@@ -194,6 +195,11 @@ describe("booking without an account from the first screen", () => {
       ...slot,
       patient: patient({ iin: "000000000778", phone: "87001112233", fullName: "Гостева Мария" }),
     };
+    const noPhone = await post("/v1/public/clinics/beta/first-appointment", null, {
+      ...body,
+      patient: { ...body.patient, phone: undefined },
+    });
+    expect(noPhone.statusCode).toBe(400);
     const res = await post("/v1/public/clinics/beta/first-appointment", null, body, idem);
     expect(res.statusCode).toBe(201);
     const { appointment } = AppointmentResponseSchema.parse(res.json());

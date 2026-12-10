@@ -123,8 +123,11 @@ export const NewPatientSchema = z
       .refine((v) => v.split(/\s+/).length >= 2, "Укажите фамилию и имя"),
     birthDate: Day,
     sex: z.enum(["female", "male"]),
-    /** WhatsApp number for clinic reminders; prefilled with the login phone, may be changed. */
-    phone: z.string().min(10).max(20),
+    /**
+     * WhatsApp number for the clinic's reminders. Omitted by a signed-in patient — the login
+     * phone is used; a guest must give it.
+     */
+    phone: z.string().min(10).max(20).optional(),
     /** Resident of Kazakhstan: IIN is required; otherwise a passport number. */
     resident: z.boolean().default(true),
     iin: z

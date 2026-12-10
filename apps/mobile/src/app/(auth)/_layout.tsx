@@ -16,6 +16,7 @@ export default function AuthLayout() {
       <Stack.Screen name="welcome" options={{ headerShown: false }} />
       <Stack.Screen name="patient-login" options={{ title: "" }} />
       <Stack.Screen name="doctor-login" options={{ title: "" }} />
+      <Stack.Screen name="guest-book" options={{ title: "Запись к врачу" }} />
     </Stack>
   );
 }

@@ -51,7 +51,11 @@ export default function Welcome() {
           variant="secondary"
           onPress={() => router.push("/doctor-login")}
         />
-        <Button title={t("welcome.firstVisit")} variant="quiet" hint={t("common.soon")} disabled />
+        <Button
+          title={t("welcome.firstVisit")}
+          variant="quiet"
+          onPress={() => router.push("/guest-book")}
+        />
       </View>
     </View>
   );

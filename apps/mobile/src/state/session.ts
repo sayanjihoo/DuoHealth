@@ -11,7 +11,8 @@ interface SessionState {
   /** A person with two roles picks one right after login (ТЗ 2.3). */
   roleChosen: boolean;
   /** Active clinic per role — switching role never carries a clinic over. */
-  activeClinic: Record<Role, string | null>;
+  /** Active clinic per role; "booking" — the clinic in the booking wizard (may have no card). */
+  activeClinic: Record<Role | "booking", string | null>;
   /** Active branch per clinic. */
   activeBranch: Record<string, number | null>;
   signIn(auth: AuthResponse): Promise<void>;
@@ -19,7 +20,7 @@ interface SessionState {
   setMe(me: Me): void;
   /** App start: refresh succeeded and /v1/me loaded. */
   restore(me: Me): void;
-  setActiveClinic(role: Role, clinicId: string, branchId?: number | null): void;
+  setActiveClinic(slot: Role | "booking", clinicId: string, branchId?: number | null): void;
   markRoleChosen(): void;
   signOut(): Promise<void>;
   /** Refresh failed: keep the screen, show "session expired", then sign out. */
@@ -31,7 +32,7 @@ export const useSession = create<SessionState>((set, get) => ({
   accessToken: null,
   me: null,
   roleChosen: false,
-  activeClinic: { patient: null, doctor: null },
+  activeClinic: { patient: null, doctor: null, booking: null },
   activeBranch: {},
 
   async signIn(auth) {
@@ -61,9 +62,9 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ roleChosen: true });
   },
 
-  setActiveClinic(role, clinicId, branchId) {
+  setActiveClinic(slot, clinicId, branchId) {
     set({
-      activeClinic: { ...get().activeClinic, [role]: clinicId },
+      activeClinic: { ...get().activeClinic, [slot]: clinicId },
       ...(branchId !== undefined
         ? { activeBranch: { ...get().activeBranch, [clinicId]: branchId } }
         : {}),
@@ -77,7 +78,7 @@ export const useSession = create<SessionState>((set, get) => ({
       accessToken: null,
       me: null,
       roleChosen: false,
-      activeClinic: { patient: null, doctor: null },
+      activeClinic: { patient: null, doctor: null, booking: null },
       activeBranch: {},
     });
   },

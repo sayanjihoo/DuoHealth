@@ -1,0 +1,622 @@
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { Appointment, BookingDoctor, BookingService, Branch, Clinic } from "@mydoc/shared";
+import {
+  BookingScope,
+  newIdempotencyKey,
+  useBookingDoctors,
+  useBookingServices,
+  useCreateAppointment,
+  useFirstAppointment,
+} from "@/api/patient";
+import { isApiError } from "@/lib/api";
+import { formatDayLong, formatDuration, formatMoney, formatPriceRange } from "@/lib/format";
+import { colors, space } from "@/theme/tokens";
+import { AppText } from "./AppText";
+import { Button } from "./Button";
+import { ListGroup } from "./ListRow";
+import {
+  EMPTY_PATIENT,
+  NewPatientForm,
+  validatePatient,
+  type NewPatientDraft,
+} from "./NewPatientForm";
+import { Card, Chip, InfoRow, Notice } from "./Pieces";
+import { SlotPicker } from "./SlotPicker";
+import { EmptyState, ErrorState, LoadingState } from "./States";
+import { WaitlistJoin } from "./WaitlistJoin";
+
+type Step = "branch" | "service" | "doctor" | "time" | "confirm" | "done";
+const ORDER: Step[] = ["branch", "service", "doctor", "time", "confirm"];
+const TITLES: Record<Step, string> = {
+  branch: "Выберите филиал",
+  service: "Выберите услугу",
+  doctor: "Выберите врача",
+  time: "Выберите дату и время",
+  confirm: "Проверьте запись",
+  done: "Вы записаны",
+};
+/** MyDoc answers that mean «pick another time» — the wizard goes back to the time step. */
+const BACK_TO_TIME = new Set(["SLOT_TAKEN", "NO_WINDOW"]);
+
+/**
+ * Booking wizard (ТЗ 4.2): branch → service → doctor → date → time → confirm → saved in the MIS.
+ * One-branch clinics skip the branch step. From the home screen to «Записаться» it is 5 taps
+ * (AGENTS.md §9.2: ≤ 6). In a clinic without the patient's card (and for a guest) the confirm
+ * step also asks for the first-visit form (ТЗ 2.4). Catalog hooks follow <BookingScope>.
+ */
+export function BookingWizard({
+  clinic,
+  initialBranchId,
+  accent,
+  hasCard,
+  loginPhoneMasked,
+  onMine,
+  mineTitle = "Мои записи",
+}: {
+  clinic: Clinic;
+  initialBranchId: number | null;
+  accent: string | undefined;
+  /** The patient already has a card in this clinic: ordinary booking by the card. */
+  hasCard: boolean;
+  /** Signed-in patient without a card: the login phone is the default WhatsApp number. */
+  loginPhoneMasked: string | null;
+  onMine: () => void;
+  mineTitle?: string;
+}) {
+  const scope = useContext(BookingScope);
+  const [branch, setBranch] = useState<Branch | null>(null);
+  const [service, setService] = useState<BookingService | null>(null);
+  const [doctor, setDoctor] = useState<BookingDoctor | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>("service");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [key, setKey] = useState(newIdempotencyKey);
+  const [booked, setBooked] = useState<{ appointment: Appointment; linked: boolean } | null>(null);
+
+  const clinicId = clinic.id;
+  const branches = clinic.branches;
+
+  const reset = useCallback(() => {
+    const only = branches.length === 1 ? branches[0]! : null;
+    const initial = branches.find((b) => b.id === initialBranchId) ?? only;
+    setBranch(initial);
+    setService(null);
+    setDoctor(null);
+    setDay(null);
+    setTime(null);
+    setNotice(null);
+    setBooked(null);
+    setStep(initial ? "service" : "branch");
+    // Restart only when the ids change, not on every refetch of the clinic list.
+  }, [clinicId, initialBranchId]);
+
+  // A new clinic or branch starts the wizard over: data of clinics never mix.
+  useEffect(reset, [reset]);
+
+  const back = () => {
+    setNotice(null);
+    const i = ORDER.indexOf(step);
+    let prev = ORDER[i - 1];
+    if (prev === "branch" && clinic.branches.length <= 1) prev = undefined;
+    if (prev) setStep(prev);
+  };
+
+  const stepIndex = ORDER.indexOf(step) + (clinic.branches.length <= 1 ? 0 : 1);
+  const stepCount = clinic.branches.length <= 1 ? ORDER.length - 1 : ORDER.length;
+  const canGoBack = step !== "done" && step !== (clinic.branches.length > 1 ? "branch" : "service");
+
+  return (
+    <>
+      {step !== "done" ? (
+        <View style={styles.head}>
+          {canGoBack ? (
+            <Pressable
+              onPress={back}
+              accessibilityRole="button"
+              accessibilityLabel="Назад"
+              hitSlop={12}
+              style={styles.backBtn}
+            >
+              <Ionicons name="arrow-back" size={22} color={colors.primary} />
+              <AppText variant="label" tone="primary">
+                Назад
+              </AppText>
+            </Pressable>
+          ) : null}
+          <AppText variant="caption" tone="muted">
+            Шаг {stepIndex} из {stepCount}
+          </AppText>
+          <AppText variant="title2" accessibilityRole="header">
+            {TITLES[step]}
+          </AppText>
+          <Breadcrumbs
+            items={[
+              branch && clinic.branches.length > 1 ? (branch.shortName ?? branch.name) : null,
+              service?.name ?? null,
+              doctor?.name ?? null,
+            ]}
+          />
+        </View>
+      ) : null}
+
+      {notice ? <Notice tone="warning" icon="time-outline" title={notice} /> : null}
+
+      {step === "branch" ? (
+        <BranchStep
+          branches={clinic.branches}
+          onPick={(b) => {
+            setBranch(b);
+            setStep("service");
+          }}
+        />
+      ) : null}
+
+      {step === "service" && branch ? (
+        <ServiceStep
+          clinicId={clinic.id}
+          branchId={branch.id}
+          onPick={(s) => {
+            setService(s);
+            setDoctor(null);
+            setDay(null);
+            setTime(null);
+            setStep("doctor");
+          }}
+        />
+      ) : null}
+
+      {step === "doctor" && branch && service ? (
+        <DoctorStep
+          clinicId={clinic.id}
+          branchId={branch.id}
+          serviceId={service.id}
+          onPick={(d) => {
+            setDoctor(d);
+            setDay(null);
+            setTime(null);
+            setStep("time");
+          }}
+        />
+      ) : null}
+
+      {step === "time" && branch && service && doctor ? (
+        <SlotPicker
+          clinicId={clinic.id}
+          branchId={branch.id}
+          serviceIds={[service.id]}
+          doctorId={doctor.id}
+          day={day}
+          time={time}
+          accent={accent}
+          onDay={(d) => {
+            setDay(d);
+            setTime(null);
+          }}
+          onTime={(t) => {
+            setTime(t);
+            setNotice(null);
+            setKey(newIdempotencyKey());
+            setStep("confirm");
+          }}
+        />
+      ) : null}
+
+      {step === "time" && branch && service && doctor && hasCard && scope === "patient" ? (
+        <WaitlistJoin
+          clinicId={clinic.id}
+          branchId={branch.id}
+          doctorId={doctor.id}
+          serviceIds={[service.id]}
+        />
+      ) : null}
+
+      {step === "confirm" && branch && service && doctor && day && time ? (
+        <ConfirmStep
+          clinicId={clinic.id}
+          clinicName={clinic.name}
+          demo={clinic.source === "mock"}
+          branch={branch}
+          service={service}
+          doctor={doctor}
+          day={day}
+          time={time}
+          idempotencyKey={key}
+          hasCard={hasCard}
+          loginPhoneMasked={loginPhoneMasked}
+          onBooked={(res) => {
+            setBooked(res);
+            setStep("done");
+          }}
+          onSlotGone={(message) => {
+            setNotice(message);
+            setTime(null);
+            setStep("time");
+          }}
+        />
+      ) : null}
+
+      {step === "done" && booked ? (
+        <DoneStep
+          appointment={booked.appointment}
+          linked={booked.linked}
+          firstVisit={!hasCard}
+          guest={scope === "guest"}
+          demo={clinic.source === "mock"}
+          onMine={onMine}
+          mineTitle={mineTitle}
+          onAgain={reset}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function Breadcrumbs({ items }: { items: (string | null)[] }) {
+  const shown = items.filter((x): x is string => Boolean(x));
+  if (!shown.length) return null;
+  return (
+    <AppText variant="caption" tone="muted" numberOfLines={2}>
+      {shown.join(" · ")}
+    </AppText>
+  );
+}
+
+function BranchStep({ branches, onPick }: { branches: Branch[]; onPick: (b: Branch) => void }) {
+  return (
+    <View style={styles.list}>
+      {branches.map((b) => (
+        <Card key={b.id} onPress={() => onPick(b)} accessibilityLabel={b.shortName ?? b.name}>
+          <AppText variant="bodyStrong">{b.shortName ?? b.name}</AppText>
+          {b.address ? (
+            <AppText variant="caption" tone="muted">
+              {b.address}
+            </AppText>
+          ) : null}
+        </Card>
+      ))}
+    </View>
+  );
+}
+
+function ServiceStep({
+  clinicId,
+  branchId,
+  onPick,
+}: {
+  clinicId: string;
+  branchId: number;
+  onPick: (s: BookingService) => void;
+}) {
+  const query = useBookingServices(clinicId, branchId);
+  const [category, setCategory] = useState<number | null>(null);
+  const data = query.data;
+  const services = useMemo(
+    () => (data?.services ?? []).filter((s) => category === null || s.categoryId === category),
+    [data, category],
+  );
+
+  if (query.isLoading) return <LoadingState label="Загружаем услуги клиники…" />;
+  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (!data?.services.length) {
+    return (
+      <EmptyState
+        title="Нет услуг для онлайн-записи"
+        body="В этом филиале сейчас нет услуг со свободным временем. Попробуйте другой филиал или позвоните в клинику."
+      />
+    );
+  }
+
+  return (
+    <View style={styles.list}>
+      {data.categories.length > 1 ? (
+        <View style={styles.chips}>
+          <Chip label="Все" selected={category === null} onPress={() => setCategory(null)} />
+          {data.categories.map((c) => (
+            <Chip
+              key={c.id}
+              label={c.name}
+              selected={category === c.id}
+              onPress={() => setCategory(c.id)}
+            />
+          ))}
+        </View>
+      ) : null}
+      <ListGroup>
+        {services.map((s) => (
+          <Pressable
+            key={s.id}
+            onPress={() => onPick(s)}
+            accessibilityRole="button"
+            accessibilityLabel={`${s.name}, ${formatPriceRange(s.minCost, s.maxCost)}, ${formatDuration(s.durationMin)}`}
+            style={({ pressed }) => [
+              styles.row,
+              pressed && { backgroundColor: colors.primarySoft },
+            ]}
+          >
+            <View style={styles.rowMain}>
+              <AppText variant="bodyStrong">{s.name}</AppText>
+              <AppText variant="caption" tone="muted">
+                {formatDuration(s.durationMin)}
+              </AppText>
+            </View>
+            <AppText variant="bodyStrong">{formatPriceRange(s.minCost, s.maxCost)}</AppText>
+            <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
+          </Pressable>
+        ))}
+      </ListGroup>
+    </View>
+  );
+}
+
+function DoctorStep({
+  clinicId,
+  branchId,
+  serviceId,
+  onPick,
+}: {
+  clinicId: string;
+  branchId: number;
+  serviceId: number;
+  onPick: (d: BookingDoctor) => void;
+}) {
+  const query = useBookingDoctors(clinicId, branchId, [serviceId]);
+  if (query.isLoading) return <LoadingState label="Загружаем врачей…" />;
+  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  const doctors = query.data?.doctors ?? [];
+  if (!doctors.length) {
+    return <EmptyState title="Нет врачей с онлайн-записью" body="Выберите другую услугу." />;
+  }
+  return (
+    <View style={styles.list}>
+      {doctors.map((d) => (
+        <Card
+          key={d.id}
+          onPress={() => onPick(d)}
+          accessibilityLabel={`${d.name}, ${d.position ?? ""}, ${formatMoney(d.cost)}`}
+        >
+          <View style={styles.doctorTop}>
+            <View style={styles.avatar}>
+              <AppText variant="bodyStrong" tone="primary">
+                {initials(d.name)}
+              </AppText>
+            </View>
+            <View style={styles.rowMain}>
+              <AppText variant="bodyStrong">{d.name}</AppText>
+              <AppText variant="caption" tone="muted">
+                {[d.position, d.rating ? `★ ${d.rating.toFixed(1)} (${d.reviewsCount})` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </AppText>
+            </View>
+            <AppText variant="bodyStrong">{formatMoney(d.cost)}</AppText>
+          </View>
+        </Card>
+      ))}
+    </View>
+  );
+}
+
+function initials(name: string): string {
+  const [a, b] = name.split(/\s+/);
+  return `${a?.[0] ?? ""}${b?.[0] ?? ""}`.toUpperCase();
+}
+
+function ConfirmStep(props: {
+  clinicId: string;
+  clinicName: string;
+  demo: boolean;
+  branch: Branch;
+  service: BookingService;
+  doctor: BookingDoctor;
+  day: string;
+  time: string;
+  idempotencyKey: string;
+  hasCard: boolean;
+  loginPhoneMasked: string | null;
+  onBooked: (res: { appointment: Appointment; linked: boolean }) => void;
+  onSlotGone: (message: string) => void;
+}) {
+  const { clinicId, branch, service, doctor, day, time, hasCard } = props;
+  const byCard = useCreateAppointment(clinicId, props.idempotencyKey);
+  const first = useFirstAppointment(clinicId, props.idempotencyKey);
+  const mutation = hasCard ? byCard : first;
+  const error = mutation.error;
+  const [draft, setDraft] = useState<NewPatientDraft>(EMPTY_PATIENT);
+  const [errors, setErrors] = useState<Partial<Record<keyof NewPatientDraft, string>>>({});
+
+  const visit = { branchId: branch.id, serviceIds: [service.id], doctorId: doctor.id, day, time };
+  const onError = (e: Error) => {
+    if (isApiError(e) && BACK_TO_TIME.has(e.code)) props.onSlotGone(e.message);
+  };
+
+  const submit = () => {
+    if (hasCard) {
+      byCard.mutate(visit, {
+        onSuccess: (res) => props.onBooked({ appointment: res.appointment, linked: true }),
+        onError,
+      });
+      return;
+    }
+    const checked = validatePatient(draft, props.loginPhoneMasked !== null);
+    if ("errors" in checked) {
+      setErrors(checked.errors);
+      return;
+    }
+    setErrors({});
+    first.mutate({ ...visit, patient: checked.patient }, { onSuccess: props.onBooked, onError });
+  };
+
+  return (
+    <View style={styles.list}>
+      <Card>
+        <AppText variant="time" style={styles.time}>
+          {time}
+        </AppText>
+        <AppText variant="title3">{formatDayLong(day)}</AppText>
+        <View style={styles.summary}>
+          <InfoRow
+            label="Врач"
+            value={`${doctor.name}${doctor.position ? `, ${doctor.position}` : ""}`}
+          />
+          <InfoRow
+            label="Услуга"
+            value={`${service.name}, ${formatDuration(service.durationMin)}`}
+          />
+          <InfoRow label="Клиника" value={props.clinicName} />
+          <InfoRow
+            label="Филиал"
+            value={[branch.shortName ?? branch.name, branch.address].filter(Boolean).join(", ")}
+          />
+          <InfoRow label="Стоимость" value={formatMoney(doctor.cost || service.cost)} strong />
+        </View>
+      </Card>
+      {hasCard ? null : (
+        <Card>
+          <AppText variant="title3" accessibilityRole="header">
+            Данные пациента
+          </AppText>
+          <NewPatientForm
+            value={draft}
+            onChange={setDraft}
+            errors={errors}
+            loginPhoneMasked={props.loginPhoneMasked}
+          />
+        </Card>
+      )}
+      {props.demo ? (
+        <Notice
+          title="Демо-клиника"
+          body={
+            hasCard
+              ? "Запись сохранится в демо-МИС (заглушка API MyDoc), а не в настоящей клинике."
+              : "Карточка и запись сохранятся в демо-МИС (заглушка API MyDoc), а не в настоящей клинике. Вводите вымышленные данные."
+          }
+        />
+      ) : null}
+      {error && !(isApiError(error) && BACK_TO_TIME.has(error.code)) ? (
+        <ErrorState error={error} />
+      ) : null}
+      <Button
+        title={error && isApiError(error) && error.retryable ? "Повторить запись" : "Записаться"}
+        loading={mutation.isPending}
+        onPress={submit}
+        hint="Запись сразу сохранится в МИС клиники"
+      />
+      <AppText variant="caption" tone="muted" style={styles.center}>
+        Клиника пришлёт подтверждение в WhatsApp.
+        {hasCard ? " Отменить или перенести запись можно в «Мои записи»." : ""}
+      </AppText>
+    </View>
+  );
+}
+
+function DoneStep({
+  appointment: a,
+  linked,
+  firstVisit,
+  guest,
+  demo,
+  onMine,
+  mineTitle,
+  onAgain,
+}: {
+  appointment: Appointment;
+  linked: boolean;
+  firstVisit: boolean;
+  guest: boolean;
+  demo: boolean;
+  onMine: () => void;
+  mineTitle: string;
+  onAgain: () => void;
+}) {
+  return (
+    <View style={styles.list} accessibilityLiveRegion="polite">
+      <View style={styles.doneIcon}>
+        <Ionicons name="checkmark-circle" size={64} color={colors.success} />
+      </View>
+      <AppText variant="title2" style={styles.center} accessibilityRole="header">
+        Вы записаны
+      </AppText>
+      <AppText variant="body" tone="muted" style={styles.center}>
+        {demo
+          ? "Запись сохранена в демо-МИС. Врач увидит её в своём расписании."
+          : "Запись сохранена в МИС клиники через API MyDoc. Врач увидит её в своём расписании."}
+      </AppText>
+      <Card>
+        <AppText variant="title3">
+          {formatDayLong(a.day)}, {a.timeFrom}
+        </AppText>
+        <AppText variant="bodyStrong">{a.doctor.name}</AppText>
+        <AppText variant="caption" tone="muted">
+          {a.services.map((s) => s.name).join(", ")} · {a.place.clinicName}, {a.place.branchName}
+        </AppText>
+        {a.place.branchAddress ? (
+          <AppText variant="caption" tone="muted">
+            {a.place.branchAddress}
+          </AppText>
+        ) : null}
+      </Card>
+      {guest ? (
+        <Notice
+          title="Подтверждение придёт в WhatsApp"
+          body="Чтобы видеть записи, переносить их и читать заключения врача, войдите в приложение по номеру телефона."
+        />
+      ) : firstVisit && linked ? (
+        <Notice
+          tone="success"
+          icon="link-outline"
+          title="Карточка клиники добавлена"
+          body="Клиника теперь в «Мои записи» и в медкарте."
+        />
+      ) : firstVisit ? (
+        <Notice
+          tone="warning"
+          title="Карточка пока не привязана"
+          body="В клинике уже есть карточка с этим ИИН и другим номером телефона. Запись создана; чтобы видеть её в приложении, попросите регистратуру указать в карточке номер, с которым вы входите."
+        />
+      ) : null}
+      <Button title={mineTitle} onPress={onMine} />
+      <Button title="Записаться ещё" variant="secondary" onPress={onAgain} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { gap: space.xs },
+  backBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    alignSelf: "flex-start",
+    minHeight: 36,
+  },
+  list: { gap: space.md },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    minHeight: 64,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  rowMain: { flex: 1, gap: space.xxs },
+  doctorTop: { flexDirection: "row", alignItems: "center", gap: space.md },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  time: { color: colors.ink },
+  summary: { marginTop: space.sm, gap: space.xxs },
+  center: { textAlign: "center" },
+  doneIcon: { alignItems: "center", paddingTop: space.lg },
+});

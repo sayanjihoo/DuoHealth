@@ -85,7 +85,7 @@ export async function bookFirstVisit(
     throw new AppError("NO_WINDOW", "Это время уже прошло. Выберите другое.");
   }
   const p = body.patient;
-  const phone = normalizePhone(p.phone);
+  const phone = p.phone ? normalizePhone(p.phone) : (auth?.user.phone ?? null);
   if (!phone) throw new AppError("VALIDATION", "Укажите номер телефона полностью, с кодом страны.");
 
   const record = await deps.registry.get(clinicId);
