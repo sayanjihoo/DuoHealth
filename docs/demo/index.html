@@ -1,211 +1,604 @@
 <!doctype html>
 <html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MyDoc Mobile — демо · DuoTech · MedTech Hackathon 2026</title>
-<meta name="description" content="Единое мобильное приложение MyDoc для пациентов и врачей нескольких клиник. Ссылки на сборки, тестовые аккаунты, что работает.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --paper: #f2f5f6; --surface: #fff; --ink: #13242c; --muted: #56676f; --faint: #8a99a0;
-    --line: #d9e3e7; --primary: #1d6a86; --primary-soft: #e3eff3;
-    --alpha: #13866f; --beta: #6750c9; --amber: #a8551a; --blue: #2f64c2;
-    --ok: #1f7a4d; --ok-soft: #e4f3ea; --warn: #8a5300; --warn-soft: #fff3dc;
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 "Golos Text", system-ui, sans-serif; }
-  a { color: var(--primary); }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MyDoc Mobile — демо · DuoTech · MedTech Hackathon 2026</title>
+    <meta
+      name="description"
+      content="Единое мобильное приложение MyDoc для пациентов и врачей нескольких клиник. Ссылки на сборки, тестовые аккаунты, что работает."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f2f5f6;
+        --surface: #fff;
+        --ink: #13242c;
+        --muted: #56676f;
+        --faint: #8a99a0;
+        --line: #d9e3e7;
+        --primary: #1d6a86;
+        --primary-soft: #e3eff3;
+        --alpha: #13866f;
+        --beta: #6750c9;
+        --amber: #a8551a;
+        --blue: #2f64c2;
+        --ok: #1f7a4d;
+        --ok-soft: #e4f3ea;
+        --warn: #8a5300;
+        --warn-soft: #fff3dc;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          400 17px/1.55 "Golos Text",
+          system-ui,
+          sans-serif;
+      }
+      a {
+        color: var(--primary);
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
 
-  header { position: relative; overflow: hidden; padding: 56px 0 40px; }
-  .ribbons { position: absolute; inset: 40px auto auto 0; width: min(46vw, 460px); display: grid; gap: 14px; pointer-events: none; }
-  .ribbons i { display: block; height: 22px; border-radius: 0 999px 999px 0; }
-  .ribbons i:nth-child(1) { width: 100%; background: var(--alpha); }
-  .ribbons i:nth-child(2) { width: 82%; background: var(--beta); }
-  .ribbons i:nth-child(3) { width: 66%; background: var(--amber); }
-  .ribbons i:nth-child(4) { width: 50%; background: var(--blue); }
-  .hero { position: relative; padding-top: 170px; display: grid; gap: 18px; }
-  .hero > * { max-width: 760px; }
-  .eyebrow { font-weight: 600; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  h1 { margin: 0; font-size: clamp(44px, 7vw, 76px); line-height: .98; letter-spacing: -.03em; font-weight: 800; }
-  .lead { margin: 0; font-size: clamp(18px, 2.2vw, 21px); color: var(--muted); max-width: 640px; }
-  .stat { display: flex; gap: 14px; align-items: center; }
-  .stat b { flex: none; }
-  .stat b { font-size: 28px; font-weight: 800; }
-  .stat span { color: var(--muted); }
+      header {
+        position: relative;
+        overflow: hidden;
+        padding: 56px 0 40px;
+      }
+      .ribbons {
+        position: absolute;
+        inset: 40px auto auto 0;
+        width: min(46vw, 460px);
+        display: grid;
+        gap: 14px;
+        pointer-events: none;
+      }
+      .ribbons i {
+        display: block;
+        height: 22px;
+        border-radius: 0 999px 999px 0;
+      }
+      .ribbons i:nth-child(1) {
+        width: 100%;
+        background: var(--alpha);
+      }
+      .ribbons i:nth-child(2) {
+        width: 82%;
+        background: var(--beta);
+      }
+      .ribbons i:nth-child(3) {
+        width: 66%;
+        background: var(--amber);
+      }
+      .ribbons i:nth-child(4) {
+        width: 50%;
+        background: var(--blue);
+      }
+      .hero {
+        position: relative;
+        padding-top: 170px;
+        display: grid;
+        gap: 18px;
+      }
+      .hero > * {
+        max-width: 760px;
+      }
+      .eyebrow {
+        font-weight: 600;
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(44px, 7vw, 76px);
+        line-height: 0.98;
+        letter-spacing: -0.03em;
+        font-weight: 800;
+      }
+      .lead {
+        margin: 0;
+        font-size: clamp(18px, 2.2vw, 21px);
+        color: var(--muted);
+        max-width: 640px;
+      }
+      .stat {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+      .stat b {
+        flex: none;
+      }
+      .stat b {
+        font-size: 28px;
+        font-weight: 800;
+      }
+      .stat span {
+        color: var(--muted);
+      }
 
-  section { padding: 36px 0; }
-  h2 { font-size: 28px; letter-spacing: -.01em; margin: 0 0 18px; }
+      section {
+        padding: 36px 0;
+      }
+      h2 {
+        font-size: 28px;
+        letter-spacing: -0.01em;
+        margin: 0 0 18px;
+      }
 
-  .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-  .action { position: relative; display: grid; gap: 8px; padding: 22px 22px 22px 28px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: inherit; overflow: hidden; transition: transform .2s ease, box-shadow .2s ease; }
-  .action::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 8px; background: var(--c, var(--primary)); }
-  .action:hover { transform: translateY(-3px); box-shadow: 0 10px 30px #13242c14; }
-  .action strong { font-size: 21px; }
-  .action small { color: var(--muted); font-size: 15px; }
-  .action .go { font-weight: 600; color: var(--primary); }
-  .action[data-empty] { cursor: default; }
-  .action[data-empty] .go { color: var(--faint); }
-  .action[data-empty]:hover { transform: none; box-shadow: none; }
+      .actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+      }
+      .action {
+        position: relative;
+        display: grid;
+        gap: 8px;
+        padding: 22px 22px 22px 28px;
+        border-radius: 18px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        text-decoration: none;
+        color: inherit;
+        overflow: hidden;
+        transition:
+          transform 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+      .action::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 8px;
+        background: var(--c, var(--primary));
+      }
+      .action:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 30px #13242c14;
+      }
+      .action strong {
+        font-size: 21px;
+      }
+      .action small {
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .action .go {
+        font-weight: 600;
+        color: var(--primary);
+      }
+      .action[data-empty] {
+        cursor: default;
+      }
+      .action[data-empty] .go {
+        color: var(--faint);
+      }
+      .action[data-empty]:hover {
+        transform: none;
+        box-shadow: none;
+      }
 
-  table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 18px; overflow: hidden; border: 1px solid var(--line); font-size: 16px; }
-  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; background: #f8fafb; }
-  tr:last-child td { border-bottom: 0; }
-  td.mono { white-space: nowrap; }
-  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }
-  button.copy { margin-left: 8px; font: 600 13px "Golos Text", sans-serif; color: var(--primary); background: var(--primary-soft); border: 0; border-radius: 999px; padding: 3px 10px; cursor: pointer; }
-  .tag { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; }
-  .tag.a { background: #e2f3ee; color: var(--alpha); } .tag.b { background: #eeeafb; color: var(--beta); }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border-radius: 18px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        font-size: 16px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        font-weight: 600;
+        background: #f8fafb;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      td.mono {
+        white-space: nowrap;
+      }
+      code,
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.92em;
+      }
+      button.copy {
+        margin-left: 8px;
+        font:
+          600 13px "Golos Text",
+          sans-serif;
+        color: var(--primary);
+        background: var(--primary-soft);
+        border: 0;
+        border-radius: 999px;
+        padding: 3px 10px;
+        cursor: pointer;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 9px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .tag.a {
+        background: #e2f3ee;
+        color: var(--alpha);
+      }
+      .tag.b {
+        background: #eeeafb;
+        color: var(--beta);
+      }
 
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
-  .panel h3 { margin: 0 0 10px; font-size: 19px; display: flex; gap: 10px; align-items: center; }
-  .panel ul { margin: 0; padding-left: 20px; }
-  .panel li { margin: 4px 0; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-  .note { background: var(--warn-soft); color: #5c3b00; border-radius: 14px; padding: 14px 18px; font-size: 15px; }
-  ol.steps { margin: 0; padding-left: 22px; } ol.steps li { margin: 6px 0; }
-  footer { padding: 40px 0 64px; color: var(--muted); font-size: 15px; }
-  @media (max-width: 720px) { .stat { flex-direction: column; align-items: flex-start; gap: 2px; } td.mono { white-space: normal; } .split { grid-template-columns: 1fr; } .hero { padding-top: 150px; } th:nth-child(4), td:nth-child(4) { display: none; } }
-  @media (prefers-reduced-motion: reduce) { .action { transition: none; } }
-</style>
-</head>
-<body>
-<header>
-  <div class="ribbons" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <div class="wrap hero">
-    <div class="eyebrow">MedTech Hackathon 2026 · кейс MyDoc · команда DuoTech</div>
-    <h1>MyDoc Mobile</h1>
-    <p class="lead">Одно приложение для iOS и Android — для пациентов и врачей всех клиник MyDoc. Работает поверх существующего API MyDoc; новая клиника подключается без выпуска приложения.</p>
-    <div class="stat"><b id="coverage">81%</b><span>пунктов ТЗ реализовано · 40% — на действующем API, остальное — на демо-провайдере, где в API нет метода</span></div>
-  </div>
-</header>
-
-<main class="wrap">
-  <section aria-labelledby="try">
-    <h2 id="try">Попробовать</h2>
-    <div class="actions">
-      <a class="action" data-link="apk" style="--c: var(--alpha)" href="#">
-        <strong>Android</strong><small>APK по прямой ссылке. При установке разрешите «неизвестные источники».</small><span class="go">Скачать APK →</span>
-      </a>
-      <a class="action" data-link="ios" style="--c: var(--beta)" href="#">
-        <strong>iPhone</strong><small>TestFlight или видео сценария на iPhone.</small><span class="go">Открыть →</span>
-      </a>
-      <a class="action" data-link="web" style="--c: var(--amber)" href="#">
-        <strong>Web-версия</strong><small>Быстрая проверка в браузере — тот же код и тот же сервер.</small><span class="go">Открыть →</span>
-      </a>
-      <a class="action" data-link="mis" style="--c: var(--blue)" href="#">
-        <strong>Демо-МИС</strong><small>Журнал записей и протоколов: видно, что изменения из приложения дошли до МИС.</small><span class="go">Открыть →</span>
-      </a>
-    </div>
-  </section>
-
-  <section aria-labelledby="acc">
-    <h2 id="acc">Тестовые аккаунты</h2>
-    <p>На экранах входа есть кнопки, которые подставляют эти данные. Все данные вымышленные.</p>
-    <table>
-      <thead><tr><th>Роль</th><th>Телефон</th><th>Пароль / код</th><th>Клиники</th></tr></thead>
-      <tbody>
-        <tr><td>Пациент — Серикова Динара</td><td class="mono">+7 700 000 00 01<button class="copy" data-copy="7000000001">копировать</button></td><td class="mono">demo1234</td><td><span class="tag a">Альфа</span> <span class="tag b">Бета</span></td></tr>
-        <tr><td>Пациент — Петров Алексей</td><td class="mono">+7 700 000 00 02<button class="copy" data-copy="7000000002">копировать</button></td><td class="mono">demo1234</td><td><span class="tag a">Альфа</span></td></tr>
-        <tr><td>Врач — Ахметова Айгерим, терапевт</td><td class="mono">+7 700 000 01 01<button class="copy" data-copy="7000000101">копировать</button></td><td class="mono">demo1234 или код 000000</td><td><span class="tag a">Альфа</span></td></tr>
-        <tr><td>Врач и пациент — Нурланов Ерлан, кардиолог</td><td class="mono">+7 700 000 01 02<button class="copy" data-copy="7000000102">копировать</button></td><td class="mono">demo1234 или код 000000</td><td>врач: <span class="tag a">Альфа</span> <span class="tag b">Бета</span></td></tr>
-        <tr><td>Врач — Ким Елена, педиатр</td><td class="mono">+7 700 000 01 03<button class="copy" data-copy="7000000103">копировать</button></td><td class="mono">demo1234 или код 000000</td><td><span class="tag b">Бета</span></td></tr>
-      </tbody>
-    </table>
-  </section>
-
-  <section aria-labelledby="flow">
-    <h2 id="flow">Сценарий за 3 минуты</h2>
-    <ol class="steps">
-      <li><b>Пациент</b> Серикова: войти → «Записаться к врачу» → Консультация кардиолога → Нурланов → время → «Записаться».</li>
-      <li><b>Врач</b> Нурланов (код 000000): «Расписание» → день записи → запись с пометкой «Из приложения» → «Карточка и история».</li>
-      <li>«Протокол приёма» → «Консультативный приём» → заполнить → «Сохранить итоговый протокол».</li>
-      <li>Снова <b>пациент</b>: «Медкарта» → свежий приём с заключением врача.</li>
-      <li>Лист ожидания: «Мои записи» → запись → «Хочу раньше» → уведомление «Появилось более раннее время» → перенос в одно касание.</li>
-    </ol>
-  </section>
-
-  <section aria-labelledby="what">
-    <h2 id="what">Что на настоящем API, а что — демо</h2>
-    <div class="split">
-      <div class="panel">
-        <h3><span class="dot" style="background:var(--ok)"></span>Действующий API MyDoc</h3>
-        <ul>
-          <li>клиники и филиалы, поиск карточки по ИИН</li>
-          <li>услуги, врачи, свободное время, запись, перенос, отмена — без дублей</li>
-          <li>мои записи, приёмы и протоколы, платежи и чеки по клиникам</li>
-          <li>расписание врача, карточка и история пациента</li>
-          <li>лента изменений → уведомления и <b>лист ожидания</b></li>
-        </ul>
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 20px 22px;
+      }
+      .panel h3 {
+        margin: 0 0 10px;
+        font-size: 19px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .panel ul {
+        margin: 0;
+        padding-left: 20px;
+      }
+      .panel li {
+        margin: 4px 0;
+      }
+      .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .note {
+        background: var(--warn-soft);
+        color: #5c3b00;
+        border-radius: 14px;
+        padding: 14px 18px;
+        font-size: 15px;
+      }
+      ol.steps {
+        margin: 0;
+        padding-left: 22px;
+      }
+      ol.steps li {
+        margin: 6px 0;
+      }
+      footer {
+        padding: 40px 0 64px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      @media (max-width: 720px) {
+        .stat {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 2px;
+        }
+        td.mono {
+          white-space: normal;
+        }
+        .split {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding-top: 150px;
+        }
+        th:nth-child(4),
+        td:nth-child(4) {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .action {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="ribbons" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="wrap hero">
+        <div class="eyebrow">MedTech Hackathon 2026 · кейс MyDoc · команда DuoTech</div>
+        <h1>MyDoc Mobile</h1>
+        <p class="lead">
+          Одно приложение для iOS и Android — для пациентов и врачей всех клиник MyDoc. Работает
+          поверх существующего API MyDoc; новая клиника подключается без выпуска приложения.
+        </p>
+        <div class="stat">
+          <b id="coverage">81%</b
+          ><span
+            >пунктов ТЗ реализовано · 40% — на действующем API, остальное — на демо-провайдере, где
+            в API нет метода</span
+          >
+        </div>
       </div>
-      <div class="panel">
-        <h3><span class="dot" style="background:var(--warn)"></span>Демо — в API нет метода</h3>
-        <ul>
-          <li>вход пациента и врача (пароль, код в WhatsApp)</li>
-          <li>шаблоны и сохранение протоколов, статус приёма</li>
-          <li>анализы, документы, снимки, бонусы</li>
-          <li>онлайн-оплата Kaspi / WebKassa — не подключена</li>
-        </ul>
-        <p style="margin:12px 0 0"><a href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/api-gap-proposal.md">Контракт недостающих методов →</a></p>
-      </div>
-    </div>
-  </section>
+    </header>
 
-  <section aria-labelledby="docs">
-    <h2 id="docs">Код и документы</h2>
-    <div class="actions">
-      <a class="action" href="https://github.com/sayanjihoo/DuoHealth"><strong>Репозиторий</strong><small>README: запуск, архитектура, аккаунты.</small><span class="go">GitHub →</span></a>
-      <a class="action" href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/tz-coverage.md"><strong>Покрытие ТЗ</strong><small>Каждый пункт ТЗ: статус, где реализовано.</small><span class="go">Открыть →</span></a>
-      <a class="action" href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/limitations.md"><strong>Ограничения</strong><small>Что упрощено, что согласовать с заказчиком.</small><span class="go">Открыть →</span></a>
-      <a class="action" data-link="presentation" href="#"><strong>Презентация</strong><small>Решение, архитектура, план пилота.</small><span class="go">Открыть →</span></a>
-    </div>
-  </section>
+    <main class="wrap">
+      <section aria-labelledby="try">
+        <h2 id="try">Попробовать</h2>
+        <div class="actions">
+          <a class="action" data-link="apk" style="--c: var(--alpha)" href="#">
+            <strong>Android</strong
+            ><small>APK по прямой ссылке. При установке разрешите «неизвестные источники».</small
+            ><span class="go">Скачать APK →</span>
+          </a>
+          <a class="action" data-link="ios" style="--c: var(--beta)" href="#">
+            <strong>iPhone</strong><small>TestFlight или видео сценария на iPhone.</small
+            ><span class="go">Открыть →</span>
+          </a>
+          <a class="action" data-link="web" style="--c: var(--amber)" href="#">
+            <strong>Web-версия</strong
+            ><small>Быстрая проверка в браузере — тот же код и тот же сервер.</small
+            ><span class="go">Открыть →</span>
+          </a>
+          <a class="action" data-link="mis" style="--c: var(--blue)" href="#">
+            <strong>Демо-МИС</strong
+            ><small
+              >Журнал записей и протоколов: видно, что изменения из приложения дошли до МИС.</small
+            ><span class="go">Открыть →</span>
+          </a>
+        </div>
+      </section>
 
-  <p class="note">Демо-сервер хранит данные в памяти. Если что-то не открывается — напишите команде в Telegram, ссылки проверены перед сдачей.</p>
-</main>
+      <section aria-labelledby="acc">
+        <h2 id="acc">Тестовые аккаунты</h2>
+        <p>На экранах входа есть кнопки, которые подставляют эти данные. Все данные вымышленные.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Роль</th>
+              <th>Телефон</th>
+              <th>Пароль / код</th>
+              <th>Клиники</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Пациент — Серикова Динара</td>
+              <td class="mono">
+                +7 700 000 00 01<button class="copy" data-copy="7000000001">копировать</button>
+              </td>
+              <td class="mono">demo1234</td>
+              <td><span class="tag a">Альфа</span> <span class="tag b">Бета</span></td>
+            </tr>
+            <tr>
+              <td>Пациент — Петров Алексей</td>
+              <td class="mono">
+                +7 700 000 00 02<button class="copy" data-copy="7000000002">копировать</button>
+              </td>
+              <td class="mono">demo1234</td>
+              <td><span class="tag a">Альфа</span></td>
+            </tr>
+            <tr>
+              <td>Врач — Ахметова Айгерим, терапевт</td>
+              <td class="mono">
+                +7 700 000 01 01<button class="copy" data-copy="7000000101">копировать</button>
+              </td>
+              <td class="mono">demo1234 или код 000000</td>
+              <td><span class="tag a">Альфа</span></td>
+            </tr>
+            <tr>
+              <td>Врач и пациент — Нурланов Ерлан, кардиолог</td>
+              <td class="mono">
+                +7 700 000 01 02<button class="copy" data-copy="7000000102">копировать</button>
+              </td>
+              <td class="mono">demo1234 или код 000000</td>
+              <td>врач: <span class="tag a">Альфа</span> <span class="tag b">Бета</span></td>
+            </tr>
+            <tr>
+              <td>Врач — Ким Елена, педиатр</td>
+              <td class="mono">
+                +7 700 000 01 03<button class="copy" data-copy="7000000103">копировать</button>
+              </td>
+              <td class="mono">demo1234 или код 000000</td>
+              <td><span class="tag b">Бета</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
 
-<footer class="wrap">DuoTech · Саян Нурланов, Адиль Курманбек · Все данные на демо-стенде вымышленные.</footer>
+      <section aria-labelledby="flow">
+        <h2 id="flow">Сценарий за 3 минуты</h2>
+        <ol class="steps">
+          <li>
+            <b>Пациент</b> Серикова: войти → «Записаться к врачу» → Консультация кардиолога →
+            Нурланов → время → «Записаться».
+          </li>
+          <li>
+            <b>Врач</b> Нурланов (код 000000): «Расписание» → день записи → запись с пометкой «Из
+            приложения» → «Карточка и история».
+          </li>
+          <li>
+            «Протокол приёма» → «Консультативный приём» → заполнить → «Сохранить итоговый протокол».
+          </li>
+          <li>Снова <b>пациент</b>: «Медкарта» → свежий приём с заключением врача.</li>
+          <li>
+            Лист ожидания: «Мои записи» → запись → «Хочу раньше» → уведомление «Появилось более
+            раннее время» → перенос в одно касание.
+          </li>
+        </ol>
+      </section>
 
-<script>
-  // ← Команда: вставьте ссылки перед сдачей. Пустая ссылка показывается как «скоро».
-  const LINKS = {
-    apk: "",          // ссылка на APK (EAS или GitHub Releases)
-    ios: "",          // TestFlight или видео сценария на iPhone
-    web: "",          // https://<адрес шлюза>/
-    mis: "",          // https://<адрес шлюза>/demo-mis
-    presentation: "", // ссылка на презентацию
-  };
-  for (const el of document.querySelectorAll("[data-link]")) {
-    const url = LINKS[el.dataset.link];
-    if (url) { el.href = url; el.target = "_blank"; el.rel = "noopener"; }
-    else { el.setAttribute("data-empty", ""); el.removeAttribute("href"); el.querySelector(".go").textContent = "Ссылка появится перед сдачей"; }
-  }
-  for (const b of document.querySelectorAll("button.copy")) {
-    b.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "скопировано"; setTimeout(() => (b.textContent = "копировать"), 1500); } catch {}
-    });
-  }
-</script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
-<script>
-  // Motion is decoration only: without these libraries the page works the same.
-  if (window.gsap && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    gsap.from(".ribbons i", { xPercent: -100, duration: 0.9, ease: "power3.out", stagger: 0.09 });
-    gsap.from(".hero > *", { y: 18, opacity: 0, duration: 0.7, ease: "power2.out", stagger: 0.08, delay: 0.25 });
-    gsap.from("#try .action", { y: 24, opacity: 0, duration: 0.6, ease: "power2.out", stagger: 0.07, delay: 0.5 });
-    if (window.Lenis) {
-      const lenis = new Lenis({ lerp: 0.12 });
-      const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
-      requestAnimationFrame(raf);
-    }
-  }
-</script>
-</body>
+      <section aria-labelledby="what">
+        <h2 id="what">Что на настоящем API, а что — демо</h2>
+        <div class="split">
+          <div class="panel">
+            <h3><span class="dot" style="background: var(--ok)"></span>Действующий API MyDoc</h3>
+            <ul>
+              <li>клиники и филиалы, поиск карточки по ИИН</li>
+              <li>услуги, врачи, свободное время, запись, перенос, отмена — без дублей</li>
+              <li>мои записи, приёмы и протоколы, платежи и чеки по клиникам</li>
+              <li>расписание врача, карточка и история пациента</li>
+              <li>лента изменений → уведомления и <b>лист ожидания</b></li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>
+              <span class="dot" style="background: var(--warn)"></span>Демо — в API нет метода
+            </h3>
+            <ul>
+              <li>вход пациента и врача (пароль, код в WhatsApp)</li>
+              <li>шаблоны и сохранение протоколов, статус приёма</li>
+              <li>анализы, документы, снимки, бонусы</li>
+              <li>онлайн-оплата Kaspi / WebKassa — не подключена</li>
+            </ul>
+            <p style="margin: 12px 0 0">
+              <a href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/api-gap-proposal.md"
+                >Контракт недостающих методов →</a
+              >
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="docs">
+        <h2 id="docs">Код и документы</h2>
+        <div class="actions">
+          <a class="action" href="https://github.com/sayanjihoo/DuoHealth"
+            ><strong>Репозиторий</strong><small>README: запуск, архитектура, аккаунты.</small
+            ><span class="go">GitHub →</span></a
+          >
+          <a
+            class="action"
+            href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/tz-coverage.md"
+            ><strong>Покрытие ТЗ</strong><small>Каждый пункт ТЗ: статус, где реализовано.</small
+            ><span class="go">Открыть →</span></a
+          >
+          <a
+            class="action"
+            href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/limitations.md"
+            ><strong>Ограничения</strong><small>Что упрощено, что согласовать с заказчиком.</small
+            ><span class="go">Открыть →</span></a
+          >
+          <a class="action" data-link="presentation" href="#"
+            ><strong>Презентация</strong><small>Решение, архитектура, план пилота.</small
+            ><span class="go">Открыть →</span></a
+          >
+        </div>
+      </section>
+
+      <p class="note">
+        Демо-сервер хранит данные в памяти. Если что-то не открывается — напишите команде в
+        Telegram, ссылки проверены перед сдачей.
+      </p>
+    </main>
+
+    <footer class="wrap">
+      DuoTech · Саян Нурланов, Адиль Курманбек · Все данные на демо-стенде вымышленные.
+    </footer>
+
+    <script>
+      // ← Команда: вставьте ссылки перед сдачей. Пустая ссылка показывается как «скоро».
+      const LINKS = {
+        apk: "", // ссылка на APK (EAS или GitHub Releases)
+        ios: "", // TestFlight или видео сценария на iPhone
+        web: "", // https://<адрес шлюза>/
+        mis: "", // https://<адрес шлюза>/demo-mis
+        presentation: "", // ссылка на презентацию
+      };
+      for (const el of document.querySelectorAll("[data-link]")) {
+        const url = LINKS[el.dataset.link];
+        if (url) {
+          el.href = url;
+          el.target = "_blank";
+          el.rel = "noopener";
+        } else {
+          el.setAttribute("data-empty", "");
+          el.removeAttribute("href");
+          el.querySelector(".go").textContent = "Ссылка появится перед сдачей";
+        }
+      }
+      for (const b of document.querySelectorAll("button.copy")) {
+        b.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(b.dataset.copy);
+            b.textContent = "скопировано";
+            setTimeout(() => (b.textContent = "копировать"), 1500);
+          } catch {}
+        });
+      }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+    <script>
+      // Motion is decoration only: without these libraries the page works the same.
+      if (window.gsap && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.from(".ribbons i", {
+          xPercent: -100,
+          duration: 0.9,
+          ease: "power3.out",
+          stagger: 0.09,
+        });
+        gsap.from(".hero > *", {
+          y: 18,
+          opacity: 0,
+          duration: 0.7,
+          ease: "power2.out",
+          stagger: 0.08,
+          delay: 0.25,
+        });
+        gsap.from("#try .action", {
+          y: 24,
+          opacity: 0,
+          duration: 0.6,
+          ease: "power2.out",
+          stagger: 0.07,
+          delay: 0.5,
+        });
+        if (window.Lenis) {
+          const lenis = new Lenis({ lerp: 0.12 });
+          const raf = (t) => {
+            lenis.raf(t);
+            requestAnimationFrame(raf);
+          };
+          requestAnimationFrame(raf);
+        }
+      }
+    </script>
+  </body>
 </html>

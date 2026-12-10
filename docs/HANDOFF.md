@@ -1,0 +1,185 @@
+# HANDOFF — с чего продолжить (состояние на 10 дек 2026, 13:30 Алматы)
+
+Этот файл — для агента (Claude Code и др.), который продолжает работу. Сначала прочитай
+`AGENTS.md` целиком (бриф, правила, API MyDoc), потом этот файл. При расхождении прав
+`AGENTS.md`/оригиналы в `docs/source/`, а фактическое состояние кода — здесь.
+
+## 1. Где мы
+
+| | |
+| --- | --- |
+| Репозиторий | `github.com/sayanjihoo/DuoHealth`, ветка `main`, CI зелёный |
+| Покрытие ТЗ | **81%** (live 40%) — `docs/tz-coverage.md`, пересчёт `node scripts/tz-coverage.mjs` |
+| Тесты | 119 (shared 28, mydoc-client 14, mock 15, gateway 62) — `pnpm test` |
+| Фазы AGENTS.md §16 | 0, 1, 2 — готовы по коду; 3 (шлифовка, сдача) — документы готовы, сдача за людьми |
+| Дедлайн | **13 дек 23:59** форма; заморозка 18:00 → тег `v1.0`; после 23:59 в `main` не пушить |
+| Автор коммитов | все коммиты агента — «DuoTech Agent». Положение п. 5.5: нужен вклад команды — люди коммитят от своих аккаунтов (Саян `sayanjihoo`, Адиль) |
+
+Проверено вживую (web-сборка → настоящий шлюз → мок, Playwright): сценарий пациента, сценарий
+врача, лист ожидания, медкарта/файлы/бонусы. **На реальных iPhone/Android не запускалось** — у
+агента нет устройств. Docker-образ не собирался (в среде агента нет Docker).
+
+## 2. Что сделано (кратко)
+
+**Пациент:** вход (демо) → клиники с карточкой (поиск по ИИН) → мастер записи (филиал → услуга →
+врач → день/время → подтверждение, 5 касаний, `Idempotency-Key`) → «Мои записи» из всех клиник,
+перенос, отмена с причиной (правило: не позже чем за 2 ч) → медкарта: приёмы/протоколы (live),
+анализы/документы/снимки (demo) → платежи и чеки по клинике (live), бонусы (demo) → «Мои данные»
+(live, только просмотр) → уведомления → лист ожидания.
+
+**Врач:** вход паролем/кодом 000000 (демо) → расписание по дням (`/journal?master_id=&day=`) →
+приём: «пришёл / не пришёл» (demo) → карточка (ИИН маскирован) и история в клинике → протокол по
+шаблону: 7 типов полей, обязательность, черновик/итоговый (demo) → входящие с бейджем.
+
+**Сервер:** лента изменений `/journaldatalog` (опрос 20 с) → нейтральные уведомления + сброс кэша
+слотов + лист ожидания; демо-деплой одним процессом (`src/demo-server.ts`): web-версия на `/`,
+API `/v1`, Swagger `/docs`, «Демо-МИС» `/demo-mis`.
+
+**Документы для жюри:** `README.md`, `docs/{tz-coverage,api-usage,api-gap-proposal,security,
+limitations,pilot-plan,demo-script,judge-qa,deploy,release,questions}.md`, страница демо
+`docs/demo/index.html` (ссылки — объект `LINKS` в конце файла).
+
+## 3. Карта кода (что добавлено после Фазы 0)
+
+```
+packages/shared/src/
+  api/patient.ts      схемы API пациента (запись, записи, визиты, платежи, файлы, бонусы, профиль)
+  api/doctor.ts       расписание, карточка/история, шаблоны, протокол, статус приёма
+  api/inbox.ts        входящие и лист ожидания
+  protocol.ts         validateProtocolValues — ОДИН валидатор для приложения, шлюза и мока
+packages/mydoc-client/src/
+  proposed.ts         ProposedMethods: /x-proposed/* (шаблоны, протоколы, статус, документы,
+                      анализы, медиа, бонусы) — только для клиник с capability "demo"
+apps/gateway/src/
+  clinics/directory.ts  кэш справочников клиники: врачи, должности, услуги, слоты (30 с),
+                        имена пациентов для расписания (10 мин); warmUp при старте
+  patient/appointments.ts  availability, create (идемпотентность + сверка /journal при потере
+                           ответа), reschedule, cancel, списки; CHANGE_CUTOFF_MINUTES = 120
+  patient/records.ts    визиты, протокол (только итоговые), платежи, файлы, бонусы, профиль
+  doctor/service.ts     расписание, приём, статус, карточка/история, шаблоны, протокол
+  sync/worker.ts        SyncWorker — лента /journaldatalog → inbox, слоты, waitlist
+  waitlist/service.ts   Waitlist — подписка, поиск окна, предложения (≤3), accept, sweep 10 мин
+  routes/{patient,doctor,inbox}.ts  маршруты; demo-server.ts — демо «всё в одном»
+  test/{patient,doctor,waitlist,auth}.test.ts  интеграционные тесты через harness (inject, без сети)
+apps/mock-mydoc/src/routes/
+  proposed.ts   шаблоны/протоколы/статус приёма (PUT /appointments/:id/status)
+  records.ts    документы/анализы/медиа/бонусы (из прошедших визитов) + /demo-files/*
+apps/mobile/src/
+  api/{patient,doctor,inbox}.ts   хуки TanStack Query (ключи всегда с userId и clinicId)
+  app/(patient)/(tabs)/{home,appointments,records,more}.tsx   4 вкладки
+  app/(patient)/{book,payments,bonuses,waitlist,notifications,my-data}.tsx,
+      appointment/[clinicId]/[id].tsx, reschedule/…, visit/…
+  app/(doctor)/(tabs)/{schedule,inbox,profile}.tsx, d/{visit,patient,protocol}/[clinicId]/[id].tsx
+  components/  AppointmentCard, SlotPicker, ProtocolForm, InboxView, WaitlistJoin, FileList, Pieces
+  lib/format.ts  даты (UTC+5, «Сегодня/Завтра»), деньги, статусы
+scripts/check-routes.mjs   в `pnpm lint`: падает, если два экрана дают один URL
+scripts/e2e/               Playwright-прогоны web-сборки (см. §6)
+```
+
+Возможности клиник (`CapabilityMap`, `http/context.ts`): live-клиника — `booking/records/payments/
+events: live`, остальное `unavailable`; демо-клиника — плюс `auth, protocols, visitStatus,
+documents, labResults, media, bonuses: demo`. Добавил ключ `visitStatus`. Старые записи клиник
+дополняются `fullCapabilities()` (схема zod исчерпывающая).
+
+## 4. Подводные камни (на них уже наступали)
+
+1. **Expo Router: группы не меняют URL.** `(patient)/inbox` и `(doctor)/(tabs)/inbox` — оба `/inbox`,
+   переход молча уходит в чужую группу. Поэтому у пациента `/notifications` и `/my-data`, у врача
+   детали под `d/…`. `pnpm lint` теперь это ловит.
+2. **CORS:** `@fastify/cors` по умолчанию пускает только GET/HEAD/POST. Явно заданы
+   PUT/PATCH/DELETE и заголовок `Idempotency-Key` (`app.ts`), есть тест. Нативным приложениям CORS
+   не нужен, демо-сервер — тот же origin.
+3. **«Сегодня» без времени:** MyDoc отдаёт сегодня в `available_dates`, даже если все старты ближе
+   30 мин к «сейчас». `availability()` выкидывает такой день из любого ответа (тест есть).
+4. **Черновики протоколов:** мок пишет и черновик в `/patient-seeing` (status 0) — пациенту
+   показываем только `status != 0` (`isPublished`, `TODO(verify)` на живом API).
+5. **Ошибки сети ≠ ошибки полей:** `ApiError.fields` — только для `VALIDATION`; причина сети — в
+   `Error.cause`.
+6. **Web не помнит вход** после перезагрузки страницы (токены только в памяти) — в e2e переходи
+   по интерфейсу, не через `page.goto(путь)`.
+7. **RN-web держит скрытые экраны в DOM** — в Playwright дубликаты; бери `.last` или
+   `[aria-label^='…']`.
+8. **Хранилище — память.** Перезапуск шлюза сбрасывает сессии, входящие, лист ожидания и
+   демо-записи (мок тоже пересоздаётся). В dev `tsx watch` перезапускает при любом сохранении.
+9. **Тесты:** `SYNC_INTERVAL_MS=0` и `MYDOC_MIN_TIME_MS=0` в harness; ленту крутить вручную
+   `h.deps.sync.tick()`; часы шлюза — `createHarness({ now })` (у мока часы реальные).
+10. `lru-cache` нельзя (лицензия BlueOak) — свой `TtlCache`. Новые зависимости — только
+    MIT/Apache/BSD/ISC + `node scripts/third-party.mjs` (обновляет `THIRD_PARTY.md`).
+11. В `.tsx` не вставляй литералы неразрывных пробелов — `no-irregular-whitespace`; используй
+    `String.fromCharCode` (см. `lib/format.ts`).
+
+## 5. Что осталось — по приоритету
+
+### Блокируют сдачу — делают люди (агент готовит и подсказывает)
+- [ ] **Вопросы экспертам до 11 дек** — текст в `docs/questions.md` §1. Ответы вставить в §3 и
+      применить (AGENTS.md §15).
+- [ ] **Проживание в СКО** (Положение п. 1.4) — уточнить у организаторов до 12 дек.
+- [ ] **Деплой** (`docs/deploy.md`: Railway или VPS в РК) → адрес шлюза.
+- [ ] Адрес → `apps/mobile/eas.json` (`EXPO_PUBLIC_API_URL`, сейчас `https://REPLACE-WITH-GATEWAY-HOST`)
+      → **APK** `eas build -p android --profile preview` (`docs/release.md`).
+- [ ] **iOS:** решение команды (Apple Developer или Xcode-сборка 14 дек + видео).
+- [ ] **GitHub Pages** (`main`, `/docs`) + заполнить `LINKS` в `docs/demo/index.html`.
+- [ ] **Презентация** (обязательна, п. 3.5) — можно собрать по `docs/demo-script.md` и `README.md`.
+- [ ] Видео-страховка сценария на телефоне.
+- [ ] Проверка на реальных iPhone и Android → прислать агенту всё, что выглядит не так.
+
+### Агенту — когда появится адрес деплоя
+- [ ] Прописать адрес в `eas.json`, проверить `https://<адрес>/health`, `/`, `/docs`, `/demo-mis`.
+- [ ] Пройти `scripts/e2e/*` против задеплоенного адреса (с лимитом 2 с).
+- [ ] `docs/tz-coverage.md`: 10.1 → live (HTTPS), 11.5 — по факту проверки на устройствах.
+
+### Агенту — код (по пользе для оценки)
+1. **Push-уведомления** (ТЗ 8.2, 10.5; сейчас 🟠/⬜): `expo-notifications` в приложении (только
+   dev/preview-сборки, не Expo Go), `POST /v1/devices {expoPushToken, platform}`,
+   `GET/PUT /v1/notification-settings`; отправка из `SyncWorker`/`Waitlist` через Expo Push API
+   (`expo-server-sdk`, MIT) **только нейтральные тексты**; матрица каналов AGENTS.md §8.9: события,
+   которые уже шлёт WhatsApp, — push выключен по умолчанию; «более раннее время» — включён.
+   Android-push в standalone-сборке требует FCM-ключа в EAS — это шаг людей, записать в
+   `docs/release.md`.
+2. **Первая запись в новую клинику** (сценарий B `POST /appointments` по ИИН/ФИО с согласием) —
+   поднимет 3.1/11.3; сейчас запись только там, где карточка есть.
+3. **PostgreSQL-хранилище** (`STORAGE=postgres`, интерфейс `storage/types.ts`) — для пилота и чтобы
+   перезапуск не терял данные во время модерации. Если не успеваем — явно в limitations (уже есть).
+4. **Документы врача (ТЗ 5.10)** — демо: список документов пациента у врача, «создать справку» по
+   шаблону «Справка» (он уже есть в моке), подпись/печать PNG — в предложении API.
+5. Казахский язык (`i18n/kk.ts`) — только если эксперты ответят «нужен».
+6. Шлифовка (Фаза 3): пустые/ошибочные состояния, офлайн, доступность, проверка с чужого телефона.
+
+### Перед сдачей (13 дек)
+- [ ] `pnpm install && pnpm lint && pnpm typecheck && pnpm test` на чистом клоне.
+- [ ] Поиск секретов в истории (`git log -p | grep -iE "token|secret|password"` — только тестовые заглушки).
+- [ ] Пересчитать покрытие, обновить цифры в `README.md` и `docs/demo/index.html` (`#coverage`).
+- [ ] 18:00 — заморозка, тег `v1.0`; форма до 21:00; ссылка в форме — страница демо.
+
+## 6. Как запускать и проверять
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev                       # мок :4010 + шлюз :8080 (MYDOC_MIN_TIME_MS=300 pnpm dev — быстрее)
+pnpm lint && pnpm typecheck && pnpm test
+
+# web-сборка против локального шлюза (CORS_ORIGINS=http://localhost:8081 в .env уже есть)
+cd apps/mobile && EXPO_PUBLIC_API_URL=http://localhost:8080 CI=1 npx expo export --platform web --output-dir /tmp/web
+python3 scripts/e2e/serve_spa.py /tmp/web 8081 &
+pip install playwright && python3 -m playwright install chromium
+python3 scripts/e2e/walk_doctor.py /tmp/shots       # пациент записался → врач → протокол
+python3 scripts/e2e/walk_waitlist.py /tmp/shots     # «Хочу раньше» → предложение → перенос
+python3 scripts/e2e/walk_patient.py /tmp/shots      # старый прогон пациента, селекторы могут требовать правки
+
+# демо «всё в одном», как на хостинге
+cd apps/mobile && EXPO_PUBLIC_API_URL=same-origin npx expo export --platform web --output-dir ../../.web-dist
+cd ../gateway && WEB_DIST_DIR=../../.web-dist PUBLIC_URL=http://localhost:8080 pnpm demo
+```
+
+Скрипты e2e делают скриншоты — смотри их глазами: так были найдены 5 багов из §4.
+
+## 7. Правила (из AGENTS.md §17, что важно помнить)
+
+- Не выдумывать методы MyDoc: всё, чего нет в 30 методах, — только через `ProposedMethods` и
+  capability `demo`, с пометкой «Демо» в интерфейсе и записью в `docs/api-gap-proposal.md`.
+- Не писать «сохранено в MyDoc», если сохранено в мок (`place.source === "mock"` → «демо-МИС»).
+- Каждый новый маршрут с медданными — проверка прав на сервере + тест изоляции.
+- После каждой фичи: тесты → `docs/tz-coverage.md` (+ `node scripts/tz-coverage.mjs`) →
+  Conventional Commit → push.
+- Push без медсведений; ИИН маскировать; в логах нет ПД.
