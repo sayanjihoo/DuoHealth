@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
 const bool = z
@@ -20,8 +21,8 @@ const EnvSchema = z.object({
   CLINIC_TOKEN_ENC_KEY: z
     .string()
     .refine(
-      (v) => Buffer.from(v, "base64").length === 32,
-      "CLINIC_TOKEN_ENC_KEY must be 32 bytes in base64",
+      (v) => isBase64Key(v) || v.length >= 32,
+      "CLINIC_TOKEN_ENC_KEY must be 32 bytes in base64 or a passphrase of at least 32 characters",
     ),
   ADMIN_API_KEY: z.string().default(""),
   /** Login attempts per minute per IP + phone */
@@ -49,6 +50,19 @@ const EnvSchema = z.object({
 });
 
 export type Env = z.infer<typeof EnvSchema>;
+
+/** `openssl rand -base64 32` output: exactly 32 bytes. */
+function isBase64Key(v: string): boolean {
+  return /^[A-Za-z0-9+/]{43}=$/.test(v) && Buffer.from(v, "base64").length === 32;
+}
+
+/**
+ * The AES-256 key for clinic tokens. A long passphrase is accepted too (hashed to 32 bytes), so
+ * the service can be set up from a hosting panel on a phone or tablet, without a terminal.
+ */
+function tokenKey(v: string): Buffer {
+  return isBase64Key(v) ? Buffer.from(v, "base64") : createHash("sha256").update(v).digest();
+}
 
 export interface GatewayConfig {
   env: Env["NODE_ENV"];
@@ -84,7 +98,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     throw new Error(`Invalid gateway configuration: ${issues}`);
   }
   const env = parsed.data;
-  const key = Buffer.from(env.CLINIC_TOKEN_ENC_KEY, "base64");
+  const key = tokenKey(env.CLINIC_TOKEN_ENC_KEY);
 
   if (env.NODE_ENV === "production") {
     if (WEAK_SECRETS.some((w) => env.JWT_SECRET.includes(w))) {

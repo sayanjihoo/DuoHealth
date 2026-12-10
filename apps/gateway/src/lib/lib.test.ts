@@ -87,6 +87,14 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...base, CLINIC_TOKEN_ENC_KEY: "c2hvcnQ=" })).toThrow(/32 bytes/);
   });
 
+  it("accepts a long passphrase as the token key (set up from a tablet)", () => {
+    const a = loadConfig({ ...base, CLINIC_TOKEN_ENC_KEY: "kepty7-Gofxuz-wabsom-Tizpo3-Rumbek" });
+    const b = loadConfig({ ...base, CLINIC_TOKEN_ENC_KEY: "kepty7-Gofxuz-wabsom-Tizpo3-Rumbel" });
+    expect(a.clinicTokenKey).toHaveLength(32);
+    expect(a.clinicTokenKey.equals(b.clinicTokenKey)).toBe(false);
+    expect(loadConfig(base).clinicTokenKey.equals(Buffer.alloc(32, 9))).toBe(true);
+  });
+
   it("defaults to the documented MyDoc limit", () => {
     expect(loadConfig(base).mydocMinTimeMs).toBe(2000);
   });

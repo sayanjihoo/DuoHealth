@@ -26,7 +26,7 @@
 | Переменная | Значение |
 | --- | --- |
 | `JWT_SECRET` | случайная строка ≥ 32 символов: `openssl rand -base64 48` |
-| `CLINIC_TOKEN_ENC_KEY` | 32 байта в base64: `openssl rand -base64 32` |
+| `CLINIC_TOKEN_ENC_KEY` | 32 байта в base64 (`openssl rand -base64 32`) **или** любая случайная строка ≥ 32 символов — удобно с телефона/планшета |
 | `PUBLIC_URL` | публичный адрес сервиса, например `https://duohealth.up.railway.app` (без `/` в конце) |
 | `PORT` | хостинг обычно задаёт сам; иначе `8080` |
 | `MYDOC_MIN_TIME_MS` | `2000` — настоящий лимит MyDoc (не уменьшать: показываем честную скорость) |
@@ -35,9 +35,14 @@
 
 ## Вариант 1 — Railway (проще всего, ~$5/мес)
 
+Всё делается в браузере — подойдёт и iPad.
+
 1. railway.com → New Project → Deploy from GitHub repo → `sayanjihoo/DuoHealth`.
 2. Railway сам найдёт `Dockerfile` и соберёт последнюю стадию (`demo`). Сборка — 5–8 минут.
-3. Variables → добавить `JWT_SECRET`, `CLINIC_TOKEN_ENC_KEY`.
+3. Variables → добавить `JWT_SECRET` и `CLINIC_TOKEN_ENC_KEY`. Без терминала: в приложении
+   «Пароли» (или в Safari при создании пароля) сгенерировать два надёжных пароля и склеить их —
+   получится строка длиннее 32 символов. Для каждой переменной — своя строка. Никому их не
+   пересылать.
 4. Settings → Networking → Generate Domain. Скопировать адрес и добавить переменную
    `PUBLIC_URL` с ним. Сервис перезапустится.
 5. Проверить: `https://<адрес>/health` → `{"status":"ok"...}`, `https://<адрес>/` — открывается
