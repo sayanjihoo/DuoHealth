@@ -113,8 +113,12 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
         "CLINIC_TOKEN_ENC_KEY is a placeholder — generate one with `openssl rand -base64 32`",
       );
     }
-    if (env.STORAGE === "postgres" && !env.DATABASE_URL)
-      throw new Error("DATABASE_URL is required");
+  }
+  // Always, not only in production: falling back to memory would silently lose data on restart.
+  if (env.STORAGE === "postgres" && !env.DATABASE_URL) {
+    throw new Error(
+      "DATABASE_URL is required when STORAGE=postgres (on Railway: ${{Postgres.DATABASE_URL}})",
+    );
   }
 
   return {

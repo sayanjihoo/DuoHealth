@@ -249,4 +249,15 @@ export interface Storage {
     get(clinicId: string): Promise<number | null>;
     set(clinicId: string, lastLogId: number): Promise<void>;
   };
+  /** Named JSON blobs: the demo server keeps the state of the demo MIS here between restarts. */
+  snapshots: {
+    get(name: string): Promise<{ data: unknown; savedAt: Date } | null>;
+    put(name: string, data: unknown): Promise<void>;
+  };
+  /**
+   * Forget what the gateway keeps about one clinic's visits: inbox, waitlist, idempotency keys,
+   * sync cursor and cards linked at a first booking. Demo only — for a demo MIS that starts again
+   * from a fresh seed, whose visit and patient ids the old rows would point at by mistake.
+   */
+  resetClinic(clinicId: string): Promise<void>;
 }

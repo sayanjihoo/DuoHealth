@@ -4,6 +4,25 @@ import type { AuthResponse } from "@mydoc/shared";
 import { buildGateway } from "../app";
 import { loadConfig } from "../config";
 import { MemoryPushSender } from "../notifications/push";
+import { createPostgresStorage, type PostgresStorage } from "../storage/postgres";
+
+/**
+ * TEST_DATABASE_URL set → every harness runs on PostgreSQL in a schema of its own (dropped on
+ * close), so the whole integration suite checks the PostgreSQL storage too. Unset → memory.
+ */
+async function testStorage(): Promise<PostgresStorage | undefined> {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) return undefined;
+  const schema = `t_${process.pid}_${Math.random().toString(36).slice(2, 10)}`;
+  return createPostgresStorage({ connectionString: url, schema, max: 3 });
+}
+
+async function dropTestStorage(storage: PostgresStorage): Promise<void> {
+  const schema = (await storage.pool.query<{ s: string }>("select current_schema() as s")).rows[0]!
+    .s;
+  if (schema.startsWith("t_")) await storage.pool.query(`drop schema ${schema} cascade`);
+  await storage.close();
+}
 
 export const TEST_TOKENS = { alpha: "test-token-alpha", beta: "test-token-beta" };
 export const ADMIN_KEY = "test-admin-key-0123456789";
@@ -48,13 +67,23 @@ export async function createHarness(
   const baseFetch = createInjectFetch(mock);
   const mydocFetch = options.wrapFetch ? options.wrapFetch(baseFetch) : baseFetch;
   const push = new MemoryPushSender();
-  const { app, deps } = await buildGateway({
-    config: testConfig(options.config),
+  // Config first: a test that expects a bad config to throw gets no database schema at all.
+  const config = testConfig(options.config);
+  const pgStorage = await testStorage();
+  const built = await buildGateway({
+    ...(pgStorage ? { storage: pgStorage } : {}),
+    config,
     mydocFetch,
     pushSender: push,
     logger: false,
     ...(options.now ? { now: options.now } : {}),
+  }).catch(async (error: unknown) => {
+    // A test that expects a bad config to fail must not leave its schema behind.
+    if (pgStorage) await dropTestStorage(pgStorage);
+    await mock.close();
+    throw error;
   });
+  const { app, deps } = built;
   await app.ready();
 
   const login = async (kind: "patient" | "doctor", phone: string, password = "demo1234") => {
@@ -81,6 +110,7 @@ export async function createHarness(
     close: async () => {
       await app.close();
       await mock.close();
+      if (pgStorage) await dropTestStorage(pgStorage);
     },
   };
 }

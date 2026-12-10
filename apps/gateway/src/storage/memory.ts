@@ -29,6 +29,7 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
   const cursors = new Map<string, number>();
   const devices = new Map<string, DeviceRecord>();
   const pushPreferences = new Map<string, PushPreferences>();
+  const snapshots = new Map<string, { data: unknown; savedAt: Date }>();
 
   if (clinicsFile && existsSync(clinicsFile)) {
     const saved = JSON.parse(readFileSync(clinicsFile, "utf8")) as (Omit<
@@ -238,6 +239,27 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
       set: async (clinicId, lastLogId) => {
         cursors.set(clinicId, lastLogId);
       },
+    },
+    snapshots: {
+      get: async (name) => snapshots.get(name) ?? null,
+      put: async (name, data) => {
+        snapshots.set(name, { data: JSON.parse(JSON.stringify(data)), savedAt: new Date() });
+      },
+    },
+    resetClinic: async (clinicId) => {
+      for (let i = inbox.length - 1; i >= 0; i -= 1) {
+        if (inbox[i]!.clinicId === clinicId) inbox.splice(i, 1);
+      }
+      for (const [id, o] of offers) if (o.clinicId === clinicId) offers.delete(id);
+      for (const [id, s] of subscriptions) if (s.clinicId === clinicId) subscriptions.delete(id);
+      for (const [key, r] of idempotency) if (r.clinicId === clinicId) idempotency.delete(key);
+      cursors.delete(clinicId);
+      for (let i = memberships.length - 1; i >= 0; i -= 1) {
+        const m = memberships[i]!;
+        if (m.clinicId === clinicId && m.role === "patient" && m.linkedBy === "booking") {
+          memberships.splice(i, 1);
+        }
+      }
     },
   };
 }

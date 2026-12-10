@@ -10,14 +10,14 @@
 | --- | --- |
 | Репозиторий | `github.com/sayanjihoo/DuoHealth`, ветка `main`, CI зелёный |
 | Покрытие ТЗ | **85%** (live 45%) — `docs/tz-coverage.md`, пересчёт `node scripts/tz-coverage.mjs` |
-| Тесты | 150 (shared 34, mydoc-client 14, mock 16, gateway 86) — `pnpm test` |
+| Тесты | 160 (shared 34, mydoc-client 14, mock 16, gateway 96) — `pnpm test`; шлюз ещё и на PostgreSQL: `TEST_DATABASE_URL=… pnpm --filter @mydoc/gateway test` (102, в CI — сервис `postgres:16`) |
 | Фазы AGENTS.md §16 | 0, 1, 2 — готовы по коду; 3 (шлифовка, сдача) — документы готовы, сдача за людьми |
 | Дедлайн | **13 дек 23:59** форма; заморозка 18:00 → тег `v1.0`; после 23:59 в `main` не пушить |
 | Автор коммитов | все коммиты агента — «DuoTech Agent». Положение п. 5.5: нужен вклад команды — люди коммитят от своих аккаунтов (Саян `sayanjihoo`, Адиль) |
 
 Проверено вживую (web-сборка → настоящий шлюз → мок, Playwright): сценарий пациента, сценарий
 врача, лист ожидания, медкарта/файлы/бонусы. **На реальных iPhone/Android не запускалось** — у
-агента нет устройств. Docker-образ не собирался (в среде агента нет Docker).
+агента нет устройств. Docker-образ в среде агента не собрать (нет Docker), но на Railway он собран и работает.
 
 ## 2. Что сделано (кратко)
 
@@ -71,7 +71,11 @@ apps/gateway/src/
                         `h.push.sent`, `h.push.unregistered`)
   routes/notifications.ts  /v1/devices, /v1/notification-settings
   routes/{patient,doctor,inbox}.ts  маршруты; demo-server.ts — демо «всё в одном»
-  test/{patient,doctor,waitlist,auth}.test.ts  интеграционные тесты через harness (inject, без сети)
+  storage/{types,memory,postgres}.ts  Storage: память | PostgreSQL (pg, миграции MIGRATIONS под
+                        advisory-lock); createStorage(config) в app.ts
+  demo/misState.ts      снимок мока «Демо-МИС» в storage.snapshots (только demo-server + postgres)
+  test/{patient,doctor,waitlist,auth,storage}.test.ts  интеграционные тесты через harness (inject,
+                        без сети); с TEST_DATABASE_URL — на PostgreSQL, у каждого harness своя схема
 apps/mock-mydoc/src/routes/
   proposed.ts   шаблоны/протоколы/статус приёма (PUT /appointments/:id/status)
   records.ts    документы/анализы/медиа/бонусы (из прошедших визитов) + /demo-files/*
@@ -114,8 +118,13 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
    по интерфейсу, не через `page.goto(путь)`.
 7. **RN-web держит скрытые экраны в DOM** — в Playwright дубликаты; бери `.last` или
    `[aria-label^='…']`.
-8. **Хранилище — память.** Перезапуск шлюза сбрасывает сессии, входящие, лист ожидания и
-   демо-записи (мок тоже пересоздаётся). В dev `tsx watch` перезапускает при любом сохранении.
+8. **Хранилище: память или PostgreSQL.** По умолчанию `STORAGE=memory` — перезапуск сбрасывает всё
+   (в dev `tsx watch` перезапускает при любом сохранении). С `STORAGE=postgres` шлюз хранит таблицы
+   в базе, а `demo-server` — снимок мока (`demo/misState.ts`): любой не-GET к моку → сохранение
+   через 1,5 с, при SIGTERM — сразу. Снимок старше `DEMO_STATE_MAX_AGE_DAYS` (7) → свежие сиды +
+   `storage.resetClinic` (иначе курсор ленты и входящие ссылаются на записи, которых нет). Новый
+   метод в `Storage` — реализовать в обоих хранилищах и добавить в контракт `storage.test.ts`.
+   Новые таблицы — только новой миграцией в конце `MIGRATIONS`, старые не править.
 9. **Тесты:** `SYNC_INTERVAL_MS=0` и `MYDOC_MIN_TIME_MS=0` в harness; ленту крутить вручную
    `h.deps.sync.tick()`; часы шлюза — `createHarness({ now })` (у мока часы реальные).
 10. `lru-cache` нельзя (лицензия BlueOak) — свой `TtlCache`. Новые зависимости — только
@@ -143,9 +152,10 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
 - [ ] **Вопросы экспертам до 11 дек** — текст в `docs/questions.md` §1. Ответы вставить в §3 и
       применить (AGENTS.md §15).
 - [ ] **Проживание в СКО** (Положение п. 1.4) — уточнить у организаторов до 12 дек.
-- [ ] **Деплой** (`docs/deploy.md`: Railway или VPS в РК) → адрес шлюза.
-- [ ] Адрес → `apps/mobile/eas.json` (`EXPO_PUBLIC_API_URL`, сейчас `https://REPLACE-WITH-GATEWAY-HOST`)
-      → **APK** `eas build -p android --profile preview` (`docs/release.md`).
+- [x] **Деплой** на Railway → `https://mydocgateway-production.up.railway.app`, адрес в `eas.json`.
+- [ ] **PostgreSQL на Railway** (`docs/deploy.md` шаг 4а): **+ Create → Database → PostgreSQL**, у
+      шлюза `STORAGE=postgres` и `DATABASE_URL=${{Postgres.DATABASE_URL}}` → **Deploy**.
+- [ ] **APK** `eas build -p android --profile preview` (`docs/release.md`).
 - [ ] **iOS:** решение команды (Apple Developer или Xcode-сборка 14 дек + видео).
 - [ ] **GitHub Pages** (`main`, `/docs`) + заполнить `LINKS` в `docs/demo/index.html`.
 - [ ] **Презентация** (обязательна, п. 3.5) — можно собрать по `docs/demo-script.md` и `README.md`.
@@ -165,8 +175,9 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
 2. ~~Первая запись в новую клинику~~ — сделано: анкета в мастере записи (вошедший пациент) и
    «Записаться без аккаунта» на первом экране (`/guest-book`), шлюз `patient/firstVisit.ts`,
    `routes/public.ts`. Живая клиника из переменных `MYDOC_CLINIC_<ID>_*` (`clinics/env.ts`).
-3. **PostgreSQL-хранилище** (`STORAGE=postgres`, интерфейс `storage/types.ts`) — для пилота и чтобы
-   перезапуск не терял данные во время модерации. Если не успеваем — явно в limitations (уже есть).
+3. ~~PostgreSQL-хранилище~~ — сделано: `storage/postgres.ts`, контрактные тесты на обоих
+   хранилищах, демо-сервер переживает перезапуск вместе с «Демо-МИС». Осталось людям — шаг 4а
+   в `docs/deploy.md`.
 4. ~~Документы врача (ТЗ 5.10)~~ — сделано (демо): «Приём» → «Справки и документы», справка по
    шаблону вида `certificate`, черновик → подпись (PNG подписи и печати из МИС), пациент видит
    подписанную в «Документах». Шлюз `doctor/documents.ts`, мок `routes/documents.ts`, PNG — `apps/mock-mydoc/assets`
@@ -188,6 +199,8 @@ pnpm install
 cp .env.example .env
 pnpm dev                       # мок :4010 + шлюз :8080 (MYDOC_MIN_TIME_MS=300 pnpm dev — быстрее)
 pnpm lint && pnpm typecheck && pnpm test
+# те же тесты шлюза на PostgreSQL (нужна пустая база; каждый прогон — в своей схеме, потом удаляется)
+TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/mydoc_test pnpm --filter @mydoc/gateway test
 
 # web-сборка против локального шлюза (CORS_ORIGINS=http://localhost:8081 в .env уже есть)
 cd apps/mobile && EXPO_PUBLIC_API_URL=http://localhost:8080 CI=1 npx expo export --platform web --output-dir /tmp/web

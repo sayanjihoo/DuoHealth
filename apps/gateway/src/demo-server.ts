@@ -18,6 +18,7 @@ import { createInjectFetch } from "@mydoc/mock-mydoc/testing";
 import { AppError } from "@mydoc/shared";
 import { buildGateway } from "./app";
 import { loadConfig } from "./config";
+import { attachDemoMisState } from "./demo/misState";
 
 const MOCK_ORIGIN = "http://mock.internal";
 
@@ -34,10 +35,14 @@ const mock = buildMockApp({
 });
 await mock.ready();
 const intoMock = createInjectFetch(mock);
-const mydocFetch = ((input: string | URL | Request, init?: RequestInit) =>
-  String(input).startsWith(MOCK_ORIGIN)
-    ? intoMock(input, init)
-    : fetch(input, init)) as typeof fetch;
+// Set once the gateway (and its storage) is up: every write to the demo MIS schedules a save.
+let misChanged: () => void = () => undefined;
+const mydocFetch = ((input: string | URL | Request, init?: RequestInit) => {
+  if (!String(input).startsWith(MOCK_ORIGIN)) return fetch(input, init);
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") misChanged();
+  return intoMock(input, init);
+}) as typeof fetch;
 
 const config = {
   ...base,
@@ -46,14 +51,27 @@ const config = {
 };
 const { app, deps } = await buildGateway({ config, mydocFetch });
 
+// With PostgreSQL the demo MIS survives redeploys (src/demo/misState.ts).
+const misState = await attachDemoMisState({
+  storage: deps.storage,
+  mock,
+  clinicIds: (await deps.registry.list()).filter((c) => c.source === "mock").map((c) => c.id),
+  maxAgeDays: Number(process.env.DEMO_STATE_MAX_AGE_DAYS ?? 7),
+  persistent: deps.storage.kind === "postgres",
+  log: (o, m) => app.log.info(o, m),
+});
+misChanged = misState.changed;
+
 // Pages of the mock, served on the same host.
 const forward = async (url: string, reply: FastifyReply) => {
   const res = await mock.inject({ method: "GET", url });
-  return reply
-    .code(res.statusCode)
-    .type(String(res.headers["content-type"] ?? "text/html; charset=utf-8"))
-    // rawPayload, not body: PNG signatures and seals must reach the browser byte for byte.
-    .send(res.rawPayload);
+  return (
+    reply
+      .code(res.statusCode)
+      .type(String(res.headers["content-type"] ?? "text/html; charset=utf-8"))
+      // rawPayload, not body: PNG signatures and seals must reach the browser byte for byte.
+      .send(res.rawPayload)
+  );
 };
 app.get("/demo-mis", { schema: { hide: true } }, (req, reply) => forward(req.url, reply));
 app.get("/demo-checks/:sub/:token", { schema: { hide: true } }, (req, reply) =>
@@ -89,6 +107,10 @@ void deps.registry
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
-    void Promise.all([app.close(), mock.close()]).then(() => process.exit(0));
+    void misState
+      .flush()
+      .catch(() => undefined)
+      .then(() => Promise.all([app.close(), mock.close()]))
+      .then(() => process.exit(0));
   });
 }

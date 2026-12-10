@@ -31,6 +31,7 @@ import { Notifications } from "./notifications/service";
 import { registerPatientRoutes } from "./routes/patient";
 import { registerPublicRoutes } from "./routes/public";
 import { createMemoryStorage } from "./storage/memory";
+import { createPostgresStorage } from "./storage/postgres";
 import { SyncWorker } from "./sync/worker";
 import { Waitlist } from "./waitlist/service";
 import type { Storage } from "./storage/types";
@@ -62,6 +63,15 @@ const REDACT = [
   "*.fio",
 ];
 
+/** STORAGE=postgres — PostgreSQL (schema migrated at start); otherwise in-process memory. */
+export async function createStorage(config: GatewayConfig): Promise<Storage> {
+  if (config.storage === "postgres") {
+    if (!config.databaseUrl) throw new Error("DATABASE_URL is required when STORAGE=postgres");
+    return createPostgresStorage({ connectionString: config.databaseUrl });
+  }
+  return createMemoryStorage({ clinicsFile: config.clinicsFile });
+}
+
 export async function buildGateway(
   options: BuildOptions,
 ): Promise<{ app: FastifyInstance; deps: GatewayDeps }> {
@@ -77,7 +87,13 @@ export async function buildGateway(
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  const storage = options.storage ?? createMemoryStorage({ clinicsFile: config.clinicsFile });
+  const storage = options.storage ?? (await createStorage(config));
+  app.log.info({ storage: storage.kind }, "storage ready");
+  // A storage the gateway opened itself is closed with it (the pool of PostgreSQL connections).
+  if (!options.storage && "close" in storage) {
+    const closable = storage as { close(): Promise<void> };
+    app.addHook("onClose", async () => closable.close());
+  }
   const registry = new ClinicRegistry({
     storage,
     tokenKey: config.clinicTokenKey,

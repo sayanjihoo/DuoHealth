@@ -23,7 +23,7 @@
 | Push | expo-notifications + expo-server-sdk на шлюзе |
 | i18n | i18next + expo-localization; `ru` и `kk` — полный перевод; тексты в коде — `tr("…")`, казахский — `i18n/kkDict.ts`, проверка `scripts/check-i18n.mjs` в `pnpm lint` |
 | Шлюз (BFF) | Node.js LTS, Fastify, TypeScript, zod, @fastify/swagger (OpenAPI нашего API), pino с редактированием PII |
-| Хранилище шлюза | PostgreSQL через Prisma; за интерфейсами репозиториев есть in-memory реализация для тестов и запуска без Docker |
+| Хранилище шлюза | PostgreSQL через `pg` (node-postgres, SQL-миграции в `storage/postgres.ts`; Prisma не взяли — лишняя кодогенерация в Docker-сборке); за интерфейсом `storage/types.ts` есть in-memory реализация для тестов и запуска без Docker |
 | Лимитер запросов к MyDoc | Bottleneck: отдельный экземпляр на каждую клинику (токен), `minTime` 2000 мс, `maxConcurrent` 1, приоритеты |
 | Кэш | lru-cache в памяти шлюза (Redis — только если останется время) |
 | Мок MyDoc | Отдельное Fastify-приложение, повторяющее задокументированный API + явно помеченные «предлагаемые» методы |

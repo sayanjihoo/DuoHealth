@@ -1,0 +1,896 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import type {
+  AppUser,
+  AuditEntry,
+  ClinicRecord,
+  DemoCredential,
+  DeviceRecord,
+  IdempotencyRecord,
+  InboxItem,
+  MembershipRecord,
+  SessionRecord,
+  Storage,
+  WaitlistOffer,
+  WaitlistSubscription,
+} from "./types";
+
+/**
+ * PostgreSQL storage (STORAGE=postgres). Same contract as the memory storage: no medical data —
+ * clinic connections (tokens sealed with AES-256-GCM), users (phone), links to MyDoc ids,
+ * sessions, audit facts, inbox lines, waitlist ids, push tokens, sync cursors.
+ * The schema is created and upgraded at start by numbered migrations under an advisory lock, so
+ * two instances starting together do not race.
+ */
+
+type Queryable = Pick<pg.Pool, "query">;
+/** A row as node-postgres returns it; mappers below give it the storage types. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+
+const MIGRATIONS: { version: number; sql: string }[] = [
+  {
+    version: 1,
+    sql: `
+create table clinics (
+  id text primary key,
+  name text not null,
+  city text,
+  source text not null,
+  base_url text not null,
+  encrypted_token text not null,
+  capabilities jsonb not null,
+  patient_source_id integer not null,
+  default_country_id integer not null,
+  branches_meta jsonb not null,
+  slot_step_min integer not null,
+  created_at timestamptz not null
+);
+create table users (
+  id text primary key,
+  phone text not null unique,
+  display_name text not null,
+  consent_version text,
+  consent_accepted_at timestamptz,
+  created_at timestamptz not null
+);
+create table memberships (
+  seq bigserial primary key,
+  user_id text not null references users(id) on delete cascade,
+  role text not null,
+  clinic_id text not null,
+  mydoc_patient_id integer,
+  mydoc_user_id integer,
+  branch_ids integer[] not null default '{}',
+  linked_at timestamptz not null,
+  linked_by text
+);
+create index memberships_user on memberships (user_id, role);
+create index memberships_mydoc on memberships (clinic_id, role, mydoc_patient_id, mydoc_user_id);
+create table sessions (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  roles text[] not null,
+  active_role text not null,
+  refresh_token_hash text not null,
+  expires_at timestamptz not null,
+  created_at timestamptz not null,
+  last_used_at timestamptz not null,
+  revoked_at timestamptz,
+  device_info text
+);
+create index sessions_user on sessions (user_id);
+create table demo_credentials (
+  phone text primary key,
+  password_hash text not null,
+  display_name text not null,
+  patient_iin text,
+  doctor_clinics jsonb not null,
+  otp_enabled boolean not null
+);
+create table audit (
+  seq bigserial primary key,
+  user_id text,
+  role text,
+  action text not null,
+  clinic_id text,
+  entity text,
+  entity_id text,
+  at timestamptz not null
+);
+create index audit_at on audit (at);
+create table idempotency (
+  user_id text not null,
+  key text not null,
+  request_hash text not null,
+  clinic_id text not null,
+  appointment_id integer not null,
+  patient_id integer,
+  linked boolean,
+  expires_at timestamptz not null,
+  primary key (user_id, key)
+);
+create index idempotency_expires on idempotency (expires_at);
+create table inbox (
+  seq bigserial primary key,
+  id text not null unique,
+  user_id text not null,
+  role text not null,
+  clinic_id text not null,
+  kind text not null,
+  title text not null,
+  body text not null,
+  appointment_id integer,
+  offer_id text,
+  day text,
+  time text,
+  created_at timestamptz not null,
+  read_at timestamptz
+);
+create index inbox_user on inbox (user_id, role, seq desc);
+create table waitlist_subscriptions (
+  id text primary key,
+  user_id text not null,
+  clinic_id text not null,
+  branch_id integer not null,
+  doctor_id integer not null,
+  service_ids integer[] not null,
+  date_from text not null,
+  date_to text not null,
+  appointment_id integer,
+  appointment_start text,
+  status text not null,
+  created_at timestamptz not null
+);
+create index waitlist_active on waitlist_subscriptions (clinic_id, status, created_at);
+create index waitlist_user on waitlist_subscriptions (user_id, created_at desc);
+create table waitlist_offers (
+  id text primary key,
+  subscription_id text not null,
+  clinic_id text not null,
+  day text not null,
+  time text not null,
+  sent_at timestamptz not null,
+  outcome text not null
+);
+create index waitlist_offers_sub on waitlist_offers (subscription_id, sent_at desc);
+create table devices (
+  id text primary key,
+  user_id text not null,
+  session_id text not null,
+  expo_push_token text not null unique,
+  platform text not null,
+  created_at timestamptz not null,
+  last_seen_at timestamptz not null
+);
+create index devices_user on devices (user_id);
+create index devices_session on devices (session_id);
+create table push_preferences (
+  user_id text not null,
+  role text not null,
+  prefs jsonb not null,
+  primary key (user_id, role)
+);
+create table sync_cursors (
+  clinic_id text primary key,
+  last_log_id bigint not null
+);
+create table snapshots (
+  name text primary key,
+  data jsonb not null,
+  saved_at timestamptz not null
+);`,
+  },
+];
+
+/** Applies pending migrations once, under a transaction-scoped advisory lock. */
+export async function migrate(pool: pg.Pool): Promise<number[]> {
+  const client = await pool.connect();
+  const applied: number[] = [];
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(724519001)");
+    await client.query(
+      "create table if not exists schema_migrations (version integer primary key, applied_at timestamptz not null default now())",
+    );
+    const done = new Set(
+      (await client.query<{ version: number }>("select version from schema_migrations")).rows.map(
+        (r) => r.version,
+      ),
+    );
+    for (const m of MIGRATIONS) {
+      if (done.has(m.version)) continue;
+      await client.query(m.sql);
+      await client.query("insert into schema_migrations (version) values ($1)", [m.version]);
+      applied.push(m.version);
+    }
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+  return applied;
+}
+
+// ---------- row mappers ----------
+
+const clinicFrom = (r: Row): ClinicRecord => ({
+  id: r.id,
+  name: r.name,
+  city: r.city,
+  source: r.source,
+  baseUrl: r.base_url,
+  encryptedToken: r.encrypted_token,
+  capabilities: r.capabilities,
+  patientSourceId: r.patient_source_id,
+  defaultCountryId: r.default_country_id,
+  branchesMeta: r.branches_meta,
+  slotStepMin: r.slot_step_min,
+  createdAt: r.created_at,
+});
+
+const userFrom = (r: Row): AppUser => ({
+  id: r.id,
+  phone: r.phone,
+  displayName: r.display_name,
+  consentVersion: r.consent_version,
+  consentAcceptedAt: r.consent_accepted_at,
+  createdAt: r.created_at,
+});
+
+const membershipFrom = (r: Row): MembershipRecord => ({
+  userId: r.user_id,
+  role: r.role,
+  clinicId: r.clinic_id,
+  mydocPatientId: r.mydoc_patient_id,
+  mydocUserId: r.mydoc_user_id,
+  branchIds: r.branch_ids,
+  linkedAt: r.linked_at,
+  ...(r.linked_by ? { linkedBy: r.linked_by } : {}),
+});
+
+const sessionFrom = (r: Row): SessionRecord => ({
+  id: r.id,
+  userId: r.user_id,
+  roles: r.roles,
+  activeRole: r.active_role,
+  refreshTokenHash: r.refresh_token_hash,
+  expiresAt: r.expires_at,
+  createdAt: r.created_at,
+  lastUsedAt: r.last_used_at,
+  revokedAt: r.revoked_at,
+  deviceInfo: r.device_info,
+});
+
+const inboxFrom = (r: Row): InboxItem => ({
+  id: r.id,
+  userId: r.user_id,
+  role: r.role,
+  clinicId: r.clinic_id,
+  kind: r.kind,
+  title: r.title,
+  body: r.body,
+  appointmentId: r.appointment_id,
+  offerId: r.offer_id,
+  day: r.day,
+  time: r.time,
+  createdAt: r.created_at,
+  readAt: r.read_at,
+});
+
+const subFrom = (r: Row): WaitlistSubscription => ({
+  id: r.id,
+  userId: r.user_id,
+  clinicId: r.clinic_id,
+  branchId: r.branch_id,
+  doctorId: r.doctor_id,
+  serviceIds: r.service_ids,
+  dateFrom: r.date_from,
+  dateTo: r.date_to,
+  appointmentId: r.appointment_id,
+  appointmentStart: r.appointment_start,
+  status: r.status,
+  createdAt: r.created_at,
+});
+
+const offerFrom = (r: Row): WaitlistOffer => ({
+  id: r.id,
+  subscriptionId: r.subscription_id,
+  clinicId: r.clinic_id,
+  day: r.day,
+  time: r.time,
+  sentAt: r.sent_at,
+  outcome: r.outcome,
+});
+
+const deviceFrom = (r: Row): DeviceRecord => ({
+  id: r.id,
+  userId: r.user_id,
+  sessionId: r.session_id,
+  expoPushToken: r.expo_push_token,
+  platform: r.platform,
+  createdAt: r.created_at,
+  lastSeenAt: r.last_seen_at,
+});
+
+/**
+ * `update table set …` from a partial record: only known keys, each mapped to its column. Keys
+ * outside the map are ignored, so a patch can never write an arbitrary column.
+ */
+async function patchRow(
+  db: Queryable,
+  table: string,
+  columns: Record<string, string>,
+  id: { column: string; value: unknown },
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  for (const [key, value] of Object.entries(patch)) {
+    const column = columns[key];
+    if (!column || value === undefined) continue;
+    values.push(value);
+    sets.push(`${column} = $${values.length}`);
+  }
+  if (!sets.length) return;
+  values.push(id.value);
+  await db.query(
+    `update ${table} set ${sets.join(", ")} where ${id.column} = $${values.length}`,
+    values,
+  );
+}
+
+const USER_COLUMNS = {
+  phone: "phone",
+  displayName: "display_name",
+  consentVersion: "consent_version",
+  consentAcceptedAt: "consent_accepted_at",
+};
+const SESSION_COLUMNS = {
+  roles: "roles",
+  activeRole: "active_role",
+  refreshTokenHash: "refresh_token_hash",
+  expiresAt: "expires_at",
+  createdAt: "created_at",
+  lastUsedAt: "last_used_at",
+  revokedAt: "revoked_at",
+  deviceInfo: "device_info",
+};
+const SUB_COLUMNS = {
+  clinicId: "clinic_id",
+  branchId: "branch_id",
+  doctorId: "doctor_id",
+  serviceIds: "service_ids",
+  dateFrom: "date_from",
+  dateTo: "date_to",
+  appointmentId: "appointment_id",
+  appointmentStart: "appointment_start",
+  status: "status",
+  createdAt: "created_at",
+};
+
+export interface PostgresStorage extends Storage {
+  readonly pool: pg.Pool;
+  close(): Promise<void>;
+}
+
+export interface PostgresOptions {
+  connectionString: string;
+  /** Tests: a schema of their own (created if missing), so runs never see each other's rows. */
+  schema?: string;
+  max?: number;
+  /** Tries to reach the server on startup: a fresh container may start before the database. */
+  connectAttempts?: number;
+}
+
+/** Network errors and "the database is starting up" are worth waiting for; wrong password is not. */
+const TRANSIENT_CONNECT_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ETIMEDOUT",
+  "57P03",
+]);
+
+async function withConnectRetry<T>(attempts: number, run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (attempt >= attempts || typeof code !== "string" || !TRANSIENT_CONNECT_CODES.has(code)) {
+        throw error;
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(500 * 2 ** (attempt - 1), 5_000)),
+      );
+    }
+  }
+}
+
+export async function createPostgresStorage(options: PostgresOptions): Promise<PostgresStorage> {
+  if (options.schema && !/^[a-z_][a-z0-9_]{0,62}$/.test(options.schema)) {
+    throw new Error("Invalid schema name");
+  }
+  const pool = new pg.Pool({
+    connectionString: options.connectionString,
+    max: options.max ?? 5,
+    idleTimeoutMillis: 30_000,
+    ...(options.schema ? { options: `-c search_path=${options.schema}` } : {}),
+  });
+  // An idle client losing its connection must not crash the process; the next query reconnects.
+  pool.on("error", () => undefined);
+  try {
+    await withConnectRetry(options.connectAttempts ?? 8, async () => {
+      if (options.schema) await pool.query(`create schema if not exists ${options.schema}`);
+      await migrate(pool);
+    });
+  } catch (error) {
+    await pool.end().catch(() => undefined);
+    throw error;
+  }
+  const db: Queryable = pool;
+
+  const one = async <T>(sql: string, values: unknown[], map: (r: Row) => T): Promise<T | null> => {
+    const res = await db.query(sql, values);
+    return res.rows[0] ? map(res.rows[0]) : null;
+  };
+  const many = async <T>(sql: string, values: unknown[], map: (r: Row) => T): Promise<T[]> =>
+    (await db.query(sql, values)).rows.map(map);
+
+  return {
+    kind: "postgres",
+    pool,
+    close: () => pool.end(),
+
+    clinics: {
+      list: async () =>
+        (await many("select * from clinics", [], clinicFrom)).sort((a, b) =>
+          a.name.localeCompare(b.name, "ru"),
+        ),
+      get: (id) => one("select * from clinics where id = $1", [id], clinicFrom),
+      upsert: async (c) => {
+        await db.query(
+          `insert into clinics (id, name, city, source, base_url, encrypted_token, capabilities,
+             patient_source_id, default_country_id, branches_meta, slot_step_min, created_at)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+           on conflict (id) do update set name = excluded.name, city = excluded.city,
+             source = excluded.source, base_url = excluded.base_url,
+             encrypted_token = excluded.encrypted_token, capabilities = excluded.capabilities,
+             patient_source_id = excluded.patient_source_id,
+             default_country_id = excluded.default_country_id,
+             branches_meta = excluded.branches_meta, slot_step_min = excluded.slot_step_min`,
+          [
+            c.id,
+            c.name,
+            c.city,
+            c.source,
+            c.baseUrl,
+            c.encryptedToken,
+            JSON.stringify(c.capabilities),
+            c.patientSourceId,
+            c.defaultCountryId,
+            JSON.stringify(c.branchesMeta),
+            c.slotStepMin,
+            c.createdAt,
+          ],
+        );
+      },
+    },
+
+    users: {
+      findByPhone: (phone) => one("select * from users where phone = $1", [phone], userFrom),
+      findById: (id) => one("select * from users where id = $1", [id], userFrom),
+      create: async ({ phone, displayName }) => {
+        // Two first logins of one phone at once: the second gets the row the first created.
+        const user = await one(
+          `insert into users (id, phone, display_name, created_at) values ($1, $2, $3, now())
+           on conflict (phone) do nothing returning *`,
+          [randomUUID(), phone, displayName],
+          userFrom,
+        );
+        return user ?? (await one("select * from users where phone = $1", [phone], userFrom))!;
+      },
+      update: async (id, patch) => {
+        await patchRow(db, "users", USER_COLUMNS, { column: "id", value: id }, patch);
+        const user = await one("select * from users where id = $1", [id], userFrom);
+        if (!user) throw new Error(`User ${id} not found`);
+        return user;
+      },
+    },
+
+    memberships: {
+      listByUser: (userId, role) =>
+        role === undefined
+          ? many(
+              "select * from memberships where user_id = $1 order by seq",
+              [userId],
+              membershipFrom,
+            )
+          : many(
+              "select * from memberships where user_id = $1 and role = $2 order by seq",
+              [userId, role],
+              membershipFrom,
+            ),
+      findByMyDocId: (clinicId, role, mydocId) =>
+        many(
+          `select * from memberships where clinic_id = $1 and role = $2 and
+             (case when $2 = 'patient' then mydoc_patient_id else mydoc_user_id end) = $3
+           order by seq`,
+          [clinicId, role, mydocId],
+          membershipFrom,
+        ),
+      replaceForRole: async (userId, role, next) => {
+        const client = await pool.connect();
+        try {
+          await client.query("begin");
+          await client.query("delete from memberships where user_id = $1 and role = $2", [
+            userId,
+            role,
+          ]);
+          for (const m of next) {
+            await client.query(
+              `insert into memberships (user_id, role, clinic_id, mydoc_patient_id, mydoc_user_id,
+                 branch_ids, linked_at, linked_by) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+              [
+                m.userId,
+                m.role,
+                m.clinicId,
+                m.mydocPatientId,
+                m.mydocUserId,
+                m.branchIds,
+                m.linkedAt,
+                m.linkedBy ?? null,
+              ],
+            );
+          }
+          await client.query("commit");
+        } catch (error) {
+          await client.query("rollback").catch(() => undefined);
+          throw error;
+        } finally {
+          client.release();
+        }
+      },
+    },
+
+    sessions: {
+      create: async (s) => {
+        await db.query(
+          `insert into sessions (id, user_id, roles, active_role, refresh_token_hash, expires_at,
+             created_at, last_used_at, revoked_at, device_info)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          [
+            s.id,
+            s.userId,
+            s.roles,
+            s.activeRole,
+            s.refreshTokenHash,
+            s.expiresAt,
+            s.createdAt,
+            s.lastUsedAt,
+            s.revokedAt,
+            s.deviceInfo,
+          ],
+        );
+      },
+      get: (id) => one("select * from sessions where id = $1", [id], sessionFrom),
+      update: (id, patch) =>
+        patchRow(db, "sessions", SESSION_COLUMNS, { column: "id", value: id }, patch),
+    },
+
+    demoCredentials: {
+      findByPhone: (phone) =>
+        one("select * from demo_credentials where phone = $1", [phone], (r): DemoCredential => ({
+          phone: r.phone,
+          passwordHash: r.password_hash,
+          displayName: r.display_name,
+          patientIin: r.patient_iin,
+          doctorClinics: r.doctor_clinics,
+          otpEnabled: r.otp_enabled,
+        })),
+      upsert: async (c) => {
+        await db.query(
+          `insert into demo_credentials (phone, password_hash, display_name, patient_iin,
+             doctor_clinics, otp_enabled) values ($1,$2,$3,$4,$5,$6)
+           on conflict (phone) do update set password_hash = excluded.password_hash,
+             display_name = excluded.display_name, patient_iin = excluded.patient_iin,
+             doctor_clinics = excluded.doctor_clinics, otp_enabled = excluded.otp_enabled`,
+          [
+            c.phone,
+            c.passwordHash,
+            c.displayName,
+            c.patientIin,
+            JSON.stringify(c.doctorClinics),
+            c.otpEnabled,
+          ],
+        );
+      },
+    },
+
+    audit: {
+      append: async (e) => {
+        await db.query(
+          `insert into audit (user_id, role, action, clinic_id, entity, entity_id, at)
+           values ($1,$2,$3,$4,$5,$6,$7)`,
+          [e.userId, e.role, e.action, e.clinicId, e.entity, e.entityId, e.at],
+        );
+      },
+      recent: (limit) =>
+        many("select * from audit order by seq desc limit $1", [limit], (r): AuditEntry => ({
+          userId: r.user_id,
+          role: r.role,
+          action: r.action,
+          clinicId: r.clinic_id,
+          entity: r.entity,
+          entityId: r.entity_id,
+          at: r.at,
+        })),
+    },
+
+    idempotency: {
+      get: (userId, key) =>
+        one(
+          "select * from idempotency where user_id = $1 and key = $2 and expires_at > $3",
+          [userId, key, new Date()],
+          (r): IdempotencyRecord => ({
+            userId: r.user_id,
+            key: r.key,
+            requestHash: r.request_hash,
+            clinicId: r.clinic_id,
+            appointmentId: r.appointment_id,
+            ...(r.patient_id !== null ? { patientId: r.patient_id } : {}),
+            ...(r.linked !== null ? { linked: r.linked } : {}),
+            expiresAt: r.expires_at,
+          }),
+        ),
+      put: async (r) => {
+        await db.query("delete from idempotency where expires_at <= $1", [new Date()]);
+        await db.query(
+          `insert into idempotency (user_id, key, request_hash, clinic_id, appointment_id,
+             patient_id, linked, expires_at) values ($1,$2,$3,$4,$5,$6,$7,$8)
+           on conflict (user_id, key) do update set request_hash = excluded.request_hash,
+             clinic_id = excluded.clinic_id, appointment_id = excluded.appointment_id,
+             patient_id = excluded.patient_id, linked = excluded.linked,
+             expires_at = excluded.expires_at`,
+          [
+            r.userId,
+            r.key,
+            r.requestHash,
+            r.clinicId,
+            r.appointmentId,
+            r.patientId ?? null,
+            r.linked ?? null,
+            r.expiresAt,
+          ],
+        );
+      },
+    },
+
+    inbox: {
+      add: async (i) => {
+        await db.query(
+          `insert into inbox (id, user_id, role, clinic_id, kind, title, body, appointment_id,
+             offer_id, day, time, created_at, read_at)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+          [
+            i.id,
+            i.userId,
+            i.role,
+            i.clinicId,
+            i.kind,
+            i.title,
+            i.body,
+            i.appointmentId,
+            i.offerId,
+            i.day,
+            i.time,
+            i.createdAt,
+            i.readAt,
+          ],
+        );
+      },
+      list: (userId, role, limit) =>
+        many(
+          "select * from inbox where user_id = $1 and role = $2 order by seq desc limit $3",
+          [userId, role, limit],
+          inboxFrom,
+        ),
+      markRead: async (userId, role, ids, at) => {
+        if (ids === "all") {
+          await db.query(
+            "update inbox set read_at = $3 where user_id = $1 and role = $2 and read_at is null",
+            [userId, role, at],
+          );
+        } else if (ids.length) {
+          await db.query(
+            `update inbox set read_at = $3
+             where user_id = $1 and role = $2 and read_at is null and id = any($4)`,
+            [userId, role, at, ids],
+          );
+        }
+      },
+    },
+
+    waitlist: {
+      create: async (s) => {
+        await db.query(
+          `insert into waitlist_subscriptions (id, user_id, clinic_id, branch_id, doctor_id,
+             service_ids, date_from, date_to, appointment_id, appointment_start, status, created_at)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+          [
+            s.id,
+            s.userId,
+            s.clinicId,
+            s.branchId,
+            s.doctorId,
+            s.serviceIds,
+            s.dateFrom,
+            s.dateTo,
+            s.appointmentId,
+            s.appointmentStart,
+            s.status,
+            s.createdAt,
+          ],
+        );
+      },
+      get: (id) => one("select * from waitlist_subscriptions where id = $1", [id], subFrom),
+      update: (id, patch) =>
+        patchRow(db, "waitlist_subscriptions", SUB_COLUMNS, { column: "id", value: id }, patch),
+      listByUser: (userId) =>
+        many(
+          "select * from waitlist_subscriptions where user_id = $1 order by created_at desc",
+          [userId],
+          subFrom,
+        ),
+      listActive: (clinicId) =>
+        many(
+          `select * from waitlist_subscriptions where clinic_id = $1 and status = 'active'
+           order by created_at`,
+          [clinicId],
+          subFrom,
+        ),
+      addOffer: async (o) => {
+        await db.query(
+          `insert into waitlist_offers (id, subscription_id, clinic_id, day, time, sent_at, outcome)
+           values ($1,$2,$3,$4,$5,$6,$7)`,
+          [o.id, o.subscriptionId, o.clinicId, o.day, o.time, o.sentAt, o.outcome],
+        );
+      },
+      getOffer: (id) => one("select * from waitlist_offers where id = $1", [id], offerFrom),
+      updateOffer: async (id, patch) => {
+        if (patch.outcome)
+          await db.query("update waitlist_offers set outcome = $1 where id = $2", [
+            patch.outcome,
+            id,
+          ]);
+      },
+      offersOf: (subscriptionId) =>
+        many(
+          "select * from waitlist_offers where subscription_id = $1 order by sent_at desc",
+          [subscriptionId],
+          offerFrom,
+        ),
+      stats: async () => {
+        const r = (
+          await db.query<{ subscriptions: string; offers: string; booked: string }>(
+            `select (select count(*) from waitlist_subscriptions) as subscriptions,
+                    (select count(*) from waitlist_offers) as offers,
+                    (select count(*) from waitlist_offers where outcome = 'booked') as booked`,
+          )
+        ).rows[0]!;
+        return {
+          subscriptions: Number(r.subscriptions),
+          offersSent: Number(r.offers),
+          slotsFilled: Number(r.booked),
+        };
+      },
+    },
+
+    devices: {
+      upsert: async (d) =>
+        (await one(
+          `insert into devices (id, user_id, session_id, expo_push_token, platform, created_at,
+             last_seen_at) values ($1,$2,$3,$4,$5,$6,$7)
+           on conflict (expo_push_token) do update set user_id = excluded.user_id,
+             session_id = excluded.session_id, platform = excluded.platform,
+             last_seen_at = excluded.last_seen_at
+           returning *`,
+          [d.id, d.userId, d.sessionId, d.expoPushToken, d.platform, d.createdAt, d.lastSeenAt],
+          deviceFrom,
+        ))!,
+      get: (id) => one("select * from devices where id = $1", [id], deviceFrom),
+      listByUser: (userId) =>
+        many("select * from devices where user_id = $1 order by created_at", [userId], deviceFrom),
+      countBySession: async (sessionId) =>
+        Number(
+          (
+            await db.query<{ n: string }>(
+              "select count(*) as n from devices where session_id = $1",
+              [sessionId],
+            )
+          ).rows[0]!.n,
+        ),
+      remove: async (id) => {
+        await db.query("delete from devices where id = $1", [id]);
+      },
+      removeBySession: async (sessionId) => {
+        await db.query("delete from devices where session_id = $1", [sessionId]);
+      },
+    },
+
+    pushPreferences: {
+      get: async (userId, role) =>
+        (await one(
+          "select prefs from push_preferences where user_id = $1 and role = $2",
+          [userId, role],
+          (r) => r.prefs,
+        )) ?? {},
+      set: async (userId, role, values) => {
+        await db.query(
+          `insert into push_preferences (user_id, role, prefs) values ($1, $2, $3)
+           on conflict (user_id, role) do update set prefs = push_preferences.prefs || excluded.prefs`,
+          [userId, role, JSON.stringify(values)],
+        );
+      },
+    },
+
+    syncCursors: {
+      get: async (clinicId) => {
+        const v = await one(
+          "select last_log_id from sync_cursors where clinic_id = $1",
+          [clinicId],
+          (r) => Number(r.last_log_id),
+        );
+        return v;
+      },
+      set: async (clinicId, lastLogId) => {
+        await db.query(
+          `insert into sync_cursors (clinic_id, last_log_id) values ($1, $2)
+           on conflict (clinic_id) do update set last_log_id = excluded.last_log_id`,
+          [clinicId, lastLogId],
+        );
+      },
+    },
+
+    snapshots: {
+      get: (name) =>
+        one("select data, saved_at from snapshots where name = $1", [name], (r) => ({
+          data: r.data as unknown,
+          savedAt: r.saved_at as Date,
+        })),
+      put: async (name, data) => {
+        await db.query(
+          `insert into snapshots (name, data, saved_at) values ($1, $2, now())
+           on conflict (name) do update set data = excluded.data, saved_at = excluded.saved_at`,
+          [name, JSON.stringify(data)],
+        );
+      },
+    },
+
+    resetClinic: async (clinicId) => {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        await client.query("delete from inbox where clinic_id = $1", [clinicId]);
+        await client.query("delete from waitlist_offers where clinic_id = $1", [clinicId]);
+        await client.query("delete from waitlist_subscriptions where clinic_id = $1", [clinicId]);
+        await client.query("delete from idempotency where clinic_id = $1", [clinicId]);
+        await client.query("delete from sync_cursors where clinic_id = $1", [clinicId]);
+        await client.query(
+          "delete from memberships where clinic_id = $1 and role = 'patient' and linked_by = 'booking'",
+          [clinicId],
+        );
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback").catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+  };
+}

@@ -7,12 +7,12 @@
  *
  * The token is read from the MYDOC_TOKEN env var (never from argv, which lands in shell history),
  * checked with one GET /branches call, encrypted with CLINIC_TOKEN_ENC_KEY and stored
- * (CLINICS_FILE for STORAGE=memory).
+ * (PostgreSQL for STORAGE=postgres, CLINICS_FILE for STORAGE=memory).
  */
 import { parseArgs } from "node:util";
 import { onboardClinic } from "../src/clinics/onboarding";
 import { loadConfig } from "../src/config";
-import { createMemoryStorage } from "../src/storage/memory";
+import { createStorage } from "../src/app";
 
 const { values } = parseArgs({
   options: {
@@ -26,10 +26,8 @@ const { values } = parseArgs({
 });
 
 const config = loadConfig();
-if (config.storage !== "memory" || !config.clinicsFile) {
-  console.error(
-    "Set STORAGE=memory and CLINICS_FILE=./clinics.json (PostgreSQL support: see docs/pilot-plan.md).",
-  );
+if (config.storage === "memory" && !config.clinicsFile) {
+  console.error("Set STORAGE=postgres with DATABASE_URL, or STORAGE=memory with CLINICS_FILE.");
   process.exit(1);
 }
 const token = process.env.MYDOC_TOKEN;
@@ -45,7 +43,7 @@ const branchesMeta = Object.fromEntries(
   }),
 );
 
-const storage = createMemoryStorage({ clinicsFile: config.clinicsFile });
+const storage = await createStorage(config);
 const { record, branches } = await onboardClinic(
   {
     id: values.id,
@@ -61,3 +59,4 @@ console.log(
   `Клиника «${record.name}» (${record.id}) подключена: филиалов в MyDoc — ${branches}. ` +
     `Перезапустите шлюз или вызовите POST /v1/admin/clinics.`,
 );
+if ("close" in storage) await (storage as { close(): Promise<void> }).close();

@@ -17,6 +17,7 @@
 | @node-rs/argon2 | 2.2.2 | MIT | runtime | @mydoc/gateway |
 | @tanstack/react-query | 5.108.7 | MIT | runtime | @mydoc/mobile |
 | @types/node | 22.20.7 | MIT | dev | mydoc-mobile |
+| @types/pg | 8.23.1 | MIT | dev | @mydoc/gateway |
 | @types/react | 19.3.3 | MIT | dev | @mydoc/mobile |
 | bottleneck | 2.19.5 | MIT | runtime | @mydoc/mydoc-client |
 | eslint | 9.39.5 | MIT | dev | mydoc-mobile |
@@ -39,6 +40,7 @@
 | globals | 16.5.0 | MIT | dev | mydoc-mobile |
 | i18next | 27.2.11 | MIT | runtime | @mydoc/mobile |
 | jose | 6.3.1 | MIT | runtime | @mydoc/gateway |
+| pg | 8.23.1 | MIT | runtime | @mydoc/gateway |
 | prettier | 3.10.2 | MIT | dev | mydoc-mobile |
 | react | 19.3.0 | MIT | runtime | @mydoc/mobile |
 | react-dom | 19.3.0 | MIT | runtime | @mydoc/mobile |
