@@ -319,6 +319,43 @@ describe("clinic onboarding without a release (ТЗ 1.2)", () => {
   });
 });
 
+describe("live clinic from hosting variables (MYDOC_CLINIC_<ID>_*)", () => {
+  it("registers it at startup, next to the demo clinics, with the token encrypted", async () => {
+    const env = await createHarness({
+      config: {
+        MYDOC_CLINIC_MD_TEST_TOKEN: TEST_TOKENS.alpha,
+        MYDOC_CLINIC_MD_TEST_NAME: "Клиника MD (тест MyDoc)",
+        MYDOC_CLINIC_MD_TEST_CITY: "Астана",
+        MYDOC_CLINIC_MD_TEST_URL: "http://mock.test/api",
+        MYDOC_CLINIC_MD_TEST_SOURCE_ID: "3",
+      },
+    });
+    try {
+      const p2 = await env.login("patient", PHONES.p2);
+      const res = await env.get("/v1/clinics?purpose=booking", p2.tokens.accessToken);
+      expect(clinicIds(res.json()).sort()).toEqual(["alpha", "beta", "md-test"]);
+      const live = ClinicsResponseSchema.parse(res.json()).clinics.find((c) => c.id === "md-test")!;
+      expect(live).toMatchObject({ name: "Клиника MD (тест MyDoc)", source: "mydoc" });
+      expect(live.branches.length).toBeGreaterThan(0);
+      expect(res.body).not.toContain(TEST_TOKENS.alpha);
+      const stored = await env.deps.storage.clinics.get("md-test");
+      expect(stored?.encryptedToken).not.toContain(TEST_TOKENS.alpha);
+      expect(stored?.patientSourceId).toBe(3);
+    } finally {
+      await env.close();
+    }
+  });
+
+  it("refuses a half-filled clinic without printing the token", async () => {
+    await expect(
+      createHarness({ config: { MYDOC_CLINIC_X_TOKEN: "secret-token-value-123" } }),
+    ).rejects.toThrow(/MYDOC_CLINIC_X_\*: name: NAME is required/);
+    await expect(
+      createHarness({ config: { MYDOC_CLINIC_X_TOKEN: "secret-token-value-123" } }),
+    ).rejects.not.toThrow(/secret-token-value-123/);
+  });
+});
+
 describe("CORS for the web build", () => {
   it("allows the write methods the app uses", async () => {
     const cors = await createHarness({ config: { CORS_ORIGINS: "http://localhost:8081" } });

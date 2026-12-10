@@ -15,6 +15,7 @@ import { ClinicDirectory } from "./clinics/directory";
 import { ClinicRegistry } from "./clinics/registry";
 import type { GatewayConfig } from "./config";
 import { seedDemoAccounts, seedDemoClinics } from "./demo/seed";
+import { onboardClinic } from "./clinics/onboarding";
 import type { GatewayDeps } from "./http/context";
 import { registerErrorHandling } from "./http/errors";
 import { registerAdminRoutes } from "./routes/admin";
@@ -118,6 +119,12 @@ export async function buildGateway(
 
   if (config.demoSeedClinics) await seedDemoClinics(storage, config);
   if (config.authProvider === "demo") await seedDemoAccounts(storage);
+  for (const clinic of config.envClinics ?? []) {
+    // Not verified here: a slow MyDoc must not keep the service from starting. A wrong token
+    // shows up as «клиника недоступна» in the app and as a warning in the log.
+    await onboardClinic(clinic, { storage, tokenKey: config.clinicTokenKey, verify: false });
+    app.log.info({ clinicId: clinic.id }, "live clinic registered from environment");
+  }
 
   registerErrorHandling(app);
   await app.register(cors, {

@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { clinicsFromEnv } from "./clinics/env";
+import type { NewClinic } from "./clinics/onboarding";
 
 const bool = z
   .enum(["true", "false", "1", "0"])
@@ -85,6 +87,8 @@ export interface GatewayConfig {
   databaseUrl: string | undefined;
   clinicsFile: string | undefined;
   demoSeedClinics: boolean;
+  /** Live clinics from MYDOC_CLINIC_<ID>_* variables, registered at startup. */
+  envClinics: NewClinic[];
   mock: { url: string; tokens: { alpha: string; beta: string } };
   version: string;
 }
@@ -136,6 +140,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     databaseUrl: env.DATABASE_URL,
     clinicsFile: env.CLINICS_FILE,
     demoSeedClinics: env.DEMO_SEED_CLINICS,
+    envClinics: clinicsFromEnv(source),
     mock: {
       url: env.MOCK_MYDOC_URL,
       tokens: { alpha: env.MOCK_TOKEN_ALPHA, beta: env.MOCK_TOKEN_BETA },
