@@ -16,6 +16,8 @@ import {
   CancelAppointmentQuerySchema,
   ClinicParamsSchema,
   CreateAppointmentBodySchema,
+  FirstAppointmentBodySchema,
+  FirstAppointmentResponseSchema,
   BonusesResponseSchema,
   PatientFilesResponseSchema,
   PatientProfileResponseSchema,
@@ -33,6 +35,8 @@ import {
   listAppointments,
   rescheduleAppointment,
 } from "../patient/appointments";
+import { assertBookingClinic, bookingDoctors, bookingServices } from "../patient/catalog";
+import { bookFirstVisit } from "../patient/firstVisit";
 import {
   getBonuses,
   getVisit,
@@ -43,7 +47,7 @@ import {
 } from "../patient/records";
 
 const secured = [{ bearerAuth: [] }];
-const IdempotencyHeadersSchema = z.object({
+export const IdempotencyHeadersSchema = z.object({
   "idempotency-key": z
     .string()
     .min(8, "Idempotency-Key: от 8 символов")
@@ -60,6 +64,13 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
   const r = app.withTypeProvider<ZodTypeProvider>();
   const now = () => new Date(deps.now());
 
+  /** Catalog of a booking clinic: any patient may look, a card is not needed (first visit). */
+  const bookingClinic = async (req: Parameters<typeof requireRole>[0], clinicId: string) => {
+    const auth = requireRole(req, "patient");
+    await assertBookingClinic(deps, clinicId);
+    return auth;
+  };
+
   /** Booking clinic must be connected and offer booking; the patient needs a card there. */
   const bookingMembership = async (req: Parameters<typeof requireRole>[0], clinicId: string) => {
     const auth = requireRole(req, "patient");
@@ -75,7 +86,8 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
         tags: ["patient: booking"],
         summary: "Услуги для онлайн-записи в филиале",
         description:
-          "GET /bookingservices — только онлайн-услуги со свободными слотами. Кэш 5 мин.",
+          "GET /bookingservices — только онлайн-услуги со свободными слотами. Кэш 5 мин. Карточка в " +
+          "клинике не нужна: каталог виден и для первой записи.",
         security: secured,
         params: ClinicParamsSchema,
         querystring: BookingServicesQuerySchema,
@@ -83,27 +95,8 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
       },
     },
     async (req) => {
-      await bookingMembership(req, req.params.clinicId);
-      const res = await deps.directory.bookingServices(req.params.clinicId, req.query.branchId);
-      const services = res.services
-        .filter((s) => Number(s.branch_id) === req.query.branchId && Number(s.status) !== 0)
-        .map((s) => ({
-          id: s.id,
-          categoryId: s.cat_id,
-          name: s.name,
-          cost: Number(s.cost) || 0,
-          minCost: Number(s.minCost ?? s.cost) || 0,
-          maxCost: Number(s.maxCost ?? s.cost) || 0,
-          durationMin: Math.round((Number(s.duration) || 0) / 60),
-          firstDate: s.first_date ? s.first_date.slice(0, 10) : null,
-        }));
-      const used = new Set(services.map((s) => s.categoryId));
-      return {
-        categories: res.categories
-          .filter((c) => used.has(c.id))
-          .map((c) => ({ id: c.id, name: c.name })),
-        services,
-      };
+      await bookingClinic(req, req.params.clinicId);
+      return bookingServices(deps, req.params.clinicId, req.query.branchId);
     },
   );
 
@@ -121,26 +114,8 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
       },
     },
     async (req) => {
-      await bookingMembership(req, req.params.clinicId);
-      const staff = await deps.directory.bookingStaff(
-        req.params.clinicId,
-        req.query.branchId,
-        req.query.serviceIds,
-      );
-      return {
-        doctors: [...staff]
-          .sort((a, b) => a.sort - b.sort || a.fullname.localeCompare(b.fullname, "ru"))
-          .map((d) => ({
-            id: d.id,
-            name: d.fullname,
-            position: d.position,
-            photo: d.photo,
-            rating: d.rating,
-            reviewsCount: Number(d.reviews_count) || 0,
-            cost: Number(d.cost) || 0,
-            durationMin: Math.round((Number(d.duration) || 0) / 60),
-          })),
-      };
+      await bookingClinic(req, req.params.clinicId);
+      return bookingDoctors(deps, req.params.clinicId, req.query.branchId, req.query.serviceIds);
     },
   );
 
@@ -160,7 +135,7 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
       },
     },
     async (req) => {
-      await bookingMembership(req, req.params.clinicId);
+      await bookingClinic(req, req.params.clinicId);
       return availability(deps, req.params.clinicId, req.query, now());
     },
   );
@@ -194,6 +169,40 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
         now(),
       );
       return reply.code(replayed ? 200 : 201).send({ appointment });
+    },
+  );
+
+  r.post(
+    "/v1/patient/clinics/:clinicId/first-appointment",
+    {
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["patient: booking"],
+        summary: "Первая запись в клинику, где ещё нет карточки",
+        description:
+          "Сценарий Б POST /appointments: ФИО, дата рождения, пол, ИИН (или паспорт), телефон WhatsApp и " +
+          "согласие. MyDoc находит карточку по ИИН или создаёт её; cl_need_update=0 — данные " +
+          "существующей карточки приложение не меняет. Карточка привязывается к аккаунту, если MyDoc " +
+          "создал её сейчас или её телефон совпадает с телефоном входа (linked=true). Idempotency-Key " +
+          "обязателен.",
+        security: secured,
+        params: ClinicParamsSchema,
+        headers: IdempotencyHeadersSchema,
+        body: FirstAppointmentBodySchema,
+        response: { 200: FirstAppointmentResponseSchema, 201: FirstAppointmentResponseSchema },
+      },
+    },
+    async (req, reply) => {
+      const auth = await bookingClinic(req, req.params.clinicId);
+      const { appointment, linked, replayed } = await bookFirstVisit(
+        deps,
+        { kind: "patient", auth },
+        req.params.clinicId,
+        req.body,
+        req.headers["idempotency-key"],
+        now(),
+      );
+      return reply.code(replayed ? 200 : 201).send({ appointment, linked });
     },
   );
 

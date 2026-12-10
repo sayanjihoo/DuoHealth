@@ -13,7 +13,8 @@ export interface LinkResult {
 /**
  * Finds the patient's EXISTING cards by IIN — the primary key per ТЗ 2.4 — in every connected
  * clinic, using the documented GET /patients?iin=. Never creates cards. Clinics are queried in
- * parallel (each has its own limiter); if one is down, its previous link is kept.
+ * parallel (each has its own limiter); if one is down, its previous link is kept. A card linked
+ * at the first booking in the app (phone confirmed) is kept as well.
  */
 export async function linkPatientCards(
   storage: Storage,
@@ -43,8 +44,9 @@ export async function linkPatientCards(
               mydocUserId: null,
               branchIds: [],
               linkedAt: new Date(),
+              linkedBy: "iin" as const,
             }
-          : null;
+          : (previous.find((m) => m.clinicId === clinic.id && m.linkedBy === "booking") ?? null);
       } catch {
         unreachable.push(clinic.id);
         return previous.find((m) => m.clinicId === clinic.id) ?? null;

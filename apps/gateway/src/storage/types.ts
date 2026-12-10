@@ -47,6 +47,12 @@ export interface MembershipRecord {
   /** empty = every branch of the clinic */
   branchIds: number[];
   linkedAt: Date;
+  /**
+   * patient role: how the card was linked. "iin" — found by the account's IIN at login;
+   * "booking" — created or confirmed (same phone) at the first booking in the app. Login keeps
+   * "booking" links: they are not found by the account's IIN.
+   */
+  linkedBy?: "iin" | "booking";
 }
 
 export interface SessionRecord {
@@ -100,6 +106,9 @@ export interface IdempotencyRecord {
   requestHash: string;
   clinicId: string;
   appointmentId: number;
+  /** First booking (scenario B): the card the visit was booked on and whether it was linked. */
+  patientId?: number;
+  linked?: boolean;
   expiresAt: Date;
 }
 

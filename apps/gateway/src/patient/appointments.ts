@@ -26,7 +26,7 @@ import type { MembershipRecord } from "../storage/types";
 export const CHANGE_CUTOFF_MINUTES = 120;
 /** Earliest start offered today: the patient needs time to get there. */
 const SAME_DAY_LEAD_MINUTES = 30;
-const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
 const STATUS: Record<number, AppointmentStatus> = {
   1: "waiting",
@@ -228,7 +228,7 @@ export async function availability(
   };
 }
 
-function bodyHash(body: CreateAppointmentBody): string {
+export function bodyHash(body: CreateAppointmentBody): string {
   const canonical = { ...body, serviceIds: [...body.serviceIds].sort((a, b) => a - b) };
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex").slice(0, 32);
 }
@@ -288,7 +288,7 @@ export async function createAppointment(
   } catch (error) {
     if (!isMyDocError(error) || (error.kind !== "timeout" && error.kind !== "network")) throw error;
     // The request may have reached MyDoc. Look before anyone repeats it.
-    const found = await findBooked(deps, membership, body);
+    const found = await findBooked(deps, clinicId, patientId, body);
     if (!found) throw error;
     appointmentId = found.id;
   }
@@ -313,22 +313,23 @@ export async function createAppointment(
 }
 
 /** Active visit of this patient with the same doctor, day and start — the one we tried to book. */
-async function findBooked(
+export async function findBooked(
   deps: GatewayDeps,
-  membership: MembershipRecord,
+  clinicId: string,
+  patientId: number,
   body: CreateAppointmentBody,
 ): Promise<MyDocJournalRecord | null> {
   try {
-    const client = await deps.registry.client(membership.clinicId);
+    const client = await deps.registry.client(clinicId);
     const res = await client.journal(
-      { patient_id: membership.mydocPatientId!, day: body.day, limit: 50 },
+      { patient_id: patientId, day: body.day, limit: 50 },
       { maxPages: 1, priority: PRIORITY.interactive },
     );
     const wanted = hhmmToSeconds(body.time);
     return (
       res.items.find(
         (r) =>
-          r.patient_id === membership.mydocPatientId &&
+          r.patient_id === patientId &&
           r.master_id === body.doctorId &&
           statusOf(r) !== "cancelled" &&
           hhmmToSeconds(timesOf(r).timeFrom) === wanted,

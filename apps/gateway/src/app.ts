@@ -29,6 +29,7 @@ import { registerNotificationRoutes } from "./routes/notifications";
 import { DisabledPushSender, ExpoPushSender, type PushSender } from "./notifications/push";
 import { Notifications } from "./notifications/service";
 import { registerPatientRoutes } from "./routes/patient";
+import { registerPublicRoutes } from "./routes/public";
 import { createMemoryStorage } from "./storage/memory";
 import { SyncWorker } from "./sync/worker";
 import { Waitlist } from "./waitlist/service";
@@ -164,6 +165,7 @@ export async function buildGateway(
   registerWaitlistStats(app, deps);
   registerAuthRoutes(app, deps);
   registerAdminRoutes(app, deps, options.mydocFetch);
+  registerPublicRoutes(app, deps);
 
   // Everything below requires a valid session.
   await app.register(async (secured) => {

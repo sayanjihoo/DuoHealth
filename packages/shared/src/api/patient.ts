@@ -74,6 +74,7 @@ export const BookingDoctorSchema = z.object({
 export type BookingDoctor = z.infer<typeof BookingDoctorSchema>;
 
 export const BookingDoctorsResponseSchema = z.object({ doctors: z.array(BookingDoctorSchema) });
+export type BookingDoctorsResponse = z.infer<typeof BookingDoctorsResponseSchema>;
 
 export const AvailabilityQuerySchema = z.object({
   branchId: Id,
@@ -105,6 +106,46 @@ export const CreateAppointmentBodySchema = z.object({
   time: Time,
 });
 export type CreateAppointmentBody = z.infer<typeof CreateAppointmentBodySchema>;
+
+/**
+ * First visit to a clinic where the patient has no card yet (ТЗ 2.4, scenario B of
+ * POST /appointments). The patient fills it in and agrees to the processing of personal data.
+ */
+export const NewPatientSchema = z
+  .object({
+    /** Фамилия Имя Отчество */
+    fullName: z
+      .string()
+      .trim()
+      .min(3, "Укажите фамилию и имя")
+      .max(200)
+      .regex(/^[\p{L}\s'’.-]+$/u, "Только буквы, пробел и дефис")
+      .refine((v) => v.split(/\s+/).length >= 2, "Укажите фамилию и имя"),
+    birthDate: Day,
+    sex: z.enum(["female", "male"]),
+    /** WhatsApp number for clinic reminders; prefilled with the login phone, may be changed. */
+    phone: z.string().min(10).max(20),
+    /** Resident of Kazakhstan: IIN is required; otherwise a passport number. */
+    resident: z.boolean().default(true),
+    iin: z
+      .string()
+      .regex(/^\d{12}$/, "ИИН — 12 цифр")
+      .optional(),
+    passport: z.string().trim().min(5).max(30).optional(),
+    consent: z.literal(true, "Нужно согласие на обработку персональных данных"),
+  })
+  .superRefine((p, ctx) => {
+    if (p.resident && !p.iin)
+      ctx.addIssue({ code: "custom", path: ["iin"], message: "Укажите ИИН" });
+    if (!p.resident && !p.passport)
+      ctx.addIssue({ code: "custom", path: ["passport"], message: "Укажите номер паспорта" });
+  });
+export type NewPatient = z.infer<typeof NewPatientSchema>;
+
+export const FirstAppointmentBodySchema = CreateAppointmentBodySchema.extend({
+  patient: NewPatientSchema,
+});
+export type FirstAppointmentBody = z.infer<typeof FirstAppointmentBodySchema>;
 
 export const RescheduleAppointmentBodySchema = z.object({
   day: Day,
@@ -160,6 +201,17 @@ export const AppointmentsResponseSchema = z.object({
 export type AppointmentsResponse = z.infer<typeof AppointmentsResponseSchema>;
 
 export const AppointmentResponseSchema = z.object({ appointment: AppointmentSchema });
+
+export const FirstAppointmentResponseSchema = z.object({
+  appointment: AppointmentSchema,
+  /**
+   * The card is now in «Мои записи» and the medical record of this account. False when the
+   * clinic already had a card for this IIN with another phone: the visit is booked, but the
+   * card is linked only after the registry confirms the phone.
+   */
+  linked: z.boolean(),
+});
+export type FirstAppointmentResponse = z.infer<typeof FirstAppointmentResponseSchema>;
 
 // ---------- medical record (visits = /patient-seeing) ----------
 
