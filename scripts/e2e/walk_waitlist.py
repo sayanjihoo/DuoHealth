@@ -66,9 +66,11 @@ def run(page):
     page.go_back()
     page.wait_for_timeout(1500)
     text(page, "Главная")
-    page.wait_for_timeout(5000)
+    # With the real 2 s MyDoc limit the background availability check takes several seconds.
+    offer = page.locator("[aria-label^='Появилось более раннее время']").last
+    offer.wait_for(timeout=60000)
     shot(page, "home-offer")
-    page.locator("[aria-label^='Появилось более раннее время']").last.click()
+    offer.click()
     page.wait_for_timeout(3000)
     shot(page, "inbox")
     page.get_by_role("button", name="Перенести мою запись на это время").first.click()
