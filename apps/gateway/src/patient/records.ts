@@ -22,7 +22,7 @@ import type { MembershipRecord } from "../storage/types";
 const MAX_TEXT = 20_000;
 
 /**
- * The format of /patient-seeing `details[].data` is not documented (AGENTS.md §6.3). Whatever it
+ * The format of /patientseeing `details[].data` is not documented (AGENTS.md §6.3). Whatever it
  * is, the app gets plain text: tags are stripped, structures are flattened, nothing is rendered
  * as HTML. TODO(verify) with a live response.
  */
@@ -79,7 +79,7 @@ async function toVisitSummary(
 
 /**
  * The patient sees only finished protocols (ТЗ 6: «опубликованное для него»); a doctor's draft
- * has status 0 in the demo MIS. Status values of /patient-seeing are not documented —
+ * has status 0 in the demo MIS. Status values of /patientseeing are not documented —
  * TODO(verify) with the live API.
  */
 function isPublished(s: MyDocPatientSeeing): boolean {
@@ -91,7 +91,7 @@ function requirePatient(m: MembershipRecord): number {
   return m.mydocPatientId;
 }
 
-/** Visits with protocols of the patient in one clinic (GET /patient-seeing?patient_id=). */
+/** Visits with protocols of the patient in one clinic (GET /patientseeing?patient_id=). */
 export async function listVisits(
   deps: GatewayDeps,
   membership: MembershipRecord,

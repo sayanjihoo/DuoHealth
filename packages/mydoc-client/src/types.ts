@@ -480,7 +480,8 @@ export interface MyDocUser {
 }
 export interface UsersQuery extends OffsetQuery {
   id?: Int;
-  branch_id?: Int;
+  /** Spelled so by the live API (`branch_id` is rejected as an unknown parameter), unlike the docs */
+  branche_id?: Int;
   username?: string;
   fullname?: string;
 }

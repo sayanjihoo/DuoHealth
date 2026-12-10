@@ -91,7 +91,7 @@ describe("documented methods respond with the envelope", () => {
       alpha.cashboxItems(),
       alpha.cashShifts(),
       alpha.worktime({ user_id: 1101, limit: 5 }),
-      alpha.users({ branch_id: 101 }),
+      alpha.users({ branche_id: 101 }),
       alpha.positions(),
       alpha.userPositions(),
       alpha.paymentChecks({ patient_id: 1501 }),
@@ -108,6 +108,16 @@ describe("documented methods respond with the envelope", () => {
       failed.length,
       JSON.stringify(failed.map((f) => String((f as PromiseRejectedResult).reason))),
     ).toBe(0);
+  });
+
+  it("mirrors the live API where it differs from the docs (checked 10 Dec 2026)", async () => {
+    const AUTH = { authorization: TOKENS.alpha };
+    const live = await app.inject({ url: "/api/patientseeing?limit=1", headers: AUTH });
+    expect(live.json().IsSuccess).toBe(true);
+    const documented = await app.inject({ url: "/api/patient-seeing?limit=1", headers: AUTH });
+    expect(documented.json().IsSuccess).toBe(false);
+    const users = await app.inject({ url: "/api/users?branch_id=101", headers: AUTH });
+    expect(users.json().Error).toMatch(/branche_id/);
   });
 
   it("finds the demo patient by phone in any spelling and by IIN", async () => {
@@ -291,7 +301,7 @@ describe("proposed methods (demo)", () => {
     ]);
   });
 
-  it("validates required fields and makes the saved protocol readable via /patient-seeing", async () => {
+  it("validates required fields and makes the saved protocol readable via /patientseeing", async () => {
     const row = (await alpha.journal({ master_id: 1101, patient_id: 1502, rec_status: 1 }))
       .items[0]!;
     const invalid = await put(row.id, {

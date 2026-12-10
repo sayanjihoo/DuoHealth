@@ -11,11 +11,11 @@
 | Мастер записи | `/bookingservices` → `/bookingstaff` → `/bookingavailability` → `POST /appointments` → `GET /journal?id=` |
 | Мои записи | `GET /journal?patient_id=` в каждой клинике; имена — `/users`, `/positions`, `/userpositions`, `/services` (кэш) |
 | Перенос / отмена | `GET /journal?id=` (владелец) → `PATCH` / `DELETE /appointments/{id}` |
-| Медкарта, протокол | `GET /patient-seeing?patient_id=` / `?id=` |
+| Медкарта, протокол | `GET /patientseeing?patient_id=` / `?id=` |
 | Платежи и чеки | `GET /journalpayments?client_id=`, `GET /paymentchecks?patient_id=` |
 | Мои данные | `GET /patients?id=` |
 | Расписание врача | `GET /journal?master_id=&day=`, имена пациентов — `GET /patients?id=` (кэш 10 мин) |
-| Карточка пациента у врача | `GET /journal?patient_id=&master_id=` (право) → `/patients?id=`, `/patient-seeing`, `/journal` |
+| Карточка пациента у врача | `GET /journal?patient_id=&master_id=` (право) → `/patients?id=`, `/patientseeing`, `/journal` |
 | Входящие, лист ожидания | фон: `GET /journaldatalog?id_from=` раз в 20 с; при отмене — `/bookingavailability` |
 | Филиалы | `GET /branches` (кэш 24 ч) |
 
@@ -47,3 +47,21 @@
 **Вывод для пилота.** Лимита хватает клинике с несколькими одновременными пользователями. Для
 большой клиники нужен (а) отдельный лимит для мобильного шлюза, (б) пакетный `GET /patients?ids=`
 для расписания врача, (в) вебхук вместо опроса ленты — см. `docs/api-gap-proposal.md`.
+
+## Проверено на живом API (10 дек 2026, тестовый токен организаторов)
+
+Только справочники и количества: данные пациентов не выгружались и не сохранялись. Токен в
+репозитории не хранится.
+
+| Что | Результат |
+| --- | --- |
+| `GET /branches` | работает: один подписчик — один филиал (`id 2`). Адресов филиала нет, как и в документации |
+| `GET /patient-seeing` | **«Ресурс не найден».** Настоящий путь — `/patientseeing` (так же отвечает `/patientseeings`). Клиент и мок исправлены |
+| `GET /users?branch_id=` | **ошибка 400** «Неизвестные параметры запроса: 'branch_id'. Разрешённые: id, branche_id, username, fullname, page, limit». Фильтр называется `branche_id`. Клиент и мок исправлены |
+| `GET /worktime` | у строк есть поле `status_day`, которого нет в документации; `time_from`/`time_to` — секунды от полуночи |
+| `GET /journal` | есть поле `calling_res`; ключ `reg_from` — без пробела (в примере документации — с пробелом) |
+| `GET /services` | `cost` приходит строкой (`"8500"`), `duration` — в секундах |
+| `GET /bookingservices` | пусто: в тестовой клинике нет рабочих дней врачей после 10 дек, поэтому нет свободного времени и онлайн-запись по живому API пока невозможна (вопрос организаторам) |
+| `GET /patientsources` | пусто — неизвестно, что передавать в обязательный `source` при записи (вопрос организаторам) |
+| `GET /countries?code=KZ` | `id 1`, префикс `7`, маска `999 999 9999` |
+| Лимит | все запросы шли с интервалом 2,2 с — ошибок лимита не было |

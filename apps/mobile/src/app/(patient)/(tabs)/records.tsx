@@ -18,7 +18,7 @@ type Tab = "visits" | "labs" | "docs" | "media";
 
 /**
  * Medical record of the clinic in the ribbon (ТЗ 4.4–4.8). Visits and protocols come from
- * /patient-seeing (live). Lab results, documents and media have no MyDoc API method yet — the
+ * /patientseeing (live). Lab results, documents and media have no MyDoc API method yet — the
  * screen says so instead of showing invented data.
  */
 export default function Records() {

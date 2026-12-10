@@ -26,7 +26,7 @@
 | `GET /protocol-templates` | `branch_id`, `user_id` (шаблоны врача) | `[{id, name, kind}]` |
 | `GET /protocol-templates/{id}` | — | `{id, name, kind, sections: [{id, title, fields: [{id, label, type, required, options, default, hint, unit}]}]}` |
 | `GET /protocols/{journal_id}` | — | сохранённый протокол или `null` |
-| `PUT /protocols/{journal_id}` | `template_id`, `author_id`, `values`, `status: draft\|final` | протокол; итоговый появляется в `/patient-seeing` |
+| `PUT /protocols/{journal_id}` | `template_id`, `author_id`, `values`, `status: draft\|final` | протокол; итоговый появляется в `/patientseeing` |
 | `PUT /appointments/{id}/status` | `status` (1 ожидание, 2 пришёл, 3 не пришёл, 4 подтвердил), `author_id` | `{id, status}` — `PATCH /appointments` статус не меняет |
 
 Типы полей шаблона: `text`, `textarea`, `number`, `select`, `multiselect`, `checkbox`, `date`.

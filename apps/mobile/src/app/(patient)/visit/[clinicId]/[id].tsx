@@ -10,7 +10,7 @@ import { formatDayLong } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
 
-/** Protocol of a past visit (ТЗ 4.5): groups from MyDoc /patient-seeing, shown as plain text. */
+/** Protocol of a past visit (ТЗ 4.5): groups from MyDoc /patientseeing, shown as plain text. */
 export default function VisitScreen() {
   const params = useLocalSearchParams<{ clinicId: string; id: string }>();
   const query = useVisit(params.clinicId, Number(params.id));

@@ -297,7 +297,7 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
       schema: {
         tags: ["patient: medical record"],
         summary: "Приёмы с протоколами",
-        description: "GET /patient-seeing?patient_id= — только чтение.",
+        description: "GET /patientseeing?patient_id= — только чтение.",
         security: secured,
         params: ClinicParamsSchema,
         response: { 200: VisitsResponseSchema },
@@ -316,7 +316,7 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
       schema: {
         tags: ["patient: medical record"],
         summary: "Протокол приёма",
-        description: "Группы протокола из /patient-seeing как обычный текст (без HTML).",
+        description: "Группы протокола из /patientseeing как обычный текст (без HTML).",
         security: secured,
         params: VisitParamsSchema,
         response: { 200: VisitResponseSchema },

@@ -115,7 +115,7 @@ export function registerDoctorRoutes(app: FastifyInstance, deps: GatewayDeps): v
         summary: "Карточка пациента и история обращений",
         description:
           "Только пациенты, у которых есть запись к этому врачу в этой клинике. История — в пределах " +
-          "клиники: /patients, /patient-seeing, /journal. ИИН маскируется.",
+          "клиники: /patients, /patientseeing, /journal. ИИН маскируется.",
         security: secured,
         params: DoctorPatientParamsSchema,
         response: { 200: PatientHistoryResponseSchema },
@@ -190,7 +190,7 @@ export function registerDoctorRoutes(app: FastifyInstance, deps: GatewayDeps): v
         summary: "Сохранить протокол (черновик или итоговый)",
         description:
           "Значения проверяются по шаблону: типы, варианты, обязательные поля (для final). Повторное " +
-          "сохранение заменяет протокол этого приёма. Итог виден пациенту в медкарте (/patient-seeing).",
+          "сохранение заменяет протокол этого приёма. Итог виден пациенту в медкарте (/patientseeing).",
         security: secured,
         params: DoctorAppointmentParamsSchema,
         body: SaveProtocolBodySchema,

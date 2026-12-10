@@ -1,7 +1,7 @@
 /**
  * PROPOSED methods — they do NOT exist in the MyDoc API today. They implement the contract from
  * docs/openapi-proposed.yaml so the app can show "ready to connect" flows, and every response
- * carries `"demo": true`. Saving a protocol also upserts a /patient-seeing record, so the result
+ * carries `"demo": true`. Saving a protocol also upserts a /patientseeing record, so the result
  * is visible through the documented read method.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";

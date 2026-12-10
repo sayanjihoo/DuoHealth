@@ -258,8 +258,9 @@ export function registerDocumentedRoutes(app: FastifyInstance): void {
     ),
   );
 
-  // 8. Visits with protocol groups (read only)
-  app.get("/patient-seeing", async (req) => {
+  // 8. Visits with protocol groups (read only). Live path is /patientseeing (the documented
+  // /patient-seeing answers «Ресурс не найден»), so the mock serves only the live one.
+  app.get("/patientseeing", async (req) => {
     const query = q(req);
     let items = byFields(sub(req).seeing, query, [
       "id",
@@ -468,11 +469,21 @@ export function registerDocumentedRoutes(app: FastifyInstance): void {
     }
     return paginateOffset(items, query);
   });
-  app.get("/users", async (req) => {
+  app.get("/users", async (req, reply) => {
     const s = sub(req);
     const query = q(req);
+    // As the live API: the branch filter is spelled `branche_id`, `branch_id` is refused.
+    if (query.branch_id !== undefined) {
+      return reply
+        .code(400)
+        .send(
+          fail(
+            "Неизвестные параметры запроса: 'branch_id'. Разрешённые: id, branche_id, username, fullname, page, limit.",
+          ),
+        );
+    }
     let items = bySubstring(byFields(s.users, query, ["id"]), query, ["username", "fullname"]);
-    const branchId = num(query.branch_id);
+    const branchId = num(query.branche_id);
     if (branchId !== undefined) {
       items = items.filter(
         (u) =>

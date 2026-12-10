@@ -285,9 +285,12 @@ export class MyDocClient {
   serviceCategories(q: T.ServiceCategoriesQuery = {}, p?: Priority) {
     return this.listOffset<T.MyDocServiceCategory>("/servicecategories", q, { priority: p });
   }
-  /** 8. GET /patient-seeing (cursor) — visits with protocol groups, read only. */
+  /**
+   * 8. Visits with protocol groups, read only (cursor). The docs say /patient-seeing, but the live
+   * API answers that path with «Ресурс не найден» — it serves /patientseeing (checked 10 Dec 2026).
+   */
   patientSeeing(q: T.PatientSeeingQuery, opts?: { maxPages?: number; priority?: Priority }) {
-    return this.listCursor<T.MyDocPatientSeeing>("/patient-seeing", q, opts);
+    return this.listCursor<T.MyDocPatientSeeing>("/patientseeing", q, opts);
   }
   /** 9. GET /journal (cursor) — appointments. */
   journal(q: T.JournalQuery, opts?: { maxPages?: number; priority?: Priority }) {

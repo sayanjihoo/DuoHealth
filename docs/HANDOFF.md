@@ -106,7 +106,7 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
    не нужен, демо-сервер — тот же origin.
 3. **«Сегодня» без времени:** MyDoc отдаёт сегодня в `available_dates`, даже если все старты ближе
    30 мин к «сейчас». `availability()` выкидывает такой день из любого ответа (тест есть).
-4. **Черновики протоколов:** мок пишет и черновик в `/patient-seeing` (status 0) — пациенту
+4. **Черновики протоколов:** мок пишет и черновик в `/patientseeing` (status 0) — пациенту
    показываем только `status != 0` (`isPublished`, `TODO(verify)` на живом API).
 5. **Ошибки сети ≠ ошибки полей:** `ApiError.fields` — только для `VALIDATION`; причина сети — в
    `Error.cause`.
