@@ -7,6 +7,8 @@ import type { ClinicDirectory } from "../clinics/directory";
 import type { ClinicRegistry } from "../clinics/registry";
 import type { GatewayConfig } from "../config";
 import type { MembershipRecord, Storage } from "../storage/types";
+import type { SyncWorker } from "../sync/worker";
+import type { Waitlist } from "../waitlist/service";
 
 export interface GatewayDeps {
   config: GatewayConfig;
@@ -18,6 +20,9 @@ export interface GatewayDeps {
   authProvider: AuthProvider;
   /** Clock (ms); tests move it */
   now: () => number;
+  waitlist: Waitlist;
+  /** Follows /journaldatalog: inbox, slot cache, waitlist */
+  sync: SyncWorker;
 }
 
 declare module "fastify" {

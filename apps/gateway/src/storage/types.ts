@@ -103,6 +103,57 @@ export interface IdempotencyRecord {
   expiresAt: Date;
 }
 
+/**
+ * In-app inbox. Texts are neutral (ТЗ 10: no medical details): what happened, clinic, date and
+ * time — never the patient's name, service or doctor. The app opens the details on demand.
+ */
+export type InboxKind =
+  "appointment.created" | "appointment.updated" | "appointment.cancelled" | "waitlist.offer";
+
+export interface InboxItem {
+  id: string;
+  userId: string;
+  role: Role;
+  clinicId: string;
+  kind: InboxKind;
+  title: string;
+  body: string;
+  appointmentId: number | null;
+  offerId: string | null;
+  /** Day and start of the visit the event is about, MyDoc time */
+  day: string | null;
+  time: string | null;
+  createdAt: Date;
+  readAt: Date | null;
+}
+
+/** Waitlist (extra task of the case, AGENTS.md §11). Ids only — no medical data. */
+export interface WaitlistSubscription {
+  id: string;
+  userId: string;
+  clinicId: string;
+  branchId: number;
+  doctorId: number;
+  serviceIds: number[];
+  dateFrom: string;
+  dateTo: string;
+  /** "Хочу раньше": the visit to move; offers must start before it */
+  appointmentId: number | null;
+  appointmentStart: string | null;
+  status: "active" | "fulfilled" | "cancelled" | "expired";
+  createdAt: Date;
+}
+
+export interface WaitlistOffer {
+  id: string;
+  subscriptionId: string;
+  clinicId: string;
+  day: string;
+  time: string;
+  sentAt: Date;
+  outcome: "sent" | "booked" | "taken";
+}
+
 export interface Storage {
   readonly kind: "memory" | "postgres";
   clinics: {
@@ -118,6 +169,8 @@ export interface Storage {
   };
   memberships: {
     listByUser(userId: string, role?: Role): Promise<MembershipRecord[]>;
+    /** Who in our app is this MyDoc patient / doctor of the clinic (for inbox and waitlist) */
+    findByMyDocId(clinicId: string, role: Role, mydocId: number): Promise<MembershipRecord[]>;
     replaceForRole(userId: string, role: Role, memberships: MembershipRecord[]): Promise<void>;
   };
   sessions: {
@@ -136,5 +189,26 @@ export interface Storage {
   idempotency: {
     get(userId: string, key: string): Promise<IdempotencyRecord | null>;
     put(record: IdempotencyRecord): Promise<void>;
+  };
+  inbox: {
+    add(item: InboxItem): Promise<void>;
+    list(userId: string, role: Role, limit: number): Promise<InboxItem[]>;
+    markRead(userId: string, role: Role, ids: string[] | "all", at: Date): Promise<void>;
+  };
+  waitlist: {
+    create(sub: WaitlistSubscription): Promise<void>;
+    get(id: string): Promise<WaitlistSubscription | null>;
+    update(id: string, patch: Partial<Omit<WaitlistSubscription, "id" | "userId">>): Promise<void>;
+    listByUser(userId: string): Promise<WaitlistSubscription[]>;
+    listActive(clinicId: string): Promise<WaitlistSubscription[]>;
+    addOffer(offer: WaitlistOffer): Promise<void>;
+    getOffer(id: string): Promise<WaitlistOffer | null>;
+    updateOffer(id: string, patch: Partial<Pick<WaitlistOffer, "outcome">>): Promise<void>;
+    offersOf(subscriptionId: string): Promise<WaitlistOffer[]>;
+    stats(): Promise<{ subscriptions: number; offersSent: number; slotsFilled: number }>;
+  };
+  syncCursors: {
+    get(clinicId: string): Promise<number | null>;
+    set(clinicId: string, lastLogId: number): Promise<void>;
   };
 }

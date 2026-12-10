@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import type { ClinicRecord, IdempotencyRecord, Storage } from "./types";
+import type {
+  ClinicRecord,
+  IdempotencyRecord,
+  InboxItem,
+  Storage,
+  WaitlistOffer,
+  WaitlistSubscription,
+} from "./types";
 
 /**
  * In-process storage for tests and quick starts. Clinics can be persisted to a JSON file
@@ -14,6 +21,10 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
   const demo = new Map<string, Parameters<Storage["demoCredentials"]["upsert"]>[0]>();
   const audit: Parameters<Storage["audit"]["append"]>[0][] = [];
   const idempotency = new Map<string, IdempotencyRecord>();
+  const inbox: InboxItem[] = [];
+  const subscriptions = new Map<string, WaitlistSubscription>();
+  const offers = new Map<string, WaitlistOffer>();
+  const cursors = new Map<string, number>();
 
   if (clinicsFile && existsSync(clinicsFile)) {
     const saved = JSON.parse(readFileSync(clinicsFile, "utf8")) as (Omit<
@@ -71,6 +82,13 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
     memberships: {
       listByUser: async (userId, role) =>
         memberships.filter((m) => m.userId === userId && (role === undefined || m.role === role)),
+      findByMyDocId: async (clinicId, role, mydocId) =>
+        memberships.filter(
+          (m) =>
+            m.clinicId === clinicId &&
+            m.role === role &&
+            (role === "patient" ? m.mydocPatientId : m.mydocUserId) === mydocId,
+        ),
       replaceForRole: async (userId, role, next) => {
         for (let i = memberships.length - 1; i >= 0; i -= 1) {
           const m = memberships[i]!;
@@ -121,6 +139,64 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
           const oldest = idempotency.keys().next().value;
           if (oldest !== undefined) idempotency.delete(oldest);
         }
+      },
+    },
+    inbox: {
+      add: async (item) => {
+        inbox.push(item);
+        if (inbox.length > 20_000) inbox.splice(0, inbox.length - 20_000);
+      },
+      list: async (userId, role, limit) =>
+        inbox
+          .filter((i) => i.userId === userId && i.role === role)
+          .slice(-limit)
+          .reverse(),
+      markRead: async (userId, role, ids, at) => {
+        for (const item of inbox) {
+          if (item.userId !== userId || item.role !== role || item.readAt) continue;
+          if (ids === "all" || ids.includes(item.id)) item.readAt = at;
+        }
+      },
+    },
+    waitlist: {
+      create: async (sub) => {
+        subscriptions.set(sub.id, sub);
+      },
+      get: async (id) => subscriptions.get(id) ?? null,
+      update: async (id, patch) => {
+        const sub = subscriptions.get(id);
+        if (sub) Object.assign(sub, patch);
+      },
+      listByUser: async (userId) =>
+        [...subscriptions.values()]
+          .filter((s) => s.userId === userId)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+      listActive: async (clinicId) =>
+        [...subscriptions.values()]
+          .filter((s) => s.clinicId === clinicId && s.status === "active")
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+      addOffer: async (offer) => {
+        offers.set(offer.id, offer);
+      },
+      getOffer: async (id) => offers.get(id) ?? null,
+      updateOffer: async (id, patch) => {
+        const offer = offers.get(id);
+        if (offer) Object.assign(offer, patch);
+      },
+      offersOf: async (subscriptionId) =>
+        [...offers.values()]
+          .filter((o) => o.subscriptionId === subscriptionId)
+          .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime()),
+      stats: async () => ({
+        subscriptions: subscriptions.size,
+        offersSent: offers.size,
+        slotsFilled: [...offers.values()].filter((o) => o.outcome === "booked").length,
+      }),
+    },
+    syncCursors: {
+      get: async (clinicId) => cursors.get(clinicId) ?? null,
+      set: async (clinicId, lastLogId) => {
+        cursors.set(clinicId, lastLogId);
       },
     },
   };

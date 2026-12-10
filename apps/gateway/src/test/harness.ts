@@ -22,6 +22,7 @@ export function testConfig(overrides: Record<string, string> = {}) {
     JWT_SECRET: "test-secret-that-is-long-enough-0123456789",
     CLINIC_TOKEN_ENC_KEY: Buffer.alloc(32, 7).toString("base64"),
     MYDOC_MIN_TIME_MS: "0",
+    SYNC_INTERVAL_MS: "0",
     DEMO_SEED_CLINICS: "true",
     MOCK_MYDOC_URL: "http://mock.test/api",
     MOCK_TOKEN_ALPHA: TEST_TOKENS.alpha,

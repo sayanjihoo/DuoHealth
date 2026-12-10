@@ -29,6 +29,8 @@ const EnvSchema = z.object({
 
   MYDOC_MIN_TIME_MS: z.coerce.number().int().min(0).default(2000),
   MYDOC_TIMEOUT_MS: z.coerce.number().int().min(1000).default(10_000),
+  /** Poll of /journaldatalog per clinic (inbox, slot cache, waitlist). 0 = off (tests). */
+  SYNC_INTERVAL_MS: z.coerce.number().int().min(0).default(20_000),
 
   STORAGE: z.enum(["memory", "postgres"]).default("memory"),
   DATABASE_URL: z.string().optional(),
@@ -58,6 +60,7 @@ export interface GatewayConfig {
   loginRateLimitPerMin: number;
   mydocMinTimeMs: number;
   mydocTimeoutMs: number;
+  syncIntervalMs: number;
   storage: Env["STORAGE"];
   databaseUrl: string | undefined;
   clinicsFile: string | undefined;
@@ -107,6 +110,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     loginRateLimitPerMin: env.LOGIN_RATE_LIMIT_PER_MIN,
     mydocMinTimeMs: env.MYDOC_MIN_TIME_MS,
     mydocTimeoutMs: env.MYDOC_TIMEOUT_MS,
+    syncIntervalMs: env.SYNC_INTERVAL_MS,
     storage: env.STORAGE,
     databaseUrl: env.DATABASE_URL,
     clinicsFile: env.CLINICS_FILE,

@@ -15,6 +15,8 @@ app.log.info(
 );
 
 // Warm reference data with background priority; failures are fine (lazy load later).
+// The change feed starts even if the warm-up fails (sync has its own error handling).
+deps.sync.start();
 void deps.registry
   .warmUp()
   .then(async () => deps.directory.warmUp((await deps.registry.list()).map((c) => c.id)))

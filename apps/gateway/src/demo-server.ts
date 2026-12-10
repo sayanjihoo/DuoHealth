@@ -76,6 +76,8 @@ app.log.info(
   { web: Boolean(webDir), publicUrl },
   `Demo ready · app ${publicUrl}/ · Swagger ${publicUrl}/docs · Демо-МИС ${publicUrl}/demo-mis`,
 );
+// The change feed starts even if the warm-up fails (sync has its own error handling).
+deps.sync.start();
 void deps.registry
   .warmUp()
   .then(async () => deps.directory.warmUp((await deps.registry.list()).map((c) => c.id)))

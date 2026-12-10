@@ -22,9 +22,12 @@ import { registerAuthRoutes, registerLogoutRoute } from "./routes/auth";
 import { registerClinicRoutes } from "./routes/clinics";
 import { registerDoctorRoutes } from "./routes/doctor";
 import { registerMeRoutes } from "./routes/me";
+import { registerInboxRoutes, registerWaitlistStats } from "./routes/inbox";
 import { registerMetaRoutes } from "./routes/meta";
 import { registerPatientRoutes } from "./routes/patient";
 import { createMemoryStorage } from "./storage/memory";
+import { SyncWorker } from "./sync/worker";
+import { Waitlist } from "./waitlist/service";
 import type { Storage } from "./storage/types";
 
 export interface BuildOptions {
@@ -86,7 +89,7 @@ export async function buildGateway(
     config.authProvider === "demo"
       ? new DemoAuthProvider(storage, options.now)
       : new MyDocAuthProvider();
-  const deps: GatewayDeps = {
+  const deps = {
     config,
     storage,
     registry,
@@ -94,7 +97,12 @@ export async function buildGateway(
     sessions,
     authProvider,
     now: options.now ?? Date.now,
-  };
+  } as GatewayDeps;
+  deps.waitlist = new Waitlist(deps);
+  deps.sync = new SyncWorker(deps, deps.waitlist, {
+    intervalMs: config.syncIntervalMs,
+    log: (o, m) => app.log.warn(o, m),
+  });
 
   if (config.demoSeedClinics) await seedDemoClinics(storage, config);
   if (config.authProvider === "demo") await seedDemoAccounts(storage);
@@ -134,6 +142,7 @@ export async function buildGateway(
 
   // Public routes
   registerMetaRoutes(app, deps);
+  registerWaitlistStats(app, deps);
   registerAuthRoutes(app, deps);
   registerAdminRoutes(app, deps, options.mydocFetch);
 
@@ -149,9 +158,11 @@ export async function buildGateway(
     registerClinicRoutes(secured, deps);
     registerPatientRoutes(secured, deps);
     registerDoctorRoutes(secured, deps);
+    registerInboxRoutes(secured, deps);
   });
 
   app.addHook("onClose", async () => {
+    deps.sync.stop();
     await registry.close();
   });
 
