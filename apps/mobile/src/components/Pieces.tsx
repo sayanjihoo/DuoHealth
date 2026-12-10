@@ -132,15 +132,17 @@ export function Notice({
   icon = "information-circle-outline",
   title,
   body,
+  onPress,
 }: {
   tone?: StatusTone;
   icon?: React.ComponentProps<typeof Ionicons>["name"];
   title: string;
   body?: string;
+  onPress?: () => void;
 }) {
   const t = TONES[tone];
-  return (
-    <View style={[styles.notice, { backgroundColor: t.bg }]} accessibilityRole="text">
+  const content = (
+    <>
       <Ionicons name={icon} size={20} color={t.fg} />
       <View style={styles.noticeText}>
         <AppText variant="bodyStrong" style={{ color: t.fg }}>
@@ -152,6 +154,27 @@ export function Notice({
           </AppText>
         ) : null}
       </View>
+      {onPress ? <Ionicons name="chevron-forward" size={18} color={t.fg} /> : null}
+    </>
+  );
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}. ${body ?? ""}`}
+        style={({ pressed }) => [
+          styles.notice,
+          { backgroundColor: t.bg, opacity: pressed ? 0.85 : 1 },
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+  return (
+    <View style={[styles.notice, { backgroundColor: t.bg }]} accessibilityRole="text">
+      {content}
     </View>
   );
 }

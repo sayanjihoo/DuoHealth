@@ -3,9 +3,11 @@ import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
 import { tabIcon } from "@/components/TabIcon";
 import { tabScreenOptions } from "@/components/tabOptions";
+import { useInbox } from "@/api/inbox";
 
 export default function DoctorTabs() {
   const { t } = useTranslation();
+  const unread = useInbox().data?.unread ?? 0;
   return (
     <>
       <StatusBar style="light" />
@@ -22,6 +24,7 @@ export default function DoctorTabs() {
           options={{
             title: t("doctor.tabs.inbox"),
             tabBarIcon: tabIcon("notifications-outline", "notifications"),
+            tabBarBadge: unread > 0 ? unread : undefined,
           }}
         />
         <Tabs.Screen

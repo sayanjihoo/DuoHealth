@@ -16,8 +16,16 @@ export default function More() {
             onPress={() => router.push("/payments")}
           />
           <ListRow title={t("profile.bonuses")} detail="Требует метода API MyDoc" disabled />
-          <ListRow title={t("profile.waitlist")} detail={t("common.soon")} disabled />
-          <ListRow title={t("profile.notifications")} detail={t("common.soon")} disabled />
+          <ListRow
+            title={t("profile.waitlist")}
+            detail="Ждать более раннее время у врача"
+            onPress={() => router.push("/waitlist")}
+          />
+          <ListRow
+            title={t("profile.notifications")}
+            detail="Записи, переносы, отмены"
+            onPress={() => router.push("/notifications")}
+          />
         </>
       }
     />

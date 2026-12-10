@@ -175,42 +175,56 @@ export async function availability(
   now: Date,
 ): Promise<AvailabilityResponse> {
   const record = await deps.registry.get(clinicId);
-  const res = await deps.directory.availability(
-    clinicId,
-    q.branchId,
-    q.serviceIds,
-    q.doctorId,
-    q.date,
-  );
-  const date = normalizeMyDocDay(res.date);
-  let durationSec = Number(res.min_duration) || 0;
-  if (!durationSec) {
-    const services = await deps.directory.serviceMap(clinicId);
-    durationSec = q.serviceIds.reduce((sum, id) => sum + (services.get(id)?.durationSec ?? 0), 0);
-  }
-  if (!durationSec) durationSec = 20 * 60;
-  const notBefore =
-    date === todayInMyDoc(now) ? secondsSinceMyDocMidnight(now) + SAME_DAY_LEAD_MINUTES * 60 : 0;
-  const times = generateStartTimes(
-    res.slots.map((s) => ({ from: Number(s.from), to: Number(s.to) })),
-    durationSec,
-    { stepMinutes: record.slotStepMin, notBeforeSeconds: notBefore },
-  ).map((t) => ({ time: t.time, part: t.part }));
-  let availableDates = res.available_dates.map((d) => normalizeMyDocDay(d));
-  // MyDoc may still list today while every start is already too close to "now" — drop it, and
-  // when the app asked for "the first free day", move on to the next one.
-  if (times.length === 0 && date === todayInMyDoc(now)) {
-    availableDates = availableDates.filter((d) => d !== date);
-    if (!q.date && availableDates[0]) {
-      const next = await availability(deps, clinicId, { ...q, date: availableDates[0] }, now);
-      return { ...next, availableDates: next.availableDates.filter((d) => d !== date) };
+  const today = todayInMyDoc(now);
+
+  const startsOn = async (date: string | undefined) => {
+    const res = await deps.directory.availability(
+      clinicId,
+      q.branchId,
+      q.serviceIds,
+      q.doctorId,
+      date,
+    );
+    const day = normalizeMyDocDay(res.date);
+    let durationSec = Number(res.min_duration) || 0;
+    if (!durationSec) {
+      const services = await deps.directory.serviceMap(clinicId);
+      durationSec = q.serviceIds.reduce((sum, id) => sum + (services.get(id)?.durationSec ?? 0), 0);
+    }
+    if (!durationSec) durationSec = 20 * 60;
+    const notBefore =
+      day === today ? secondsSinceMyDocMidnight(now) + SAME_DAY_LEAD_MINUTES * 60 : 0;
+    const times = generateStartTimes(
+      res.slots.map((s) => ({ from: Number(s.from), to: Number(s.to) })),
+      durationSec,
+      { stepMinutes: record.slotStepMin, notBeforeSeconds: notBefore },
+    ).map((t) => ({ time: t.time, part: t.part }));
+    return {
+      date: day,
+      durationSec,
+      times,
+      availableDates: res.available_dates.map((d) => normalizeMyDocDay(d)),
+    };
+  };
+
+  let result = await startsOn(q.date);
+  // MyDoc may still list today while every start is already too close to "now". Today's answer
+  // comes from the 30 s cache, so this check is free in the usual flow (first day → that day).
+  if (result.availableDates.includes(today)) {
+    const todayHasTimes =
+      result.date === today ? result.times.length > 0 : (await startsOn(today)).times.length > 0;
+    if (!todayHasTimes) {
+      const rest = result.availableDates.filter((d) => d !== today);
+      // The app asked for "the first free day" and got an empty today — move on.
+      if (!q.date && result.date === today && rest[0]) result = await startsOn(rest[0]);
+      result = { ...result, availableDates: result.availableDates.filter((d) => d !== today) };
     }
   }
   return {
-    date,
-    availableDates,
-    durationMin: Math.round(durationSec / 60),
-    times,
+    date: result.date,
+    availableDates: result.availableDates,
+    durationMin: Math.round(result.durationSec / 60),
+    times: result.times,
   };
 }
 

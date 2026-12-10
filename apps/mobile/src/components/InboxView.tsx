@@ -1,0 +1,157 @@
+import { useEffect } from "react";
+import { StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { InboxItemDto } from "@mydoc/shared";
+import { useAcceptOffer, useInbox, useMarkInboxRead } from "@/api/inbox";
+import { formatDay } from "@/lib/format";
+import { useActiveClinic } from "@/state/useActiveClinic";
+import { useSession } from "@/state/session";
+import { colors, space } from "@/theme/tokens";
+import { AppText } from "./AppText";
+import { Button } from "./Button";
+import { Card, Notice } from "./Pieces";
+import { Screen } from "./Screen";
+import { EmptyState, ErrorState, LoadingState } from "./States";
+
+const ICON: Record<InboxItemDto["kind"], React.ComponentProps<typeof Ionicons>["name"]> = {
+  "appointment.created": "calendar-outline",
+  "appointment.updated": "swap-horizontal-outline",
+  "appointment.cancelled": "close-circle-outline",
+  "waitlist.offer": "flash-outline",
+};
+
+function ago(iso: string): string {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (minutes < 1) return "только что";
+  if (minutes < 60) return `${minutes} мин назад`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} ч назад`;
+  return new Date(iso).toLocaleDateString("ru-RU", { timeZone: "Asia/Almaty" });
+}
+
+/**
+ * Inbox for both roles (ТЗ 4.11, 5.11): changes of visits from MyDoc's change feed and waitlist
+ * offers. Texts are neutral; details open in the visit itself. Opening marks everything read.
+ */
+export function InboxView({ topInset = true }: { topInset?: boolean }) {
+  const query = useInbox();
+  const { mutate: markRead } = useMarkInboxRead();
+  const unread = query.data?.unread ?? 0;
+  // Opening the inbox marks it read (after a moment, so the red dots are still seen).
+  useEffect(() => {
+    if (unread === 0) return undefined;
+    const timer = setTimeout(() => markRead("all"), 1500);
+    return () => clearTimeout(timer);
+  }, [unread, markRead]);
+
+  return (
+    <Screen
+      topInset={topInset}
+      refreshing={query.isRefetching}
+      onRefresh={() => void query.refetch()}
+    >
+      <AppText variant="title2" accessibilityRole="header">
+        Входящие
+      </AppText>
+      {query.isLoading ? <LoadingState /> : null}
+      {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {query.isSuccess && query.data.items.length === 0 ? (
+        <EmptyState
+          title="Пока ничего нового"
+          body="Здесь появятся новые записи, переносы и отмены из МИС клиники и предложения листа ожидания."
+        />
+      ) : null}
+      <View style={styles.list}>
+        {query.data?.items.map((item) => (
+          <Item key={item.id} item={item} />
+        ))}
+      </View>
+      <AppText variant="caption" tone="muted">
+        Уведомления клиники в WhatsApp приходят как раньше — приложение их не дублирует.
+      </AppText>
+    </Screen>
+  );
+}
+
+function Item({ item }: { item: InboxItemDto }) {
+  const router = useRouter();
+  const role = useSession((s) => s.me?.activeRole);
+  const { accentOf } = useActiveClinic("records");
+  const accept = useAcceptOffer();
+  const when = item.day
+    ? `${formatDay(item.day, { withWeekday: true })}${item.time ? `, ${item.time}` : ""}`
+    : null;
+
+  const open = () => {
+    if (!item.appointmentId) return;
+    if (role === "doctor") {
+      router.push({
+        pathname: "/d/visit/[clinicId]/[id]",
+        params: { clinicId: item.clinicId, id: String(item.appointmentId) },
+      });
+    } else if (item.kind !== "appointment.cancelled") {
+      router.push({
+        pathname: "/appointment/[clinicId]/[id]",
+        params: { clinicId: item.clinicId, id: String(item.appointmentId), scope: "upcoming" },
+      });
+    }
+  };
+  const tappable =
+    Boolean(item.appointmentId) &&
+    item.kind !== "waitlist.offer" &&
+    !(role === "patient" && item.kind === "appointment.cancelled");
+
+  return (
+    <Card
+      accent={accentOf(item.clinicId)}
+      {...(tappable ? { onPress: open } : {})}
+      accessibilityLabel={`${item.title}. ${when ?? ""}. ${item.clinicName}`}
+    >
+      <View style={styles.head}>
+        <Ionicons name={ICON[item.kind]} size={20} color={colors.primary} />
+        <AppText variant="bodyStrong" style={styles.flex}>
+          {item.title}
+        </AppText>
+        {!item.read ? <View style={styles.dot} accessibilityLabel="Новое" /> : null}
+      </View>
+      {when ? <AppText variant="title3">{when}</AppText> : null}
+      <AppText variant="body" tone="muted">
+        {item.body}
+      </AppText>
+      <AppText variant="caption" tone="muted">
+        {item.clinicName} · {ago(item.createdAt)}
+      </AppText>
+
+      {item.kind === "waitlist.offer" && item.offerId ? (
+        accept.isSuccess ? (
+          <Notice
+            tone="success"
+            icon="checkmark-circle-outline"
+            title={item.appointmentId ? "Запись перенесена" : "Вы записаны"}
+            body={`${formatDay(accept.data.appointment.day, { withWeekday: true })}, ${accept.data.appointment.timeFrom} · ${accept.data.appointment.doctor.name}`}
+          />
+        ) : (
+          <>
+            {accept.error ? <ErrorState error={accept.error} /> : null}
+            <Button
+              title={
+                item.appointmentId ? "Перенести мою запись на это время" : "Записаться на это время"
+              }
+              loading={accept.isPending}
+              disabled={Boolean(accept.error)}
+              onPress={() => accept.mutate(item.offerId!)}
+            />
+          </>
+        )
+      ) : null}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { gap: space.md },
+  head: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  flex: { flex: 1 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
+});

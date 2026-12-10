@@ -477,6 +477,16 @@ describe("first free day (wizard opens on a day with times)", () => {
         expect(body.times.length).toBeGreaterThan(0);
         expect(body.availableDates).not.toContain(todayInMyDoc());
         expect(body.date).not.toBe(todayInMyDoc());
+        // asking for that day explicitly (what the app does next) must not bring today back
+        const explicit = AvailabilityResponseSchema.parse(
+          (
+            await late.get(
+              `/v1/patient/clinics/alpha/availability?branchId=101&serviceIds=1203&doctorId=1103&date=${body.date}`,
+              auth.tokens.accessToken,
+            )
+          ).json(),
+        );
+        expect(explicit.availableDates).not.toContain(todayInMyDoc());
       }
     } finally {
       await late.close();

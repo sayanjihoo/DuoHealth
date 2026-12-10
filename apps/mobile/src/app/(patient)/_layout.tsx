@@ -21,6 +21,8 @@ export default function PatientStack() {
       <Stack.Screen name="reschedule/[clinicId]/[id]" options={{ title: "Перенос записи" }} />
       <Stack.Screen name="visit/[clinicId]/[id]" options={{ title: "Приём" }} />
       <Stack.Screen name="payments" options={{ title: "Платежи и чеки" }} />
+      <Stack.Screen name="notifications" options={{ title: "Уведомления" }} />
+      <Stack.Screen name="waitlist" options={{ title: "Лист ожидания" }} />
     </Stack>
   );
 }

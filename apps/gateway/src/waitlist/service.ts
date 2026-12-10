@@ -38,7 +38,7 @@ export const WAITLIST = {
 } as const;
 
 const OFFER_TITLE = "Появилось более раннее время";
-const OFFER_BODY = "Откройте MyDoc, чтобы записаться или перенести запись.";
+const OFFER_BODY = "Время не забронировано: кто первым запишется, тот его и получит.";
 
 export class Waitlist {
   private readonly budget = new Map<string, { windowStart: number; used: number }>();

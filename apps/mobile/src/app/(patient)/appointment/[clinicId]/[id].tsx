@@ -6,6 +6,7 @@ import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Card, Chip, InfoRow, Notice, StatusChip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
+import { WaitlistJoin } from "@/components/WaitlistJoin";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDayLong, formatMoney, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
@@ -114,6 +115,17 @@ export default function AppointmentDetails() {
               params: { clinicId: shown.place.clinicId, id: String(shown.id) },
             })
           }
+        />
+      ) : null}
+
+      {shown.canReschedule && shown.status !== "cancelled" ? (
+        <WaitlistJoin
+          clinicId={shown.place.clinicId}
+          branchId={shown.place.branchId}
+          doctorId={shown.doctor.id}
+          serviceIds={shown.services.map((s) => s.id)}
+          appointmentId={shown.id}
+          appointmentDay={shown.day}
         />
       ) : null}
 

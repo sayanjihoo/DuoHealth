@@ -1,12 +1,5 @@
-import { useTranslation } from "react-i18next";
-import { ComingSoon } from "@/components/ComingSoon";
+import { InboxView } from "@/components/InboxView";
 
-export default function Inbox() {
-  const { t } = useTranslation();
-  return (
-    <ComingSoon
-      title={t("doctor.tabs.inbox")}
-      body="Новые записи, переносы и отмены по вашим клиникам — из ленты изменений MyDoc."
-    />
-  );
+export default function DoctorInbox() {
+  return <InboxView />;
 }

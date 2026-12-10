@@ -15,6 +15,7 @@ import { ClinicRibbon } from "@/components/ClinicRibbon";
 import { ListGroup } from "@/components/ListRow";
 import { Card, Chip, InfoRow, Notice } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
+import { WaitlistJoin } from "@/components/WaitlistJoin";
 import { SlotPicker } from "@/components/SlotPicker";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { isApiError } from "@/lib/api";
@@ -204,6 +205,15 @@ export default function Book() {
             setKey(newIdempotencyKey());
             setStep("confirm");
           }}
+        />
+      ) : null}
+
+      {step === "time" && branch && service && doctor ? (
+        <WaitlistJoin
+          clinicId={clinic.id}
+          branchId={branch.id}
+          doctorId={doctor.id}
+          serviceIds={[service.id]}
         />
       ) : null}
 

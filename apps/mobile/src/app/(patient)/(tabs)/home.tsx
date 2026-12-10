@@ -1,13 +1,14 @@
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useInbox } from "@/api/inbox";
 import { useAppointments } from "@/api/patient";
 import { AppText } from "@/components/AppText";
 import { AppointmentCard } from "@/components/AppointmentCard";
 import { Button } from "@/components/Button";
 import { ClinicRibbon } from "@/components/ClinicRibbon";
 import { ListGroup, ListRow } from "@/components/ListRow";
-import { SectionTitle } from "@/components/Pieces";
+import { Notice, SectionTitle } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { useActiveClinic } from "@/state/useActiveClinic";
@@ -20,6 +21,9 @@ export default function PatientHome() {
   const me = useSession((s) => s.me);
   const { query, clinics, accentOf } = useActiveClinic("records");
   const upcoming = useAppointments("upcoming");
+  const inbox = useInbox();
+  const unread = inbox.data?.unread ?? 0;
+  const offer = inbox.data?.items.find((i) => i.kind === "waitlist.offer" && !i.read);
   const firstName = me?.displayName.split(" ")[1] ?? me?.displayName ?? "";
   const list = upcoming.data?.appointments ?? [];
   const next = list[0];
@@ -42,6 +46,16 @@ export default function PatientHome() {
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.isSuccess && clinics.length === 0 ? (
         <EmptyState title={t("clinic.none")} body={t("clinic.noneHint")} />
+      ) : null}
+
+      {offer ? (
+        <Notice
+          tone="success"
+          icon="flash-outline"
+          title="Появилось более раннее время"
+          body="Нажмите, чтобы записаться или перенести запись в одно касание."
+          onPress={() => router.push("/notifications")}
+        />
       ) : null}
 
       <View style={styles.section}>
@@ -71,6 +85,12 @@ export default function PatientHome() {
       </View>
 
       <ListGroup>
+        <ListRow
+          title={unread ? `Уведомления · ${unread} новых` : "Уведомления"}
+          detail="Записи, переносы, отмены и лист ожидания"
+          tone={unread ? "primary" : "ink"}
+          onPress={() => router.push("/notifications")}
+        />
         <ListRow
           title={t("patient.myAppointments")}
           detail={list.length ? `Предстоящих: ${list.length}` : undefined}
