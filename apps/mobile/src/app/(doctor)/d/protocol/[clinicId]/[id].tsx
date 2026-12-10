@@ -44,6 +44,10 @@ export default function ProtocolScreen() {
   const [loadedFor, setLoadedFor] = useState<number | null>(null);
 
   const existing = saved.data?.protocol ?? null;
+  // Certificates are issued in «Справки и документы» (ТЗ 5.10), not as the visit's protocol.
+  const protocolTemplates = (templates.data?.templates ?? []).filter(
+    (t) => t.kind !== "certificate" || t.id === existing?.templateId,
+  );
   const a = appointment.data?.appointment;
   const readOnly = a?.actions.protocol === "view";
 
@@ -120,10 +124,10 @@ export default function ProtocolScreen() {
         <View style={styles.list}>
           <AppText variant="title3">{tr("Выберите шаблон")}</AppText>
           {templates.isLoading ? <LoadingState /> : null}
-          {templates.data?.templates.length === 0 ? (
+          {protocolTemplates.length === 0 && templates.data ? (
             <EmptyState title={tr("В клинике нет шаблонов")} />
           ) : null}
-          {templates.data?.templates.map((t) => (
+          {protocolTemplates.map((t) => (
             <Card key={t.id} onPress={() => setTemplateId(t.id)} accessibilityLabel={t.name}>
               <AppText variant="bodyStrong">{t.name}</AppText>
             </Card>

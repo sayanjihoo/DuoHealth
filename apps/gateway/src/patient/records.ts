@@ -200,7 +200,7 @@ export async function listPayments(
 }
 
 /** Only http(s) links leave the gateway — a receipt URL must not become a javascript: link. */
-function safeUrl(url: string | null): string | null {
+export function safeUrl(url: string | null): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url);

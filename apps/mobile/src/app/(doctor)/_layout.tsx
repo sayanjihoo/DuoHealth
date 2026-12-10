@@ -21,6 +21,10 @@ export default function DoctorStack() {
       <Stack.Screen name="d/patient/[clinicId]/[id]" options={{ title: tr("Карточка пациента") }} />
       <Stack.Screen name="d/protocol/[clinicId]/[id]" options={{ title: tr("Протокол") }} />
       <Stack.Screen
+        name="d/documents/[clinicId]/[id]"
+        options={{ title: tr("Документы приёма") }}
+      />
+      <Stack.Screen
         name="d/notification-settings"
         options={{ title: tr("Настройки уведомлений") }}
       />

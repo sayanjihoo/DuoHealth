@@ -10,7 +10,7 @@
 | --- | --- |
 | Репозиторий | `github.com/sayanjihoo/DuoHealth`, ветка `main`, CI зелёный |
 | Покрытие ТЗ | **85%** (live 45%) — `docs/tz-coverage.md`, пересчёт `node scripts/tz-coverage.mjs` |
-| Тесты | 146 (shared 34, mydoc-client 14, mock 16, gateway 82) — `pnpm test` |
+| Тесты | 150 (shared 34, mydoc-client 14, mock 16, gateway 86) — `pnpm test` |
 | Фазы AGENTS.md §16 | 0, 1, 2 — готовы по коду; 3 (шлифовка, сдача) — документы готовы, сдача за людьми |
 | Дедлайн | **13 дек 23:59** форма; заморозка 18:00 → тег `v1.0`; после 23:59 в `main` не пушить |
 | Автор коммитов | все коммиты агента — «DuoTech Agent». Положение п. 5.5: нужен вклад команды — люди коммитят от своих аккаунтов (Саян `sayanjihoo`, Адиль) |
@@ -134,6 +134,8 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
     компонента + `tr(x)` при показе) и с переводом в `i18n/kkDict.ts`. `pnpm lint` падает, если
     у текста нет казахского варианта или русская строка осталась без `tr`. Календарные слова —
     `calendar()` в `lib/format.ts`. Смена языка пересоздаёт экраны (`Fragment key` в `_layout`).
+16. `demo-server.ts` пересылает файлы мока через `res.rawPayload`, не `res.body`: строка портит PNG
+    (подпись и печать не показывались). Бинарные ответы `inject()` — только `rawPayload`.
 
 ## 5. Что осталось — по приоритету
 
@@ -151,9 +153,11 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
 - [ ] Проверка на реальных iPhone и Android → прислать агенту всё, что выглядит не так.
 
 ### Агенту — когда появится адрес деплоя
-- [ ] Прописать адрес в `eas.json`, проверить `https://<адрес>/health`, `/`, `/docs`, `/demo-mis`.
-- [ ] Пройти `scripts/e2e/*` против задеплоенного адреса (с лимитом 2 с).
-- [ ] `docs/tz-coverage.md`: 10.1 → live (HTTPS), 11.5 — по факту проверки на устройствах.
+- [x] Адрес: `https://mydocgateway-production.up.railway.app` (Railway, Trial до ~9 янв) — в `eas.json`,
+      `/health`, `/`, `/docs`, `/demo-mis` отвечают 200; 10.1 → live.
+- [x] `walk_doctor` против деплоя прошёл. `walk_waitlist` зависит от времени суток: вечером раньше
+      записи на завтра 09:15 окон нет — это не ошибка.
+- [ ] 11.5 — по факту проверки на устройствах.
 
 ### Агенту — код (по пользе для оценки)
 1. ~~Push-уведомления~~ — сделано (код и тесты). Осталось людям: Firebase + FCM V1 в EAS, `projectId`
@@ -163,8 +167,10 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
    `routes/public.ts`. Живая клиника из переменных `MYDOC_CLINIC_<ID>_*` (`clinics/env.ts`).
 3. **PostgreSQL-хранилище** (`STORAGE=postgres`, интерфейс `storage/types.ts`) — для пилота и чтобы
    перезапуск не терял данные во время модерации. Если не успеваем — явно в limitations (уже есть).
-4. **Документы врача (ТЗ 5.10)** — демо: список документов пациента у врача, «создать справку» по
-   шаблону «Справка» (он уже есть в моке), подпись/печать PNG — в предложении API.
+4. ~~Документы врача (ТЗ 5.10)~~ — сделано (демо): «Приём» → «Справки и документы», справка по
+   шаблону вида `certificate`, черновик → подпись (PNG подписи и печати из МИС), пациент видит
+   подписанную в «Документах». Шлюз `doctor/documents.ts`, мок `routes/documents.ts`, PNG — `apps/mock-mydoc/assets`
+   (генератор `scripts/demo-seal-assets.py`), e2e `scripts/e2e/walk_documents.py`.
 5. ~~Казахский язык~~ — сделано: весь интерфейс на `kk`/`ru`, переключатель на первом экране и в профиле.
    Осталось людям: вычитка носителем языка.
 6. Шлифовка (Фаза 3): пустые/ошибочные состояния, офлайн, доступность, проверка с чужого телефона.
@@ -189,6 +195,7 @@ python3 scripts/e2e/serve_spa.py /tmp/web 8081 &
 pip install playwright && python3 -m playwright install chromium
 python3 scripts/e2e/walk_doctor.py /tmp/shots       # пациент записался → врач → протокол
 python3 scripts/e2e/walk_waitlist.py /tmp/shots     # «Хочу раньше» → предложение → перенос
+python3 scripts/e2e/walk_documents.py /tmp/shots    # врач выдаёт справку с подписью → пациент видит
 python3 scripts/e2e/walk_patient.py /tmp/shots      # старый прогон пациента, селекторы могут требовать правки
 
 # демо «всё в одном», как на хостинге

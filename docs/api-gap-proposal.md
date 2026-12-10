@@ -45,6 +45,19 @@
 приложение и шлюз файлы не хранят (ТЗ 6). `journal_id` привязывает файл к приёму; без него файл
 показывается во вкладке «Документы».
 
+### Документы врача (ТЗ 5.10)
+
+| Метод | Тело | Ответ |
+| --- | --- | --- |
+| `GET /users/{id}/signature` | — | `{user_id, signature_url, stamp_url, mime: "image/png"}` — подпись врача и печать клиники, загруженные в МИС; `null`, если не загружены |
+| `GET /appointments/{journal_id}/documents` | — | `[{id, journal_id, patient_id, branch_id, author_id, template_id, title, kind, values, status: draft\|signed, created_at, updated_at, signed_at, file_url, mime}]` |
+| `POST /appointments/{journal_id}/documents` | `template_id` (шаблон вида `certificate`), `author_id`, `values`, `status: draft\|signed`, `client_ref` | документ; повтор с тем же `client_ref` возвращает уже созданный |
+| `PUT /documents/{id}` | `author_id`, `values`, `status` | документ; только автор и только черновик — подписанный не меняется |
+
+Подпись (`status: signed`) ставит на документ PNG подписи и печати и делает его видимым пациенту в
+`GET /patients/{id}/documents`; черновик пациенту не виден. Документ выдаёт только врач приёма.
+Значения проверяются по полям шаблона, как у протоколов (для подписи — все обязательные).
+
 ## 4. Онлайн-оплата (ТЗ 4.10, 7)
 
 | Метод | Тело | Ответ |

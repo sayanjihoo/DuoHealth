@@ -728,6 +728,7 @@ function buildSubscriber(def: ClinicDef, today: string, publicBaseUrl: string): 
     reviews: [],
     templates: PROTOCOL_TEMPLATES,
     protocols: new Map(),
+    documents: new Map(),
     paymentNumbers: new Map(),
     nextId: {
       patient: def.seed * 100 + 1,
@@ -736,6 +737,8 @@ function buildSubscriber(def: ClinicDef, today: string, publicBaseUrl: string): 
       seeing: def.seed * 1000 + 1,
       payment: def.seed * 1000 + 1,
       check: def.seed * 1000 + 1,
+      // Far from journal-derived ids (journal id × 10 + n) of the demo documents.
+      document: 9_000_000 + def.seed * 1000 + 1,
     },
   };
 

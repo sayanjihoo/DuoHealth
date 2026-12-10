@@ -115,11 +115,24 @@ export default function DoctorVisit() {
             />
           )}
 
+          {a.actions.documents !== "unavailable" ? (
+            <Button
+              title={tr("Справки и документы")}
+              variant="secondary"
+              onPress={() =>
+                router.push({
+                  pathname: "/d/documents/[clinicId]/[id]",
+                  params: { clinicId: a.place.clinicId, id: String(a.id) },
+                })
+              }
+            />
+          ) : null}
+
           {a.place.source === "mock" ? (
             <Notice
               title={tr("Демо-клиника")}
               body={tr(
-                "Статус приёма и протокол сохраняются в демо-МИС через предлагаемые методы API.",
+                "Статус приёма, протокол и документы сохраняются в демо-МИС через предлагаемые методы API.",
               )}
             />
           ) : null}

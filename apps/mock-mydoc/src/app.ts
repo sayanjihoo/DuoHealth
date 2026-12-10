@@ -5,6 +5,7 @@ import { registerDemoMisRoutes } from "./routes/demoMis";
 import { registerDemoFiles, registerRecordsRoutes } from "./routes/records";
 import { registerDocumentedRoutes } from "./routes/documented";
 import { registerProposedRoutes } from "./routes/proposed";
+import { registerDocumentRoutes } from "./routes/documents";
 import { COUNTRIES, seedSubscribers } from "./seed";
 import { createStore, type MockStore, type Subscriber } from "./store";
 
@@ -111,6 +112,7 @@ export function buildMockApp(options: MockOptions): FastifyInstance & { store: M
       proposed.addHook("onRequest", authenticate);
       registerProposedRoutes(proposed);
       registerRecordsRoutes(proposed, () => options.publicBaseUrl);
+      registerDocumentRoutes(proposed, () => options.publicBaseUrl);
     },
     { prefix: "/api/x-proposed" },
   );

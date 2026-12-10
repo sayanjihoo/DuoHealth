@@ -2,6 +2,11 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
+  CreateDocumentBodySchema,
+  DoctorDocumentParamsSchema,
+  DoctorDocumentResponseSchema,
+  UpdateDocumentBodySchema,
+  VisitDocumentsResponseSchema,
   DoctorAppointmentParamsSchema,
   DoctorAppointmentResponseSchema,
   DoctorClinicParamsSchema,
@@ -25,6 +30,7 @@ import {
   schedule,
   setVisitStatus,
 } from "../doctor/service";
+import { createDocument, updateDocument, visitDocuments } from "../doctor/documents";
 import { membershipOf, requireRole, type GatewayDeps } from "../http/context";
 
 const secured = [{ bearerAuth: [] }];
@@ -200,6 +206,79 @@ export function registerDoctorRoutes(app: FastifyInstance, deps: GatewayDeps): v
     async (req) => {
       const { auth, membership } = await doctorIn(req, req.params.clinicId);
       return { protocol: await saveProtocol(deps, auth, membership, req.params.id, req.body) };
+    },
+  );
+
+  r.get(
+    "/v1/doctor/clinics/:clinicId/appointments/:id/documents",
+    {
+      schema: {
+        tags: ["doctor: documents"],
+        summary: "Документы приёма и подпись врача",
+        description:
+          "ТЗ 5.10. Справки и другие документы по шаблонам клиники, плюс PNG подписи врача и печати " +
+          "клиники, загруженные в МИС. Предлагаемый метод (в API MyDoc нет) — только демо-клиники.",
+        security: secured,
+        params: DoctorAppointmentParamsSchema,
+        response: { 200: VisitDocumentsResponseSchema },
+      },
+    },
+    async (req) => {
+      const { membership } = await doctorIn(req, req.params.clinicId);
+      return visitDocuments(deps, membership, req.params.id);
+    },
+  );
+
+  r.post(
+    "/v1/doctor/clinics/:clinicId/appointments/:id/documents",
+    {
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["doctor: documents"],
+        summary: "Создать документ: черновик или сразу подписать",
+        description:
+          "Значения проверяются по шаблону (для подписи — все обязательные поля). Подпись ставит PNG " +
+          "подписи и печати из МИС; подписанный документ виден пациенту и больше не меняется. " +
+          "clientRef — ключ повтора: тот же ключ вернёт уже созданный документ.",
+        security: secured,
+        params: DoctorAppointmentParamsSchema,
+        body: CreateDocumentBodySchema,
+        response: { 200: DoctorDocumentResponseSchema },
+      },
+    },
+    async (req) => {
+      const { auth, membership } = await doctorIn(req, req.params.clinicId);
+      return {
+        document: await createDocument(deps, auth, membership, req.params.id, req.body),
+      };
+    },
+  );
+
+  r.put(
+    "/v1/doctor/clinics/:clinicId/appointments/:id/documents/:documentId",
+    {
+      schema: {
+        tags: ["doctor: documents"],
+        summary: "Изменить черновик или подписать его",
+        description: "Только автор, только черновик: подписанный документ изменить нельзя (409).",
+        security: secured,
+        params: DoctorDocumentParamsSchema,
+        body: UpdateDocumentBodySchema,
+        response: { 200: DoctorDocumentResponseSchema },
+      },
+    },
+    async (req) => {
+      const { auth, membership } = await doctorIn(req, req.params.clinicId);
+      return {
+        document: await updateDocument(
+          deps,
+          auth,
+          membership,
+          req.params.id,
+          req.params.documentId,
+          req.body,
+        ),
+      };
     },
   );
 }

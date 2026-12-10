@@ -7,6 +7,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { todayInMyDoc } from "@mydoc/shared";
 import type { MockStore, Subscriber } from "../store";
+import { serveDocumentFile, signedDocumentsOf } from "./documents";
 import type { JournalRow } from "../store";
 
 const demoOk = <T>(Data: T) => ({
@@ -69,7 +70,8 @@ export function registerRecordsRoutes(app: FastifyInstance, base: () => string):
       ];
       return list;
     });
-    return demoOk(docs);
+    // Documents the doctors signed at visits (ТЗ 5.10) — drafts never reach the patient.
+    return demoOk([...docs, ...signedDocumentsOf(base(), s, pid(req))]);
   });
 
   app.get("/patients/:id/lab-results", async (req) => {
@@ -134,6 +136,10 @@ export function registerDemoFiles(app: FastifyInstance, store: MockStore): void 
   app.get("/demo-files/:sub/:name", async (req, reply: FastifyReply) => {
     const { sub, name } = req.params as { sub: string; name: string };
     const s = store.subscribers.find((x) => x.key === sub);
+    if (s) {
+      const served = serveDocumentFile(s, name, reply);
+      if (served !== false) return served;
+    }
     const m = /^(doc|lab|img)-(\d+)\.(html|svg)$/.exec(name);
     if (!s || !m) return reply.code(404).send("Файл не найден");
     const id = Number(m[2]);

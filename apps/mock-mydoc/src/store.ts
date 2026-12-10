@@ -83,6 +83,25 @@ export interface SavedProtocol {
   updated_at: number;
 }
 
+/** A document the doctor issues at a visit (ТЗ 5.10): certificate by a template, draft → signed. */
+export interface DoctorDocument {
+  id: number;
+  journal_id: number;
+  patient_id: number;
+  branch_id: number;
+  author_id: number;
+  template_id: number;
+  title: string;
+  kind: string;
+  values: Record<string, unknown>;
+  status: "draft" | "signed";
+  /** Client-generated key: repeating the same create returns the same document. */
+  client_ref: string;
+  created_at: number;
+  updated_at: number;
+  signed_at: number | null;
+}
+
 export interface Subscriber {
   key: string;
   name: string;
@@ -112,9 +131,13 @@ export interface Subscriber {
   reviews: MyDocReview[];
   templates: ProtocolTemplate[];
   protocols: Map<number, SavedProtocol>;
+  documents: Map<number, DoctorDocument>;
   /** POST /payments idempotency: number → payment ids. */
   paymentNumbers: Map<string, number[]>;
-  nextId: Record<"patient" | "journal" | "log" | "seeing" | "payment" | "check", number>;
+  nextId: Record<
+    "patient" | "journal" | "log" | "seeing" | "payment" | "check" | "document",
+    number
+  >;
 }
 
 export interface MockStore {

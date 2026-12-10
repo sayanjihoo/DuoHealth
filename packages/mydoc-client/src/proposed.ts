@@ -48,6 +48,31 @@ export interface ProposedDocument {
   mime: string;
   signed?: boolean;
 }
+/** A document the doctor issues at a visit (ТЗ 5.10): draft → signed, then read-only. */
+export interface ProposedDoctorDocument {
+  id: number;
+  journal_id: number;
+  patient_id: number;
+  branch_id: number;
+  author_id: number;
+  template_id: number;
+  title: string;
+  kind: string;
+  values: Record<string, unknown>;
+  status: "draft" | "signed";
+  created_at: number;
+  updated_at: number;
+  signed_at: number | null;
+  file_url: string;
+  mime: string;
+}
+/** Signature of the doctor and seal of the clinic — PNG files uploaded to the MIS. */
+export interface ProposedSignature {
+  user_id: number;
+  signature_url: string | null;
+  stamp_url: string | null;
+  mime: string;
+}
 export interface ProposedLabResult {
   id: number;
   journal_id: number | null;
@@ -137,6 +162,56 @@ export class ProposedMethods {
     return this.client
       .request<ProposedDocument[]>("GET", `${P}/patients/${patientId}/documents`, {
         priority: PRIORITY.normal,
+      })
+      .then((r) => r.data);
+  }
+
+  signature(userId: number) {
+    return this.client
+      .request<ProposedSignature>("GET", `${P}/users/${userId}/signature`, {
+        priority: PRIORITY.normal,
+      })
+      .then((r) => r.data);
+  }
+
+  visitDocuments(journalId: number) {
+    return this.client
+      .request<ProposedDoctorDocument[]>("GET", `${P}/appointments/${journalId}/documents`, {
+        priority: PRIORITY.interactive,
+      })
+      .then((r) => r.data);
+  }
+
+  /** Idempotent by client_ref: the same key returns the document created the first time. */
+  createDocument(
+    journalId: number,
+    body: {
+      template_id: number;
+      author_id: number;
+      values: Record<string, unknown>;
+      status: "draft" | "signed";
+      client_ref: string;
+    },
+  ) {
+    return this.client
+      .request<ProposedDoctorDocument>("POST", `${P}/appointments/${journalId}/documents`, {
+        body,
+        priority: PRIORITY.interactive,
+        // Safe to repeat: the MIS deduplicates by client_ref.
+        retries: 2,
+      })
+      .then((r) => r.data);
+  }
+
+  updateDocument(
+    id: number,
+    body: { author_id: number; values: Record<string, unknown>; status: "draft" | "signed" },
+  ) {
+    return this.client
+      .request<ProposedDoctorDocument>("PUT", `${P}/documents/${id}`, {
+        body,
+        priority: PRIORITY.interactive,
+        retries: 0,
       })
       .then((r) => r.data);
   }

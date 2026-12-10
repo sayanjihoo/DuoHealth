@@ -57,6 +57,8 @@ export const DoctorAppointmentSchema = ScheduleItemSchema.extend({
   actions: z.object({
     setStatus: z.boolean(),
     protocol: z.enum(["edit", "view", "unavailable"]),
+    /** ТЗ 5.10: certificates and other documents of this visit. */
+    documents: z.enum(["edit", "view", "unavailable"]),
   }),
 });
 export type DoctorAppointment = z.infer<typeof DoctorAppointmentSchema>;
@@ -160,3 +162,59 @@ export const SaveProtocolBodySchema = z.object({
   status: z.enum(["draft", "final"]),
 });
 export type SaveProtocolBody = z.infer<typeof SaveProtocolBodySchema>;
+
+// ---------- documents of the doctor (ТЗ 5.10) ----------
+
+export const DoctorDocumentSchema = z.object({
+  id: z.number().int(),
+  appointmentId: z.number().int(),
+  templateId: z.number().int(),
+  title: z.string(),
+  kind: z.string(),
+  status: z.enum(["draft", "signed"]),
+  values: ProtocolValuesSchema,
+  updatedAt: z.string(),
+  signedAt: z.string().nullable(),
+  /** File in the MIS; the signed one carries the signature and seal PNGs. */
+  url: z.string().nullable(),
+  mode: z.enum(["live", "demo"]),
+});
+export type DoctorDocument = z.infer<typeof DoctorDocumentSchema>;
+
+export const SignatureSchema = z.object({
+  /** PNG of the doctor's signature uploaded to the MIS; null — not uploaded yet. */
+  signatureUrl: z.string().nullable(),
+  /** PNG of the clinic's seal uploaded to the MIS; null — not uploaded yet. */
+  stampUrl: z.string().nullable(),
+});
+export type Signature = z.infer<typeof SignatureSchema>;
+
+export const VisitDocumentsResponseSchema = z.object({
+  documents: z.array(DoctorDocumentSchema),
+  signature: SignatureSchema,
+  mode: z.enum(["live", "demo"]),
+});
+export type VisitDocumentsResponse = z.infer<typeof VisitDocumentsResponseSchema>;
+
+export const DoctorDocumentResponseSchema = z.object({ document: DoctorDocumentSchema });
+
+export const CreateDocumentBodySchema = z.object({
+  templateId: z.number().int().positive(),
+  values: ProtocolValuesSchema,
+  status: z.enum(["draft", "signed"]),
+  /** Generated once per new document: a repeated request returns the same document. */
+  clientRef: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
+});
+export type CreateDocumentBody = z.infer<typeof CreateDocumentBodySchema>;
+
+export const UpdateDocumentBodySchema = z.object({
+  values: ProtocolValuesSchema,
+  status: z.enum(["draft", "signed"]),
+});
+export type UpdateDocumentBody = z.infer<typeof UpdateDocumentBodySchema>;
+
+export const DoctorDocumentParamsSchema = z.object({
+  clinicId: ClinicIdSchema,
+  id: Id,
+  documentId: Id,
+});

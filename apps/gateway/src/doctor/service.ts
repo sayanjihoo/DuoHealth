@@ -40,7 +40,7 @@ import { unixToMyDocDate, unixToMyDocTime } from "@mydoc/shared";
  * - protocol and visit status — only for the doctor's own visit.
  */
 
-function doctorId(m: MembershipRecord): number {
+export function doctorId(m: MembershipRecord): number {
   if (!m.mydocUserId) throw new AppError("FORBIDDEN", "Нет доступа к расписанию этой клиники.");
   return m.mydocUserId;
 }
@@ -150,7 +150,7 @@ export async function schedule(
 }
 
 /** The doctor's own visit, or NOT_FOUND — never another doctor's. */
-async function loadOwnVisit(
+export async function loadOwnVisit(
   deps: GatewayDeps,
   m: MembershipRecord,
   id: number,
@@ -195,6 +195,8 @@ export async function appointmentDetails(
       setStatus: active && record.capabilities.visitStatus !== "unavailable" && item.day <= today,
       protocol:
         record.capabilities.protocols === "unavailable" ? "unavailable" : active ? "edit" : "view",
+      documents:
+        record.capabilities.documents === "unavailable" ? "unavailable" : active ? "edit" : "view",
     },
   };
 }

@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  DoctorDocumentResponseSchema,
+  VisitDocumentsResponseSchema,
+  type CreateDocumentBody,
+  type UpdateDocumentBody,
   DoctorAppointmentResponseSchema,
   PatientHistoryResponseSchema,
   ProtocolResponseSchema,
@@ -118,6 +122,49 @@ export function useSaveProtocol(clinicId: string, appointmentId: number) {
     onSuccess: (data) => {
       queryClient.setQueryData(["doctor", u, "protocol", clinicId, appointmentId], data);
       void queryClient.invalidateQueries({ queryKey: ["doctor", u, "patient", clinicId] });
+    },
+  });
+}
+
+// ---------- documents of the visit (ТЗ 5.10) ----------
+
+const docsPath = (clinicId: string, appointmentId: number) =>
+  `/v1/doctor/clinics/${clinicId}/appointments/${appointmentId}/documents`;
+
+export function useVisitDocuments(clinicId: string, appointmentId: number) {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: ["doctor", u, "documents", clinicId, appointmentId],
+    queryFn: () => api(docsPath(clinicId, appointmentId), { schema: VisitDocumentsResponseSchema }),
+  });
+}
+
+/**
+ * Create (no id) or change a draft (with id). A new document carries a clientRef made once per
+ * form, so a repeated tap or a retry after a lost answer returns the same document.
+ */
+export function useSaveDocument(clinicId: string, appointmentId: number) {
+  const queryClient = useQueryClient();
+  const u = useUserKey();
+  return useMutation({
+    mutationFn: (
+      input: { id: null; body: CreateDocumentBody } | { id: number; body: UpdateDocumentBody },
+    ) =>
+      input.id === null
+        ? api(docsPath(clinicId, appointmentId), {
+            method: "POST",
+            body: input.body,
+            schema: DoctorDocumentResponseSchema,
+          })
+        : api(`${docsPath(clinicId, appointmentId)}/${input.id}`, {
+            method: "PUT",
+            body: input.body,
+            schema: DoctorDocumentResponseSchema,
+          }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["doctor", u, "documents", clinicId, appointmentId],
+      });
     },
   });
 }
