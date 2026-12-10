@@ -34,7 +34,12 @@ export function testConfig(overrides: Record<string, string> = {}) {
 
 /** Gateway + mock MyDoc wired through inject(): no ports, no network. */
 export async function createHarness(
-  options: { wrapFetch?: (f: typeof fetch) => typeof fetch; config?: Record<string, string> } = {},
+  options: {
+    wrapFetch?: (f: typeof fetch) => typeof fetch;
+    config?: Record<string, string>;
+    /** Gateway clock (the mock keeps the real one) */
+    now?: () => number;
+  } = {},
 ) {
   const mock = buildMockApp({ tokens: TEST_TOKENS, publicBaseUrl: "http://mock.test" });
   await mock.ready();
@@ -44,6 +49,7 @@ export async function createHarness(
     config: testConfig(options.config),
     mydocFetch,
     logger: false,
+    ...(options.now ? { now: options.now } : {}),
   });
   await app.ready();
 

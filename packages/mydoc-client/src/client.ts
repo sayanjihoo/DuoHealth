@@ -94,7 +94,7 @@ export class MyDocClient {
   }
 
   async request<D>(
-    method: "GET" | "POST" | "PATCH" | "DELETE",
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     path: string,
     { query, body, priority = PRIORITY.normal, retries }: RequestOptions = {},
   ): Promise<MyDocResponse<D>> {

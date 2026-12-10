@@ -18,6 +18,8 @@ export const CAPABILITIES = [
   "payments",
   "onlinePayment",
   "events",
+  /** Doctor sets «пришёл» / «не пришёл» (ТЗ 5.6) — PATCH /appointments cannot change status */
+  "visitStatus",
 ] as const;
 export const CapabilitySchema = z.enum(CAPABILITIES);
 export type Capability = z.infer<typeof CapabilitySchema>;

@@ -3,6 +3,7 @@ import type {
   BookingAvailabilityResult,
   BookingServicesResult,
   MyDocBookingStaff,
+  MyDocPatient,
 } from "@mydoc/mydoc-client";
 import type { DoctorRef, Place } from "@mydoc/shared";
 import { TtlCache } from "../lib/cache";
@@ -18,7 +19,11 @@ export const TTL = {
   bookingServices: 5 * MIN,
   bookingStaff: 10 * MIN,
   slots: 30_000,
+  /** Name, birth date and sex for the doctor's schedule — no medical data, memory only */
+  patientBrief: 10 * MIN,
 } as const;
+
+export type PatientBrief = Pick<MyDocPatient, "id" | "fio" | "dob" | "sex">;
 
 export interface ServiceInfo {
   name: string;
@@ -38,6 +43,7 @@ export class ClinicDirectory {
   private readonly bookingServicesCache = new TtlCache<BookingServicesResult>(500);
   private readonly bookingStaffCache = new TtlCache<MyDocBookingStaff[]>(500);
   private readonly slots = new TtlCache<BookingAvailabilityResult>(2000);
+  private readonly patients = new TtlCache<PatientBrief | null>(5000);
 
   constructor(private readonly registry: ClinicRegistry) {}
 
@@ -157,6 +163,31 @@ export class ClinicDirectory {
           ...(date ? { datetime: date } : {}),
         }),
     );
+  }
+
+  /**
+   * Name, birth date and sex of patients in a schedule. MyDoc /patients filters by one id, so a
+   * day of N visits costs N requests on the first open; the short cache keeps re-opening fast.
+   * Phone, IIN and medical data are not cached.
+   */
+  async patientBriefs(clinicId: string, ids: number[]): Promise<Map<number, PatientBrief>> {
+    const unique = [...new Set(ids)];
+    const client = await this.registry.client(clinicId);
+    const loaded = await Promise.all(
+      unique.map((id) =>
+        this.patients
+          .getOrLoad(`${clinicId}:${id}`, TTL.patientBrief, async () => {
+            const res = await client.patients(
+              { id, limit: 5 },
+              { maxPages: 1, priority: PRIORITY.interactive },
+            );
+            const p = res.items.find((x) => x.id === id);
+            return p ? { id: p.id, fio: p.fio, dob: p.dob, sex: p.sex } : null;
+          })
+          .catch(() => null),
+      ),
+    );
+    return new Map(loaded.filter((p): p is PatientBrief => p !== null).map((p) => [p.id, p]));
   }
 
   /**

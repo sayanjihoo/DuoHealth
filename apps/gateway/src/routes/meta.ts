@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { fullCapabilities } from "../clinics/registry";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { CapabilitiesResponseSchema, HealthResponseSchema } from "@mydoc/shared";
 import type { GatewayDeps } from "../http/context";
@@ -37,7 +38,9 @@ export function registerMetaRoutes(app: FastifyInstance, deps: GatewayDeps): voi
     },
     async () => ({
       authProvider: deps.config.authProvider,
-      clinics: Object.fromEntries((await deps.registry.list()).map((c) => [c.id, c.capabilities])),
+      clinics: Object.fromEntries(
+        (await deps.registry.list()).map((c) => [c.id, fullCapabilities(c.capabilities)]),
+      ),
     }),
   );
 }

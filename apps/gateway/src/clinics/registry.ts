@@ -1,5 +1,11 @@
 import { createClinicLimiter, MyDocClient, PRIORITY, type MyDocLogger } from "@mydoc/mydoc-client";
-import { AppError, type Branch, type Clinic } from "@mydoc/shared";
+import {
+  AppError,
+  CAPABILITIES,
+  type Branch,
+  type CapabilityMap,
+  type Clinic,
+} from "@mydoc/shared";
 import type { Bottleneck } from "@mydoc/mydoc-client";
 import { TtlCache } from "../lib/cache";
 import { decryptSecret } from "../lib/crypto";
@@ -87,7 +93,7 @@ export class ClinicRegistry {
       city: record.city,
       source: record.source,
       branches: branchIds.length ? all.filter((b) => branchIds.includes(b.id)) : all,
-      capabilities: record.capabilities,
+      capabilities: fullCapabilities(record.capabilities),
     };
   }
 
@@ -100,4 +106,11 @@ export class ClinicRegistry {
   async close(): Promise<void> {
     await Promise.allSettled([...this.clients.keys()].map((id) => this.invalidate(id)));
   }
+}
+
+/** Clinics saved before a capability existed get it as "unavailable" (the schema is exhaustive). */
+export function fullCapabilities(partial: Partial<CapabilityMap>): CapabilityMap {
+  return Object.fromEntries(
+    CAPABILITIES.map((c) => [c, partial[c] ?? "unavailable"]),
+  ) as CapabilityMap;
 }

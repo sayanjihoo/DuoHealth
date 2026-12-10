@@ -39,6 +39,7 @@ export const LIVE_CLINIC_CAPABILITIES: CapabilityMap = {
   payments: "live",
   onlinePayment: "unavailable",
   events: "live",
+  visitStatus: "unavailable",
 };
 
 /** Synthetic demo clinics: documented methods go to the mock, missing ones to /x-proposed. */
@@ -46,6 +47,7 @@ export const DEMO_CLINIC_CAPABILITIES: CapabilityMap = {
   ...LIVE_CLINIC_CAPABILITIES,
   auth: "demo",
   protocols: "demo",
+  visitStatus: "demo",
 };
 
 /** Returns the authenticated context; route must be behind the auth guard. */

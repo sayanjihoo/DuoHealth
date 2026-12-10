@@ -20,6 +20,7 @@ import { registerErrorHandling } from "./http/errors";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerAuthRoutes, registerLogoutRoute } from "./routes/auth";
 import { registerClinicRoutes } from "./routes/clinics";
+import { registerDoctorRoutes } from "./routes/doctor";
 import { registerMeRoutes } from "./routes/me";
 import { registerMetaRoutes } from "./routes/meta";
 import { registerPatientRoutes } from "./routes/patient";
@@ -142,6 +143,7 @@ export async function buildGateway(
     registerMeRoutes(secured, deps);
     registerClinicRoutes(secured, deps);
     registerPatientRoutes(secured, deps);
+    registerDoctorRoutes(secured, deps);
   });
 
   app.addHook("onClose", async () => {

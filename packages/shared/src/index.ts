@@ -8,3 +8,5 @@ export * from "./api/me";
 export * from "./api/clinics";
 export * from "./api/meta";
 export * from "./api/patient";
+export * from "./api/doctor";
+export * from "./protocol";

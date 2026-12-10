@@ -5,10 +5,10 @@
  * is visible through the documented read method.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { formatMyDocDateTime, isMyDocDate } from "@mydoc/shared";
+import { formatMyDocDateTime, validateProtocolValues } from "@mydoc/shared";
 import type { MyDocPatientSeeing } from "@mydoc/mydoc-client";
 import { fail } from "../envelope";
-import { MockBusinessError } from "../journal";
+import { appendLog, MockBusinessError } from "../journal";
 import { nowUnix, type ProtocolTemplate, type SavedProtocol, type Subscriber } from "../store";
 
 const demoOk = <T>(Data: T) => ({
@@ -24,60 +24,8 @@ const notFound = (reply: FastifyReply, message: string) =>
 
 type Values = Record<string, unknown>;
 
-/** Checks values against the template: types, options and (for final) required fields. */
-export function validateProtocolValues(
-  template: ProtocolTemplate,
-  values: Values,
-  status: "draft" | "final",
-): Record<string, string> {
-  const errors: Record<string, string> = {};
-  for (const section of template.sections) {
-    for (const field of section.fields) {
-      const value = values[field.id];
-      const empty =
-        value === undefined ||
-        value === null ||
-        value === "" ||
-        (Array.isArray(value) && value.length === 0);
-      if (empty) {
-        if (status === "final" && field.required && field.type !== "checkbox")
-          errors[field.id] = "Обязательное поле";
-        continue;
-      }
-      switch (field.type) {
-        case "text":
-        case "textarea":
-          if (typeof value !== "string" || value.length > 5000)
-            errors[field.id] = "Текст до 5000 символов";
-          break;
-        case "number":
-          if (typeof value !== "number" || !Number.isFinite(value))
-            errors[field.id] = "Нужно число";
-          break;
-        case "checkbox":
-          if (typeof value !== "boolean") errors[field.id] = "Нужно да/нет";
-          break;
-        case "date":
-          if (typeof value !== "string" || !isMyDocDate(value))
-            errors[field.id] = "Дата в формате ГГГГ-ММ-ДД";
-          break;
-        case "select":
-          if (typeof value !== "string" || !field.options?.includes(value))
-            errors[field.id] = "Выберите из списка";
-          break;
-        case "multiselect":
-          if (
-            !Array.isArray(value) ||
-            !value.every((v) => typeof v === "string" && field.options?.includes(v))
-          ) {
-            errors[field.id] = "Выберите из списка";
-          }
-          break;
-      }
-    }
-  }
-  return errors;
-}
+/** Same rules as the gateway and the app (packages/shared/src/protocol.ts). */
+export { validateProtocolValues } from "@mydoc/shared";
 
 function renderValue(value: unknown, unit?: string): string {
   if (typeof value === "boolean") return value ? "да" : "нет";
@@ -184,5 +132,28 @@ export function registerProposedRoutes(app: FastifyInstance): void {
     s.protocols.set(journalId, saved);
     upsertSeeing(s, saved, template);
     return demoOk(saved);
+  });
+
+  /**
+   * Visit status by the doctor (ТЗ 5.6): «пришёл» / «не пришёл». The documented PATCH
+   * /appointments/{id} cannot change the status, so this is a proposed method.
+   */
+  app.put("/appointments/:id/status", async (req, reply) => {
+    const s = sub(req);
+    const id = Number((req.params as { id: string }).id);
+    const body = (req.body ?? {}) as { status?: number; author_id?: number };
+    const row = s.journal.find((r) => r.id === id);
+    if (!row) return notFound(reply, "Запись не найдена");
+    if (row.rec_status !== 1) throw new MockBusinessError("Запись отменена");
+    if (body.author_id !== row.master_id)
+      throw new MockBusinessError("Статус может изменить только врач приёма");
+    if (![1, 2, 3, 4].includes(Number(body.status))) {
+      throw new MockBusinessError("status: 1 ожидание, 2 пришёл, 3 не пришёл, 4 подтвердил");
+    }
+    const now = nowUnix();
+    row.status = Number(body.status);
+    row.last_update = now;
+    appendLog(s, row, 15, now, body.author_id);
+    return demoOk({ id: row.id, status: row.status });
   });
 }

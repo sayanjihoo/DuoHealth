@@ -1,0 +1,205 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import {
+  DoctorAppointmentParamsSchema,
+  DoctorAppointmentResponseSchema,
+  DoctorClinicParamsSchema,
+  DoctorPatientParamsSchema,
+  PatientHistoryResponseSchema,
+  ProtocolResponseSchema,
+  SaveProtocolBodySchema,
+  ScheduleQuerySchema,
+  ScheduleResponseSchema,
+  TemplateResponseSchema,
+  TemplatesResponseSchema,
+  VisitStatusBodySchema,
+} from "@mydoc/shared";
+import {
+  appointmentDetails,
+  getProtocol,
+  getTemplate,
+  listTemplates,
+  patientHistory,
+  saveProtocol,
+  schedule,
+  setVisitStatus,
+} from "../doctor/service";
+import { membershipOf, requireRole, type GatewayDeps } from "../http/context";
+
+const secured = [{ bearerAuth: [] }];
+
+/**
+ * Doctor cabinet (ТЗ п. 5). Every route: active role = doctor; the clinic must be in the doctor's
+ * access; the MyDoc user id comes from the session; visits and patients are checked against it.
+ */
+export function registerDoctorRoutes(app: FastifyInstance, deps: GatewayDeps): void {
+  const r = app.withTypeProvider<ZodTypeProvider>();
+  const now = () => new Date(deps.now());
+  const doctorIn = async (req: Parameters<typeof requireRole>[0], clinicId: string) => {
+    const auth = requireRole(req, "doctor");
+    return { auth, membership: await membershipOf(deps, auth, clinicId) };
+  };
+
+  r.get(
+    "/v1/doctor/clinics/:clinicId/schedule",
+    {
+      schema: {
+        tags: ["doctor"],
+        summary: "Расписание врача на день",
+        description:
+          "GET /journal?master_id=&day= — только записи этого врача и только в филиалах его доступа.",
+        security: secured,
+        params: DoctorClinicParamsSchema,
+        querystring: ScheduleQuerySchema,
+        response: { 200: ScheduleResponseSchema },
+      },
+    },
+    async (req) => {
+      const { membership } = await doctorIn(req, req.params.clinicId);
+      return schedule(deps, membership, req.query.date, req.query.branchId, now());
+    },
+  );
+
+  r.get(
+    "/v1/doctor/clinics/:clinicId/appointments/:id",
+    {
+      schema: {
+        tags: ["doctor"],
+        summary: "Запись в расписании врача",
+        security: secured,
+        params: DoctorAppointmentParamsSchema,
+        response: { 200: DoctorAppointmentResponseSchema },
+      },
+    },
+    async (req) => {
+      const { membership } = await doctorIn(req, req.params.clinicId);
+      return { appointment: await appointmentDetails(deps, membership, req.params.id, now()) };
+    },
+  );
+
+  r.put(
+    "/v1/doctor/clinics/:clinicId/appointments/:id/status",
+    {
+      schema: {
+        tags: ["doctor"],
+        summary: "Отметить: пациент пришёл / не пришёл",
+        description:
+          "ТЗ 5.6. В API MyDoc нет метода смены статуса (PATCH /appointments меняет только время, " +
+          "врача и услуги) — работает в демо-клиниках через предлагаемый метод.",
+        security: secured,
+        params: DoctorAppointmentParamsSchema,
+        body: VisitStatusBodySchema,
+        response: { 200: DoctorAppointmentResponseSchema },
+      },
+    },
+    async (req) => {
+      const { auth, membership } = await doctorIn(req, req.params.clinicId);
+      const appointment = await setVisitStatus(
+        deps,
+        auth,
+        membership,
+        req.params.id,
+        req.body.status,
+        now(),
+      );
+      return { appointment };
+    },
+  );
+
+  r.get(
+    "/v1/doctor/clinics/:clinicId/patients/:patientId/history",
+    {
+      schema: {
+        tags: ["doctor"],
+        summary: "Карточка пациента и история обращений",
+        description:
+          "Только пациенты, у которых есть запись к этому врачу в этой клинике. История — в пределах " +
+          "клиники: /patients, /patient-seeing, /journal. ИИН маскируется.",
+        security: secured,
+        params: DoctorPatientParamsSchema,
+        response: { 200: PatientHistoryResponseSchema },
+      },
+    },
+    async (req) => {
+      const { membership } = await doctorIn(req, req.params.clinicId);
+      return patientHistory(deps, membership, req.params.patientId, now());
+    },
+  );
+
+  r.get(
+    "/v1/doctor/clinics/:clinicId/protocol-templates",
+    {
+      schema: {
+        tags: ["doctor: protocols"],
+        summary: "Шаблоны протоколов клиники",
+        description: "Предлагаемый метод (в API MyDoc нет) — только демо-клиники.",
+        security: secured,
+        params: DoctorClinicParamsSchema,
+        response: { 200: TemplatesResponseSchema },
+      },
+    },
+    async (req) => {
+      const { membership } = await doctorIn(req, req.params.clinicId);
+      return listTemplates(deps, membership);
+    },
+  );
+
+  r.get(
+    "/v1/doctor/clinics/:clinicId/protocol-templates/:id",
+    {
+      schema: {
+        tags: ["doctor: protocols"],
+        summary: "Шаблон: разделы, поля, обязательность",
+        security: secured,
+        params: z.object({
+          clinicId: DoctorClinicParamsSchema.shape.clinicId,
+          id: z.coerce.number().int().positive(),
+        }),
+        response: { 200: TemplateResponseSchema },
+      },
+    },
+    async (req) => {
+      const { membership } = await doctorIn(req, req.params.clinicId);
+      return { template: await getTemplate(deps, membership, req.params.id) };
+    },
+  );
+
+  r.get(
+    "/v1/doctor/clinics/:clinicId/appointments/:id/protocol",
+    {
+      schema: {
+        tags: ["doctor: protocols"],
+        summary: "Протокол приёма (если уже сохранён)",
+        security: secured,
+        params: DoctorAppointmentParamsSchema,
+        response: { 200: ProtocolResponseSchema },
+      },
+    },
+    async (req) => {
+      const { membership } = await doctorIn(req, req.params.clinicId);
+      return { protocol: await getProtocol(deps, membership, req.params.id) };
+    },
+  );
+
+  r.put(
+    "/v1/doctor/clinics/:clinicId/appointments/:id/protocol",
+    {
+      schema: {
+        tags: ["doctor: protocols"],
+        summary: "Сохранить протокол (черновик или итоговый)",
+        description:
+          "Значения проверяются по шаблону: типы, варианты, обязательные поля (для final). Повторное " +
+          "сохранение заменяет протокол этого приёма. Итог виден пациенту в медкарте (/patient-seeing).",
+        security: secured,
+        params: DoctorAppointmentParamsSchema,
+        body: SaveProtocolBodySchema,
+        response: { 200: ProtocolResponseSchema },
+      },
+    },
+    async (req) => {
+      const { auth, membership } = await doctorIn(req, req.params.clinicId);
+      return { protocol: await saveProtocol(deps, auth, membership, req.params.id, req.body) };
+    },
+  );
+}
