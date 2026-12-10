@@ -35,6 +35,11 @@ export default function More() {
             detail="Записи, переносы, отмены"
             onPress={() => router.push("/notifications")}
           />
+          <ListRow
+            title="Настройки уведомлений"
+            detail="Push на этом телефоне и по каким событиям"
+            onPress={() => router.push("/notification-settings")}
+          />
         </>
       }
     />

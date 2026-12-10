@@ -31,6 +31,12 @@
       "expo-localization",
       "expo-font",
       [
+        "expo-notifications",
+        {
+          "color": "#1D6A86"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#1D6A86",

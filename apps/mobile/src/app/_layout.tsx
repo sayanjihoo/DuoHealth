@@ -13,12 +13,15 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { authApi } from "@/api/queries";
+import { PushBridge } from "@/components/PushBridge";
 import { SessionExpiredModal } from "@/components/SessionExpiredModal";
 import { isApiError, refreshSession } from "@/lib/api";
+import { configurePush } from "@/lib/push";
 import { useSession } from "@/state/session";
 import { colors } from "@/theme/tokens";
 
 void SplashScreen.preventAutoHideAsync();
+configurePush();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -101,6 +104,7 @@ export default function RootLayout() {
           </Stack.Protected>
         </Stack>
         <SessionExpiredModal />
+        <PushBridge />
       </QueryClientProvider>
     </SafeAreaProvider>
   );

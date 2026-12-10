@@ -35,6 +35,8 @@ function ago(iso: string): string {
  * offers. Texts are neutral; details open in the visit itself. Opening marks everything read.
  */
 export function InboxView({ topInset = true }: { topInset?: boolean }) {
+  const router = useRouter();
+  const role = useSession((s) => s.me?.activeRole);
   const query = useInbox();
   const { mutate: markRead } = useMarkInboxRead();
   const unread = query.data?.unread ?? 0;
@@ -68,8 +70,16 @@ export function InboxView({ topInset = true }: { topInset?: boolean }) {
         ))}
       </View>
       <AppText variant="caption" tone="muted">
-        Уведомления клиники в WhatsApp приходят как раньше — приложение их не дублирует.
+        Уведомления клиники в WhatsApp приходят как раньше — push по тем же событиям выключены по
+        умолчанию.
       </AppText>
+      <Button
+        title="Настроить push-уведомления"
+        variant="quiet"
+        onPress={() =>
+          router.push(role === "doctor" ? "/d/notification-settings" : "/notification-settings")
+        }
+      />
     </Screen>
   );
 }

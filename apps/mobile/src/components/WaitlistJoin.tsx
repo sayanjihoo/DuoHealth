@@ -1,5 +1,6 @@
 import { addDaysToMyDocDate, todayInMyDoc } from "@mydoc/shared";
 import { useJoinWaitlist, useWaitlist } from "@/api/inbox";
+import { usePushOnThisPhone } from "@/api/notifications";
 import { formatDay } from "@/lib/format";
 import { Button } from "./Button";
 import { Notice } from "./Pieces";
@@ -33,12 +34,15 @@ export function WaitlistJoin(props: {
   if (existing || join.isSuccess) {
     const until = existing?.dateTo ?? join.data?.subscription.dateTo;
     return (
-      <Notice
-        tone="success"
-        icon="notifications-outline"
-        title="Вы в листе ожидания"
-        body={`Пришлём уведомление, если освободится время${props.appointmentId ? " раньше вашей записи" : until ? ` до ${formatDay(until)}` : ""}. Кто первым запишется, тот и получит время.`}
-      />
+      <>
+        <Notice
+          tone="success"
+          icon="notifications-outline"
+          title="Вы в листе ожидания"
+          body={`Пришлём уведомление, если освободится время${props.appointmentId ? " раньше вашей записи" : until ? ` до ${formatDay(until)}` : ""}. Кто первым запишется, тот и получит время.`}
+        />
+        <PushOffer />
+      </>
     );
   }
 
@@ -66,6 +70,27 @@ export function WaitlistJoin(props: {
             ...(props.appointmentId ? { appointmentId: props.appointmentId } : {}),
           })
         }
+      />
+    </>
+  );
+}
+
+/** Freed time goes fast: offer push right where it matters, if this phone does not get it yet. */
+function PushOffer() {
+  const push = usePushOnThisPhone();
+  const kind = push.permission?.kind;
+  if (push.active || !push.serverEnabled || !kind || kind === "unsupported" || kind === "denied") {
+    return null;
+  }
+  return (
+    <>
+      {push.enable.error ? <ErrorState error={push.enable.error} /> : null}
+      <Button
+        title="Сообщить push-уведомлением"
+        hint="Предложение придёт, даже если приложение закрыто"
+        variant="secondary"
+        loading={push.enable.isPending}
+        onPress={() => push.enable.mutate()}
       />
     </>
   );

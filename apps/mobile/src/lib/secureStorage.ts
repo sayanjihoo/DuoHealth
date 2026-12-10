@@ -2,7 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { IS_WEB } from "./config";
 
 /**
- * Only the refresh token is persisted, in the iOS Keychain / Android Keystore via SecureStore.
+ * Only the refresh token (and the «no push on this phone» choice) is persisted, in the iOS Keychain / Android Keystore via SecureStore.
  * The access token lives in memory. On web there is no secure store, so nothing is persisted
  * (a page reload signs the user out) — acceptable for the jury preview build.
  */
@@ -32,3 +32,5 @@ export const secureStorage = {
 };
 
 export const REFRESH_TOKEN_KEY = "mydoc.refreshToken";
+/** "1" — the person turned push off on this phone; the app does not register it on its own. */
+export const PUSH_OPT_OUT_KEY = "mydoc.pushOptOut";
