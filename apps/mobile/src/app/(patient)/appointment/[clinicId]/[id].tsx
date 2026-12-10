@@ -6,6 +6,7 @@ import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Card, Chip, InfoRow, Notice, StatusChip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
+import { VisitResults } from "@/components/VisitResults";
 import { WaitlistJoin } from "@/components/WaitlistJoin";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDayLong, formatMoney, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
@@ -22,7 +23,10 @@ const REASONS = [
   N_("Другое"),
 ];
 
-/** One visit: details, address, and — while clinic rules allow — reschedule and cancel (ТЗ 4.3). */
+/**
+ * One visit: details, address, and — while clinic rules allow — reschedule and cancel (ТЗ 4.3);
+ * a past one also leads to its protocol and documents (ТЗ 4.4).
+ */
 export default function AppointmentDetails() {
   const router = useRouter();
   const params = useLocalSearchParams<{ clinicId: string; id: string; scope?: string }>();
@@ -101,6 +105,10 @@ export default function AppointmentDetails() {
 
       {shown.place.source === "mock" ? (
         <Notice title={tr("Демо-клиника")} body={tr("Данные из демо-МИС (заглушка API MyDoc).")} />
+      ) : null}
+
+      {scope === "past" && shown.status !== "cancelled" && shown.status !== "noShow" ? (
+        <VisitResults appointment={shown} />
       ) : null}
 
       {shown.status === "prepaid" && shown.canCancel ? (
