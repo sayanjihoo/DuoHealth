@@ -24,6 +24,9 @@ import { registerDoctorRoutes } from "./routes/doctor";
 import { registerMeRoutes } from "./routes/me";
 import { registerInboxRoutes, registerWaitlistStats } from "./routes/inbox";
 import { registerMetaRoutes } from "./routes/meta";
+import { registerNotificationRoutes } from "./routes/notifications";
+import { DisabledPushSender, ExpoPushSender, type PushSender } from "./notifications/push";
+import { Notifications } from "./notifications/service";
 import { registerPatientRoutes } from "./routes/patient";
 import { createMemoryStorage } from "./storage/memory";
 import { SyncWorker } from "./sync/worker";
@@ -37,6 +40,8 @@ export interface BuildOptions {
   mydocFetch?: typeof fetch;
   now?: () => number;
   logger?: boolean;
+  /** Push transport; by default from PUSH_PROVIDER (tests pass MemoryPushSender). */
+  pushSender?: PushSender;
 }
 
 /** Personal data and secrets never reach the logs. */
@@ -49,6 +54,7 @@ const REDACT = [
   "*.iin",
   "*.code",
   "*.token",
+  "*.expoPushToken",
   "*.refreshToken",
   "*.accessToken",
   "*.fio",
@@ -98,6 +104,12 @@ export async function buildGateway(
     authProvider,
     now: options.now ?? Date.now,
   } as GatewayDeps;
+  const pushSender =
+    options.pushSender ??
+    (config.push.provider === "expo"
+      ? new ExpoPushSender(config.push.expoAccessToken)
+      : new DisabledPushSender());
+  deps.notifications = new Notifications(deps, pushSender, (o, m) => app.log.warn(o, m));
   deps.waitlist = new Waitlist(deps);
   deps.sync = new SyncWorker(deps, deps.waitlist, {
     intervalMs: config.syncIntervalMs,
@@ -159,6 +171,7 @@ export async function buildGateway(
     registerPatientRoutes(secured, deps);
     registerDoctorRoutes(secured, deps);
     registerInboxRoutes(secured, deps);
+    registerNotificationRoutes(secured, deps);
   });
 
   app.addHook("onClose", async () => {

@@ -1,4 +1,4 @@
-import type { CapabilityMap, ClinicSource, Role } from "@mydoc/shared";
+import type { CapabilityMap, ClinicSource, NotificationEvent, Role } from "@mydoc/shared";
 
 /**
  * The gateway stores NO medical data: only clinic connection settings, users (phone), memberships
@@ -107,8 +107,7 @@ export interface IdempotencyRecord {
  * In-app inbox. Texts are neutral (ТЗ 10: no medical details): what happened, clinic, date and
  * time — never the patient's name, service or doctor. The app opens the details on demand.
  */
-export type InboxKind =
-  "appointment.created" | "appointment.updated" | "appointment.cancelled" | "waitlist.offer";
+export type InboxKind = NotificationEvent;
 
 export interface InboxItem {
   id: string;
@@ -153,6 +152,23 @@ export interface WaitlistOffer {
   sentAt: Date;
   outcome: "sent" | "booked" | "taken";
 }
+
+/**
+ * A phone that receives push for one session (ТЗ 8.2). Holds only the Expo push token: logout,
+ * an expired session or "DeviceNotRegistered" from Expo removes it.
+ */
+export interface DeviceRecord {
+  id: string;
+  userId: string;
+  sessionId: string;
+  expoPushToken: string;
+  platform: "ios" | "android";
+  createdAt: Date;
+  lastSeenAt: Date;
+}
+
+/** Explicit push choices of a user per role; events not listed follow NOTIFICATION_MATRIX. */
+export type PushPreferences = Partial<Record<NotificationEvent, boolean>>;
 
 export interface Storage {
   readonly kind: "memory" | "postgres";
@@ -206,6 +222,19 @@ export interface Storage {
     updateOffer(id: string, patch: Partial<Pick<WaitlistOffer, "outcome">>): Promise<void>;
     offersOf(subscriptionId: string): Promise<WaitlistOffer[]>;
     stats(): Promise<{ subscriptions: number; offersSent: number; slotsFilled: number }>;
+  };
+  devices: {
+    /** One token = one phone = one session: registering a known token moves it to this session. */
+    upsert(record: DeviceRecord): Promise<DeviceRecord>;
+    get(id: string): Promise<DeviceRecord | null>;
+    listByUser(userId: string): Promise<DeviceRecord[]>;
+    countBySession(sessionId: string): Promise<number>;
+    remove(id: string): Promise<void>;
+    removeBySession(sessionId: string): Promise<void>;
+  };
+  pushPreferences: {
+    get(userId: string, role: Role): Promise<PushPreferences>;
+    set(userId: string, role: Role, values: PushPreferences): Promise<void>;
   };
   syncCursors: {
     get(clinicId: string): Promise<number | null>;

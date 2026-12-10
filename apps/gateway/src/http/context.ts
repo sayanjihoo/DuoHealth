@@ -5,6 +5,7 @@ import type { AuthProvider } from "../auth/provider";
 import type { AuthContext, SessionService } from "../auth/sessions";
 import type { ClinicDirectory } from "../clinics/directory";
 import type { ClinicRegistry } from "../clinics/registry";
+import type { Notifications } from "../notifications/service";
 import type { GatewayConfig } from "../config";
 import type { MembershipRecord, Storage } from "../storage/types";
 import type { SyncWorker } from "../sync/worker";
@@ -23,6 +24,8 @@ export interface GatewayDeps {
   waitlist: Waitlist;
   /** Follows /journaldatalog: inbox, slot cache, waitlist */
   sync: SyncWorker;
+  /** Inbox + push: the only way events reach people */
+  notifications: Notifications;
 }
 
 declare module "fastify" {

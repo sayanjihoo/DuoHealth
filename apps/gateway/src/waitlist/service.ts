@@ -242,7 +242,7 @@ export class Waitlist {
       outcome: "sent",
     };
     await this.deps.storage.waitlist.addOffer(offer);
-    await this.deps.storage.inbox.add({
+    await this.deps.notifications.deliver({
       id: randomUUID(),
       userId: s.userId,
       role: "patient",

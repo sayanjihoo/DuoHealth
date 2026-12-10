@@ -166,7 +166,7 @@ export class SyncWorker {
     ];
     for (const t of targets) {
       const text = TEXTS[t.role][op];
-      await this.deps.storage.inbox.add({
+      await this.deps.notifications.deliver({
         id: randomUUID(),
         userId: t.userId,
         role: t.role,

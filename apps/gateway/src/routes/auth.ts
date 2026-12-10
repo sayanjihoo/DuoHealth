@@ -204,6 +204,7 @@ export function registerLogoutRoute(app: FastifyInstance, deps: GatewayDeps): vo
     async (req, reply) => {
       const auth = req.auth!;
       await deps.sessions.revoke(auth.session.id);
+      await deps.notifications.forgetSession(auth.session.id);
       await audit(deps, auth, "auth.logout");
       return reply.code(204).send();
     },

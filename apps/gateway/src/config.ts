@@ -32,6 +32,11 @@ const EnvSchema = z.object({
   /** Poll of /journaldatalog per clinic (inbox, slot cache, waitlist). 0 = off (tests). */
   SYNC_INTERVAL_MS: z.coerce.number().int().min(0).default(20_000),
 
+  /** expo = Expo Push API (APNs/FCM); off = inbox only */
+  PUSH_PROVIDER: z.enum(["expo", "off"]).default("expo"),
+  /** Only if "enhanced push security" is on for the EAS project. Secret: env only. */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
+
   STORAGE: z.enum(["memory", "postgres"]).default("memory"),
   DATABASE_URL: z.string().optional(),
   /** JSON file with clinics added by `pnpm clinic:add` (used with STORAGE=memory). */
@@ -61,6 +66,7 @@ export interface GatewayConfig {
   mydocMinTimeMs: number;
   mydocTimeoutMs: number;
   syncIntervalMs: number;
+  push: { provider: Env["PUSH_PROVIDER"]; expoAccessToken: string | undefined };
   storage: Env["STORAGE"];
   databaseUrl: string | undefined;
   clinicsFile: string | undefined;
@@ -111,6 +117,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     mydocMinTimeMs: env.MYDOC_MIN_TIME_MS,
     mydocTimeoutMs: env.MYDOC_TIMEOUT_MS,
     syncIntervalMs: env.SYNC_INTERVAL_MS,
+    push: { provider: env.PUSH_PROVIDER, expoAccessToken: env.EXPO_ACCESS_TOKEN || undefined },
     storage: env.STORAGE,
     databaseUrl: env.DATABASE_URL,
     clinicsFile: env.CLINICS_FILE,

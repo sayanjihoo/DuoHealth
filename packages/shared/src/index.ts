@@ -11,3 +11,4 @@ export * from "./api/patient";
 export * from "./api/doctor";
 export * from "./protocol";
 export * from "./api/inbox";
+export * from "./api/notifications";

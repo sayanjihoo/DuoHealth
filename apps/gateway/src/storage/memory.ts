@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import type {
   ClinicRecord,
+  DeviceRecord,
   IdempotencyRecord,
   InboxItem,
   Storage,
   WaitlistOffer,
+  PushPreferences,
   WaitlistSubscription,
 } from "./types";
 
@@ -25,6 +27,8 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
   const subscriptions = new Map<string, WaitlistSubscription>();
   const offers = new Map<string, WaitlistOffer>();
   const cursors = new Map<string, number>();
+  const devices = new Map<string, DeviceRecord>();
+  const pushPreferences = new Map<string, PushPreferences>();
 
   if (clinicsFile && existsSync(clinicsFile)) {
     const saved = JSON.parse(readFileSync(clinicsFile, "utf8")) as (Omit<
@@ -192,6 +196,42 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
         offersSent: offers.size,
         slotsFilled: [...offers.values()].filter((o) => o.outcome === "booked").length,
       }),
+    },
+    devices: {
+      upsert: async (record) => {
+        const known = [...devices.values()].find((d) => d.expoPushToken === record.expoPushToken);
+        const stored = known
+          ? Object.assign(known, {
+              userId: record.userId,
+              sessionId: record.sessionId,
+              platform: record.platform,
+              lastSeenAt: record.lastSeenAt,
+            })
+          : { ...record };
+        devices.set(stored.id, stored);
+        return { ...stored };
+      },
+      get: async (id) => {
+        const d = devices.get(id);
+        return d ? { ...d } : null;
+      },
+      listByUser: async (userId) =>
+        [...devices.values()].filter((d) => d.userId === userId).map((d) => ({ ...d })),
+      countBySession: async (sessionId) =>
+        [...devices.values()].filter((d) => d.sessionId === sessionId).length,
+      remove: async (id) => {
+        devices.delete(id);
+      },
+      removeBySession: async (sessionId) => {
+        for (const [id, d] of devices) if (d.sessionId === sessionId) devices.delete(id);
+      },
+    },
+    pushPreferences: {
+      get: async (userId, role) => ({ ...pushPreferences.get(`${userId}:${role}`) }),
+      set: async (userId, role, values) => {
+        const key = `${userId}:${role}`;
+        pushPreferences.set(key, { ...pushPreferences.get(key), ...values });
+      },
     },
     syncCursors: {
       get: async (clinicId) => cursors.get(clinicId) ?? null,

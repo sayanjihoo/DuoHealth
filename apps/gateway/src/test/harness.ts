@@ -3,6 +3,7 @@ import { createInjectFetch } from "@mydoc/mock-mydoc/testing";
 import type { AuthResponse } from "@mydoc/shared";
 import { buildGateway } from "../app";
 import { loadConfig } from "../config";
+import { MemoryPushSender } from "../notifications/push";
 
 export const TEST_TOKENS = { alpha: "test-token-alpha", beta: "test-token-beta" };
 export const ADMIN_KEY = "test-admin-key-0123456789";
@@ -46,9 +47,11 @@ export async function createHarness(
   await mock.ready();
   const baseFetch = createInjectFetch(mock);
   const mydocFetch = options.wrapFetch ? options.wrapFetch(baseFetch) : baseFetch;
+  const push = new MemoryPushSender();
   const { app, deps } = await buildGateway({
     config: testConfig(options.config),
     mydocFetch,
+    pushSender: push,
     logger: false,
     ...(options.now ? { now: options.now } : {}),
   });
@@ -71,6 +74,8 @@ export async function createHarness(
     app,
     deps,
     mock,
+    /** Pushes that would have gone to Expo */
+    push,
     login,
     get,
     close: async () => {
