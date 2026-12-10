@@ -6,6 +6,7 @@ import {
   AvailabilityResponseSchema,
   BonusesResponseSchema,
   PatientFilesResponseSchema,
+  PatientProfileResponseSchema,
   BookingDoctorsResponseSchema,
   BookingServicesResponseSchema,
   PaymentsResponseSchema,
@@ -539,5 +540,17 @@ describe("documents, lab results, media and bonuses (ТЗ 4.6–4.9, 6)", () => 
     );
     const ids = new Set(theirs.documents.map((d) => d.id));
     expect(mine.documents.some((d) => ids.has(d.id))).toBe(false);
+  });
+});
+
+describe("profile (ТЗ 4.1)", () => {
+  it("shows the card of every clinic, IIN masked, read only", async () => {
+    const res = await h.get("/v1/patient/profile", p1.tokens.accessToken);
+    expect(res.statusCode).toBe(200);
+    const body = PatientProfileResponseSchema.parse(res.json());
+    expect(body.cards.map((c) => c.clinicId).sort()).toEqual(["alpha", "beta"]);
+    expect(body.cards[0]).toMatchObject({ fullName: "Серикова Динара Ержановна", sex: "female" });
+    expect(body.editable).toBe(false);
+    expect(JSON.stringify(body)).not.toContain("000000000101");
   });
 });

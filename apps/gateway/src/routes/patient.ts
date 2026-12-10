@@ -18,6 +18,7 @@ import {
   CreateAppointmentBodySchema,
   BonusesResponseSchema,
   PatientFilesResponseSchema,
+  PatientProfileResponseSchema,
   PaymentsResponseSchema,
   RescheduleAppointmentBodySchema,
   VisitParamsSchema,
@@ -32,7 +33,14 @@ import {
   listAppointments,
   rescheduleAppointment,
 } from "../patient/appointments";
-import { getBonuses, getVisit, listFiles, listPayments, listVisits } from "../patient/records";
+import {
+  getBonuses,
+  getVisit,
+  listFiles,
+  listPayments,
+  listVisits,
+  profile,
+} from "../patient/records";
 
 const secured = [{ bearerAuth: [] }];
 const IdempotencyHeadersSchema = z.object({
@@ -377,6 +385,25 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
     async (req) => {
       const auth = requireRole(req, "patient");
       return getBonuses(deps, await membershipOf(deps, auth, req.params.clinicId));
+    },
+  );
+
+  r.get(
+    "/v1/patient/profile",
+    {
+      schema: {
+        tags: ["patient"],
+        summary: "Мои данные в клиниках",
+        description:
+          "ТЗ 4.1: карточка пациента в каждой клинике (GET /patients?id=). Только просмотр: метода " +
+          "правки карточки в API MyDoc нет — изменения вносит регистратура. ИИН маскируется.",
+        security: secured,
+        response: { 200: PatientProfileResponseSchema },
+      },
+    },
+    async (req) => {
+      const auth = requireRole(req, "patient");
+      return profile(deps, await deps.storage.memberships.listByUser(auth.user.id, "patient"));
     },
   );
 }

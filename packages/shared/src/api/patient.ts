@@ -264,3 +264,23 @@ export const BonusesResponseSchema = z.object({
   history: z.array(z.object({ day: Day, amount: z.number(), reason: z.string() })),
 });
 export type BonusesResponse = z.infer<typeof BonusesResponseSchema>;
+
+// ---------- profile (ТЗ 4.1) ----------
+
+export const PatientProfileCardSchema = z.object({
+  clinicId: ClinicIdSchema,
+  clinicName: z.string(),
+  fullName: z.string(),
+  birthDate: Day.nullable(),
+  sex: z.enum(["male", "female"]).nullable(),
+  phone: z.string().nullable(),
+  iinMasked: z.string().nullable(),
+  address: z.string().nullable(),
+});
+export const PatientProfileResponseSchema = z.object({
+  cards: z.array(PatientProfileCardSchema),
+  /** No MyDoc method edits a card yet — changes go through the clinic's front desk. */
+  editable: z.boolean(),
+  unavailableClinics: z.array(z.object({ clinicId: ClinicIdSchema, clinicName: z.string() })),
+});
+export type PatientProfileResponse = z.infer<typeof PatientProfileResponseSchema>;

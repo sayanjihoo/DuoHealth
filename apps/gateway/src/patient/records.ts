@@ -1,12 +1,16 @@
 import { PRIORITY, ProposedMethods, type MyDocPatientSeeing } from "@mydoc/mydoc-client";
 import {
   AppError,
+  formatPhone,
+  maskIin,
   normalizeMyDocDay,
+  normalizePhone,
   unixToMyDocDate,
   unixToMyDocTime,
   type BonusesResponse,
   type Payment,
   type PatientFilesResponse,
+  type PatientProfileResponse,
   type PaymentsResponse,
   type Receipt,
   type Visit,
@@ -312,6 +316,59 @@ export async function getBonuses(
       day: dayOf(h.date),
       amount: Number(h.amount) || 0,
       reason: h.reason,
+    })),
+  };
+}
+
+// ---------- profile (ТЗ 4.1) ----------
+
+/** The patient's card in every clinic (GET /patients?id=). Read only: no MyDoc edit method. */
+export async function profile(
+  deps: GatewayDeps,
+  memberships: MembershipRecord[],
+): Promise<PatientProfileResponse> {
+  const names = new Map((await deps.registry.list()).map((c) => [c.id, c.name]));
+  const unavailable: string[] = [];
+  const cards = await Promise.all(
+    memberships
+      .filter((m) => m.mydocPatientId)
+      .map(async (m) => {
+        try {
+          const client = await deps.registry.client(m.clinicId);
+          const res = await client.patients(
+            { id: m.mydocPatientId!, limit: 5 },
+            { maxPages: 1, priority: PRIORITY.normal },
+          );
+          const p = res.items.find((x) => x.id === m.mydocPatientId);
+          if (!p) return null;
+          const phone = p.phone ? normalizePhone(p.phone) : null;
+          return {
+            clinicId: m.clinicId,
+            clinicName: names.get(m.clinicId) ?? m.clinicId,
+            fullName: p.fio,
+            birthDate: p.dob && /^\d{4}-\d{2}-\d{2}/.test(p.dob) ? p.dob.slice(0, 10) : null,
+            sex:
+              Number(p.sex) === 1
+                ? ("male" as const)
+                : Number(p.sex) === 0
+                  ? ("female" as const)
+                  : null,
+            phone: phone ? formatPhone(phone) : null,
+            iinMasked: p.iin ? maskIin(p.iin) : null,
+            address: [p.address, p.flat_num].filter(Boolean).join(", ") || null,
+          };
+        } catch {
+          unavailable.push(m.clinicId);
+          return null;
+        }
+      }),
+  );
+  return {
+    cards: cards.filter((c): c is NonNullable<typeof c> => c !== null),
+    editable: false,
+    unavailableClinics: unavailable.map((id) => ({
+      clinicId: id,
+      clinicName: names.get(id) ?? id,
     })),
   };
 }

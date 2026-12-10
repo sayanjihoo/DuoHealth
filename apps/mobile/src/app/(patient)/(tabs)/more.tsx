@@ -11,6 +11,11 @@ export default function More() {
       extraRows={
         <>
           <ListRow
+            title="Мои данные"
+            detail="Карточка пациента в каждой клинике"
+            onPress={() => router.push("/my-data")}
+          />
+          <ListRow
             title={t("profile.payments")}
             detail="История оплат и чеки по клиникам"
             onPress={() => router.push("/payments")}

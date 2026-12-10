@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @mydoc/mock-mydoc --filter @mydoc/gateway dev",
     "dev:mobile": "pnpm --filter @mydoc/mobile start",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-routes.mjs",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "format": "prettier --write .",

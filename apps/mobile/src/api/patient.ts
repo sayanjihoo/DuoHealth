@@ -7,6 +7,7 @@ import {
   BonusesResponseSchema,
   BookingServicesResponseSchema,
   PatientFilesResponseSchema,
+  PatientProfileResponseSchema,
   PaymentsResponseSchema,
   VisitResponseSchema,
   VisitsResponseSchema,
@@ -212,5 +213,13 @@ export function useBonuses(clinicId: string | null) {
     queryFn: () =>
       api(`/v1/patient/clinics/${clinicId}/bonuses`, { schema: BonusesResponseSchema }),
     enabled: Boolean(clinicId),
+  });
+}
+
+export function useProfile() {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: ["patient", u, "profile"],
+    queryFn: () => api("/v1/patient/profile", { schema: PatientProfileResponseSchema }),
   });
 }
