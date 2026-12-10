@@ -84,3 +84,14 @@ cd ../gateway && WEB_DIST_DIR=../../.web-dist PUBLIC_URL=http://localhost:8080 p
 Шлюз без мока: стадия `gateway` (`src/server.ts`), `AUTH_PROVIDER=mydoc` после появления метода
 входа, клиники подключаются командой `pnpm --filter @mydoc/gateway clinic:add` с токеном MyDoc —
 без выпуска приложения.
+
+## Страница демо для формы сдачи
+
+В поле «ссылка на прототип» формы даём страницу демо: с неё жюри попадает к APK, iPhone,
+web-версии, «Демо-МИС», аккаунтам и документам.
+
+1. GitHub → репозиторий → Settings → Pages → Source: **Deploy from a branch**, Branch: `main`,
+   папка `/docs` → Save.
+2. Через минуту страница доступна: `https://sayanjihoo.github.io/DuoHealth/demo/`.
+3. Ссылки заполняются в одном месте — объект `LINKS` в конце `docs/demo/index.html` (APK, iPhone,
+   web, Демо-МИС, презентация). Пустая ссылка показывается как «Ссылка появится перед сдачей».
