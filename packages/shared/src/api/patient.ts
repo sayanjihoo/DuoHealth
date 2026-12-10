@@ -215,3 +215,52 @@ export const PaymentsResponseSchema = z.object({
   onlinePayment: z.enum(["live", "demo", "unavailable"]),
 });
 export type PaymentsResponse = z.infer<typeof PaymentsResponseSchema>;
+
+// ---------- documents, lab results, media, bonuses (ТЗ 4.6–4.9, 6) ----------
+
+const FileMode = z.enum(["live", "demo"]);
+
+export const PatientFileSchema = z.object({
+  id: z.number().int(),
+  place: PlaceSchema,
+  day: Day,
+  title: z.string(),
+  /** conclusion · referral · certificate · lab · image · video … */
+  kind: z.string(),
+  /** Linked visit (ТЗ 6: attach to the last matching visit, otherwise «Документы») */
+  appointmentId: z.number().int().nullable(),
+  url: z.string().nullable(),
+  mime: z.string().nullable(),
+  signed: z.boolean(),
+});
+export type PatientFile = z.infer<typeof PatientFileSchema>;
+
+export const LabResultSchema = PatientFileSchema.extend({
+  status: z.enum(["ready", "pending"]),
+  items: z.array(
+    z.object({
+      name: z.string(),
+      value: z.string(),
+      unit: z.string().nullable(),
+      reference: z.string().nullable(),
+    }),
+  ),
+});
+export type LabResult = z.infer<typeof LabResultSchema>;
+
+export const PatientFilesResponseSchema = z.object({
+  mode: FileMode,
+  documents: z.array(PatientFileSchema),
+  labResults: z.array(LabResultSchema),
+  media: z.array(PatientFileSchema),
+});
+export type PatientFilesResponse = z.infer<typeof PatientFilesResponseSchema>;
+
+export const BonusesResponseSchema = z.object({
+  mode: FileMode,
+  clinicId: ClinicIdSchema,
+  balance: z.number(),
+  rules: z.string().nullable(),
+  history: z.array(z.object({ day: Day, amount: z.number(), reason: z.string() })),
+});
+export type BonusesResponse = z.infer<typeof BonusesResponseSchema>;

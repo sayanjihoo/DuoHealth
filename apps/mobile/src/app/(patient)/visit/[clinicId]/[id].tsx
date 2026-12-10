@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useVisit } from "@/api/patient";
+import { useFiles, useVisit } from "@/api/patient";
+import { FileList } from "@/components/FileList";
 import { AppText } from "@/components/AppText";
 import { Card, Notice } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
@@ -15,6 +16,15 @@ export default function VisitScreen() {
   const query = useVisit(params.clinicId, Number(params.id));
   const { accentOf } = useActiveClinic("records");
   const v = query.data?.visit;
+  const files = useFiles(params.clinicId);
+  // ТЗ 6: files are shown at the visit they belong to (same day and branch).
+  const attached = v
+    ? [
+        ...(files.data?.documents ?? []),
+        ...(files.data?.labResults ?? []),
+        ...(files.data?.media ?? []),
+      ].filter((f) => f.day === v.day && f.place.branchId === v.place.branchId)
+    : [];
 
   return (
     <Screen topInset={false} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
@@ -39,6 +49,13 @@ export default function VisitScreen() {
               title="Демо-данные"
               body="Текст протокола вымышленный и не является медицинским документом."
             />
+          ) : null}
+
+          {attached.length ? (
+            <View style={styles.files}>
+              <AppText variant="title3">Файлы приёма</AppText>
+              <FileList files={attached} showDate={false} />
+            </View>
           ) : null}
 
           <View style={styles.groups}>
@@ -69,4 +86,5 @@ const styles = StyleSheet.create({
     gap: space.lg,
   },
   group: { gap: space.xs },
+  files: { gap: space.sm },
 });

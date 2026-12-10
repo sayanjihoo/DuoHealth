@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useVisits } from "@/api/patient";
+import { useFiles, useVisits } from "@/api/patient";
+import { FileList } from "@/components/FileList";
 import { AppText } from "@/components/AppText";
 import { ClinicRibbon } from "@/components/ClinicRibbon";
 import { Card, Notice } from "@/components/Pieces";
@@ -9,10 +10,11 @@ import { Screen } from "@/components/Screen";
 import { Segmented } from "@/components/Segmented";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDay } from "@/lib/format";
+import { isApiError } from "@/lib/api";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
 
-type Tab = "visits" | "labs" | "docs";
+type Tab = "visits" | "labs" | "docs" | "media";
 
 /**
  * Medical record of the clinic in the ribbon (ТЗ 4.4–4.8). Visits and protocols come from
@@ -24,6 +26,9 @@ export default function Records() {
   const [tab, setTab] = useState<Tab>("visits");
   const { clinic, branch, accent } = useActiveClinic("records");
   const query = useVisits(clinic?.id ?? null);
+  const files = useFiles(clinic?.id ?? null);
+  const inBranch = <T extends { place: { branchId: number } }>(list: T[] | undefined) =>
+    (list ?? []).filter((x) => !branch || x.place.branchId === branch.id);
   const visits = (query.data?.visits ?? []).filter(
     (v) => !branch || v.place.branchId === branch.id,
   );
@@ -31,8 +36,11 @@ export default function Records() {
   return (
     <Screen
       header={<ClinicRibbon purpose="records" />}
-      refreshing={query.isRefetching}
-      onRefresh={() => void query.refetch()}
+      refreshing={query.isRefetching || files.isRefetching}
+      onRefresh={() => {
+        void query.refetch();
+        void files.refetch();
+      }}
     >
       <AppText variant="title2" accessibilityRole="header">
         Медкарта
@@ -44,6 +52,7 @@ export default function Records() {
           { value: "visits", label: "Приёмы" },
           { value: "labs", label: "Анализы" },
           { value: "docs", label: "Документы" },
+          { value: "media", label: "Снимки" },
         ]}
       />
 
@@ -87,15 +96,52 @@ export default function Records() {
           </View>
         </>
       ) : (
-        <Notice
-          icon="construct-outline"
-          title="Требует метода API MyDoc"
-          body={
-            tab === "labs"
-              ? "В текущем API MyDoc нет метода для анализов и их файлов. Когда он появится, результаты будут здесь — с датой, клиникой и файлом."
-              : "В текущем API MyDoc нет методов для документов, фото и видео исследований. Раздел заработает, когда MyDoc добавит эти методы."
-          }
-        />
+        <>
+          {files.isLoading ? <LoadingState /> : null}
+          {files.error ? (
+            isApiError(files.error) && files.error.code === "CAPABILITY_UNAVAILABLE" ? (
+              <Notice
+                icon="construct-outline"
+                title="Требует метода API MyDoc"
+                body={files.error.message}
+              />
+            ) : (
+              <ErrorState error={files.error} onRetry={() => void files.refetch()} />
+            )
+          ) : null}
+          {files.data ? (
+            <>
+              {(() => {
+                const list =
+                  tab === "labs"
+                    ? inBranch(files.data.labResults)
+                    : tab === "docs"
+                      ? inBranch(files.data.documents)
+                      : inBranch(files.data.media);
+                return list.length ? (
+                  <FileList files={list} />
+                ) : (
+                  <EmptyState
+                    title={
+                      tab === "labs"
+                        ? "Результатов анализов нет"
+                        : tab === "docs"
+                          ? "Документов нет"
+                          : "Снимков и видео нет"
+                    }
+                    body="Файлы появятся здесь после загрузки в МИС клиники."
+                  />
+                );
+              })()}
+              {files.data.mode === "demo" ? (
+                <Notice
+                  title="Демо-данные"
+                  body="В API MyDoc пока нет методов документов, анализов и снимков. Файлы — демо-заглушки, интерфейс готов к подключению."
+                />
+              ) : null}
+            </>
+          ) : null}
+        </>
       )}
     </Screen>
   );

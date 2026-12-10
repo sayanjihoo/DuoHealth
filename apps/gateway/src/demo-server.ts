@@ -58,6 +58,9 @@ app.get("/demo-mis", { schema: { hide: true } }, (req, reply) => forward(req.url
 app.get("/demo-checks/:sub/:token", { schema: { hide: true } }, (req, reply) =>
   forward(req.url, reply),
 );
+app.get("/demo-files/:sub/:name", { schema: { hide: true } }, (req, reply) =>
+  forward(req.url, reply),
+);
 
 if (webDir && existsSync(resolve(webDir, "index.html"))) {
   await app.register(fastifyStatic, { root: webDir, prefix: "/", wildcard: false, index: false });

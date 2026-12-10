@@ -15,7 +15,11 @@ export default function More() {
             detail="История оплат и чеки по клиникам"
             onPress={() => router.push("/payments")}
           />
-          <ListRow title={t("profile.bonuses")} detail="Требует метода API MyDoc" disabled />
+          <ListRow
+            title={t("profile.bonuses")}
+            detail="Баланс и начисления по клинике"
+            onPress={() => router.push("/bonuses")}
+          />
           <ListRow
             title={t("profile.waitlist")}
             detail="Ждать более раннее время у врача"

@@ -4,7 +4,9 @@ import {
   AppointmentsResponseSchema,
   AvailabilityResponseSchema,
   BookingDoctorsResponseSchema,
+  BonusesResponseSchema,
   BookingServicesResponseSchema,
+  PatientFilesResponseSchema,
   PaymentsResponseSchema,
   VisitResponseSchema,
   VisitsResponseSchema,
@@ -189,6 +191,26 @@ export function usePayments(clinicId: string | null) {
     queryKey: patientKeys.payments(u, clinicId ?? "-"),
     queryFn: () =>
       api(`/v1/patient/clinics/${clinicId}/payments`, { schema: PaymentsResponseSchema }),
+    enabled: Boolean(clinicId),
+  });
+}
+
+export function useFiles(clinicId: string | null) {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: ["patient", u, "files", clinicId ?? "-"],
+    queryFn: () =>
+      api(`/v1/patient/clinics/${clinicId}/files`, { schema: PatientFilesResponseSchema }),
+    enabled: Boolean(clinicId),
+  });
+}
+
+export function useBonuses(clinicId: string | null) {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: ["patient", u, "bonuses", clinicId ?? "-"],
+    queryFn: () =>
+      api(`/v1/patient/clinics/${clinicId}/bonuses`, { schema: BonusesResponseSchema }),
     enabled: Boolean(clinicId),
   });
 }

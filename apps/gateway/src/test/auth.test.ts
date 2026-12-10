@@ -31,7 +31,8 @@ describe("meta", () => {
     expect(caps.json().clinics.alpha).toMatchObject({
       booking: "live",
       protocols: "demo",
-      bonuses: "unavailable",
+      bonuses: "demo",
+      onlinePayment: "unavailable",
     });
   });
 

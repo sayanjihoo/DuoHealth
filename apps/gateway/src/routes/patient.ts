@@ -16,6 +16,8 @@ import {
   CancelAppointmentQuerySchema,
   ClinicParamsSchema,
   CreateAppointmentBodySchema,
+  BonusesResponseSchema,
+  PatientFilesResponseSchema,
   PaymentsResponseSchema,
   RescheduleAppointmentBodySchema,
   VisitParamsSchema,
@@ -30,7 +32,7 @@ import {
   listAppointments,
   rescheduleAppointment,
 } from "../patient/appointments";
-import { getVisit, listPayments, listVisits } from "../patient/records";
+import { getBonuses, getVisit, listFiles, listPayments, listVisits } from "../patient/records";
 
 const secured = [{ bearerAuth: [] }];
 const IdempotencyHeadersSchema = z.object({
@@ -337,6 +339,44 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
       const auth = requireRole(req, "patient");
       const membership = await membershipOf(deps, auth, req.params.clinicId);
       return listPayments(deps, membership);
+    },
+  );
+
+  r.get(
+    "/v1/patient/clinics/:clinicId/files",
+    {
+      schema: {
+        tags: ["patient: medical record"],
+        summary: "Документы, анализы, фото и видео исследований",
+        description:
+          "ТЗ 4.6–4.8, 6. В API MyDoc таких методов нет: демо-клиники отвечают через предлагаемые " +
+          "методы (mode=demo), настоящие — CAPABILITY_UNAVAILABLE. Файлы остаются в МИС, шлюз их не хранит.",
+        security: secured,
+        params: ClinicParamsSchema,
+        response: { 200: PatientFilesResponseSchema },
+      },
+    },
+    async (req) => {
+      const auth = requireRole(req, "patient");
+      return listFiles(deps, await membershipOf(deps, auth, req.params.clinicId));
+    },
+  );
+
+  r.get(
+    "/v1/patient/clinics/:clinicId/bonuses",
+    {
+      schema: {
+        tags: ["patient: payments"],
+        summary: "Бонусы в клинике",
+        description: "ТЗ 4.9 — отдельно по каждой клинике. Метода в API MyDoc нет (демо).",
+        security: secured,
+        params: ClinicParamsSchema,
+        response: { 200: BonusesResponseSchema },
+      },
+    },
+    async (req) => {
+      const auth = requireRole(req, "patient");
+      return getBonuses(deps, await membershipOf(deps, auth, req.params.clinicId));
     },
   );
 }

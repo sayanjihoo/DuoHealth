@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { BadQueryError, fail } from "./envelope";
 import { MockBusinessError } from "./journal";
 import { registerDemoMisRoutes } from "./routes/demoMis";
+import { registerDemoFiles, registerRecordsRoutes } from "./routes/records";
 import { registerDocumentedRoutes } from "./routes/documented";
 import { registerProposedRoutes } from "./routes/proposed";
 import { COUNTRIES, seedSubscribers } from "./seed";
@@ -74,6 +75,7 @@ export function buildMockApp(options: MockOptions): FastifyInstance & { store: M
     subscribers: store.subscribers.length,
   }));
   registerDemoMisRoutes(app, store);
+  registerDemoFiles(app, store);
 
   const authenticate = async (req: FastifyRequest) => {
     const header = req.headers.authorization;
@@ -108,6 +110,7 @@ export function buildMockApp(options: MockOptions): FastifyInstance & { store: M
     async (proposed) => {
       proposed.addHook("onRequest", authenticate);
       registerProposedRoutes(proposed);
+      registerRecordsRoutes(proposed, () => options.publicBaseUrl);
     },
     { prefix: "/api/x-proposed" },
   );

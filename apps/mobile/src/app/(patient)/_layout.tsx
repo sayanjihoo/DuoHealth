@@ -23,6 +23,7 @@ export default function PatientStack() {
       <Stack.Screen name="payments" options={{ title: "Платежи и чеки" }} />
       <Stack.Screen name="notifications" options={{ title: "Уведомления" }} />
       <Stack.Screen name="waitlist" options={{ title: "Лист ожидания" }} />
+      <Stack.Screen name="bonuses" options={{ title: "Бонусы" }} />
     </Stack>
   );
 }

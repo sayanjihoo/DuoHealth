@@ -1,10 +1,12 @@
-import { PRIORITY, type MyDocPatientSeeing } from "@mydoc/mydoc-client";
+import { PRIORITY, ProposedMethods, type MyDocPatientSeeing } from "@mydoc/mydoc-client";
 import {
   AppError,
   normalizeMyDocDay,
   unixToMyDocDate,
   unixToMyDocTime,
+  type BonusesResponse,
   type Payment,
+  type PatientFilesResponse,
   type PaymentsResponse,
   type Receipt,
   type Visit,
@@ -202,4 +204,114 @@ function safeUrl(url: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+// ---------- documents, lab results, media, bonuses (ТЗ 4.6–4.9, 6) ----------
+
+/**
+ * Files of the patient in one clinic. No MyDoc method exists yet: demo clinics answer through
+ * proposed methods, live clinics get CAPABILITY_UNAVAILABLE. Nothing is stored on the gateway
+ * (ТЗ 6: no own storage) — links point at the MIS.
+ */
+export async function listFiles(
+  deps: GatewayDeps,
+  membership: MembershipRecord,
+): Promise<PatientFilesResponse> {
+  const patientId = requirePatient(membership);
+  const record = await deps.registry.get(membership.clinicId);
+  const caps = record.capabilities;
+  if (
+    caps.documents === "unavailable" &&
+    caps.labResults === "unavailable" &&
+    caps.media === "unavailable"
+  ) {
+    throw new AppError(
+      "CAPABILITY_UNAVAILABLE",
+      "Документы, анализы и снимки появятся, когда в API MyDoc будут такие методы.",
+    );
+  }
+  const proposed = new ProposedMethods(await deps.registry.client(membership.clinicId));
+  const [docs, labs, media] = await Promise.all([
+    caps.documents !== "unavailable" ? proposed.documents(patientId) : Promise.resolve([]),
+    caps.labResults !== "unavailable" ? proposed.labResults(patientId) : Promise.resolve([]),
+    caps.media !== "unavailable" ? proposed.media(patientId) : Promise.resolve([]),
+  ]);
+  const place = (branchId: number) => deps.directory.place(membership.clinicId, branchId);
+  const base = async (x: {
+    id: number;
+    branch_id: number;
+    date: string;
+    title: string;
+    journal_id: number | null;
+  }) => ({
+    id: x.id,
+    place: await place(x.branch_id),
+    day: dayOf(x.date),
+    title: x.title,
+    appointmentId: x.journal_id ?? null,
+  });
+  return {
+    mode: "demo",
+    documents: await Promise.all(
+      docs.map(async (d) => ({
+        ...(await base(d)),
+        kind: d.kind,
+        url: safeUrl(d.file_url),
+        mime: d.mime,
+        signed: Boolean(d.signed),
+      })),
+    ),
+    labResults: await Promise.all(
+      labs.map(async (l) => ({
+        ...(await base(l)),
+        kind: "lab",
+        url: safeUrl(l.file_url),
+        mime: "text/html",
+        signed: false,
+        status: l.status === "ready" ? ("ready" as const) : ("pending" as const),
+        items: l.items.map((i) => ({
+          name: i.name,
+          value: i.value,
+          unit: i.unit,
+          reference: i.reference,
+        })),
+      })),
+    ),
+    media: await Promise.all(
+      media.map(async (m) => ({
+        ...(await base(m)),
+        kind: m.kind,
+        url: safeUrl(m.file_url),
+        mime: m.mime,
+        signed: false,
+      })),
+    ),
+  };
+}
+
+export async function getBonuses(
+  deps: GatewayDeps,
+  membership: MembershipRecord,
+): Promise<BonusesResponse> {
+  const patientId = requirePatient(membership);
+  const record = await deps.registry.get(membership.clinicId);
+  if (record.capabilities.bonuses === "unavailable") {
+    throw new AppError(
+      "CAPABILITY_UNAVAILABLE",
+      "Бонусы появятся, когда в API MyDoc будет такой метод.",
+    );
+  }
+  const proposed = new ProposedMethods(await deps.registry.client(membership.clinicId));
+  const b = await proposed.bonuses(patientId);
+  return {
+    mode: "demo",
+    clinicId: membership.clinicId,
+    balance: Number(b.balance) || 0,
+    rules: b.rules ?? null,
+    history: b.history.map((h) => ({
+      day: dayOf(h.date),
+      amount: Number(h.amount) || 0,
+      reason: h.reason,
+    })),
+  };
 }

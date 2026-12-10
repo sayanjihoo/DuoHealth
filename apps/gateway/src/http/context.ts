@@ -53,6 +53,10 @@ export const DEMO_CLINIC_CAPABILITIES: CapabilityMap = {
   auth: "demo",
   protocols: "demo",
   visitStatus: "demo",
+  documents: "demo",
+  labResults: "demo",
+  media: "demo",
+  bonuses: "demo",
 };
 
 /** Returns the authenticated context; route must be behind the auth guard. */

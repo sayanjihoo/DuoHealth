@@ -4,6 +4,8 @@ import {
   AppointmentResponseSchema,
   AppointmentsResponseSchema,
   AvailabilityResponseSchema,
+  BonusesResponseSchema,
+  PatientFilesResponseSchema,
   BookingDoctorsResponseSchema,
   BookingServicesResponseSchema,
   PaymentsResponseSchema,
@@ -491,5 +493,51 @@ describe("first free day (wizard opens on a day with times)", () => {
     } finally {
       await late.close();
     }
+  });
+});
+
+describe("documents, lab results, media and bonuses (ТЗ 4.6–4.9, 6)", () => {
+  it("come per clinic, tied to visits, as links to the MIS (demo)", async () => {
+    const token = p1.tokens.accessToken;
+    const res = await h.get("/v1/patient/clinics/alpha/files", token);
+    expect(res.statusCode).toBe(200);
+    const files = PatientFilesResponseSchema.parse(res.json());
+    expect(files.mode).toBe("demo");
+    expect(files.documents.length).toBeGreaterThan(0);
+    expect(files.media.length).toBeGreaterThan(0); // Серикова had an ultrasound in «Альфа»
+    expect(files.documents.every((d) => d.place.clinicId === "alpha" && d.appointmentId)).toBe(
+      true,
+    );
+    expect(files.documents.every((d) => d.url?.startsWith("http"))).toBe(true);
+
+    const beta = PatientFilesResponseSchema.parse(
+      (await h.get("/v1/patient/clinics/beta/files", token)).json(),
+    );
+    expect(beta.labResults.length).toBeGreaterThan(0); // blood test in «Бета»
+    expect(beta.labResults[0]!.place.clinicId).toBe("beta");
+
+    const file = await h.mock.inject({ url: new URL(files.documents[0]!.url!).pathname });
+    expect(file.statusCode).toBe(200);
+    expect(file.body).toContain("ДЕМО");
+
+    const bonuses = BonusesResponseSchema.parse(
+      (await h.get("/v1/patient/clinics/alpha/bonuses", token)).json(),
+    );
+    expect(bonuses).toMatchObject({ mode: "demo", clinicId: "alpha" });
+    expect(bonuses.balance).toBeGreaterThan(0);
+  });
+
+  it("are closed to other patients and clinics without a card", async () => {
+    const t2 = p2.tokens.accessToken;
+    expect((await h.get("/v1/patient/clinics/beta/files", t2)).statusCode).toBe(403);
+    expect((await h.get("/v1/patient/clinics/beta/bonuses", t2)).statusCode).toBe(403);
+    const mine = PatientFilesResponseSchema.parse(
+      (await h.get("/v1/patient/clinics/alpha/files", t2)).json(),
+    );
+    const theirs = PatientFilesResponseSchema.parse(
+      (await h.get("/v1/patient/clinics/alpha/files", p1.tokens.accessToken)).json(),
+    );
+    const ids = new Set(theirs.documents.map((d) => d.id));
+    expect(mine.documents.some((d) => ids.has(d.id))).toBe(false);
   });
 });
