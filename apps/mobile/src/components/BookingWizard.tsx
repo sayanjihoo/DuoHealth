@@ -27,6 +27,7 @@ import { SlotPicker } from "./SlotPicker";
 import { EmptyState, ErrorState, LoadingState } from "./States";
 import { WaitlistJoin } from "./WaitlistJoin";
 import { N_, tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 type Step = "branch" | "service" | "doctor" | "time" | "confirm" | "done";
 const ORDER: Step[] = ["branch", "service", "doctor", "time", "confirm"];
@@ -299,7 +300,7 @@ function ServiceStep({
     [data, category],
   );
 
-  if (query.isLoading) return <LoadingState label={tr("Загружаем услуги клиники…")} />;
+  if (awaitingData(query)) return <LoadingState label={tr("Загружаем услуги клиники…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!data?.services.length) {
     return (
@@ -366,7 +367,7 @@ function DoctorStep({
   onPick: (d: BookingDoctor) => void;
 }) {
   const query = useBookingDoctors(clinicId, branchId, [serviceId]);
-  if (query.isLoading) return <LoadingState label={tr("Загружаем врачей…")} />;
+  if (awaitingData(query)) return <LoadingState label={tr("Загружаем врачей…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const doctors = query.data?.doctors ?? [];
   if (!doctors.length) {

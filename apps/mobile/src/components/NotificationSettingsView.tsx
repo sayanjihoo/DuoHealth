@@ -8,6 +8,7 @@ import { Notice } from "./Pieces";
 import { Screen } from "./Screen";
 import { ErrorState, LoadingState } from "./States";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /**
  * Push settings of the active role (ТЗ 8.2): push on this phone, and which events to push.
@@ -26,7 +27,7 @@ export function NotificationSettingsView() {
         <AppText variant="title3" accessibilityRole="header">
           {tr("Какие события присылать")}
         </AppText>
-        {settings.isLoading ? <LoadingState /> : null}
+        {awaitingData(settings) ? <LoadingState /> : null}
         {settings.error ? (
           <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
         ) : null}

@@ -15,6 +15,7 @@ import { useActiveClinic } from "@/state/useActiveClinic";
 import { useSession } from "@/state/session";
 import { space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 export default function PatientHome() {
   const { t } = useTranslation();
@@ -61,7 +62,7 @@ export default function PatientHome() {
 
       <View style={styles.section}>
         <SectionTitle>{t("patient.nextVisit")}</SectionTitle>
-        {upcoming.isLoading ? <LoadingState /> : null}
+        {awaitingData(upcoming) ? <LoadingState /> : null}
         {upcoming.error ? (
           <ErrorState error={upcoming.error} onRetry={() => void upcoming.refetch()} />
         ) : null}

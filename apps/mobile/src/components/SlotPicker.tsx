@@ -8,6 +8,7 @@ import { Chip } from "./Pieces";
 import { EmptyState, ErrorState, LoadingState } from "./States";
 import { colors, space } from "@/theme/tokens";
 import { N_, tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 const PARTS: { key: StartTimeItem["part"]; label: string }[] = [
   { key: "morning", label: N_("Утро") },
@@ -48,7 +49,7 @@ export function SlotPicker({
     if (!day && data?.date) onDay(data.date);
   }, [day, data?.date, onDay]);
 
-  if (query.isLoading) return <LoadingState label={tr("Ищем свободное время…")} />;
+  if (awaitingData(query)) return <LoadingState label={tr("Ищем свободное время…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!data) return null;
 
@@ -85,7 +86,7 @@ export function SlotPicker({
         })}
       </ScrollView>
 
-      {query.isFetching && !query.isLoading ? (
+      {query.isFetching && !awaitingData(query) ? (
         <AppText variant="caption" tone="muted">
           {tr("Обновляем время…")}
         </AppText>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { useTranslation } from "react-i18next";
+import { scaleTextStyle, useTextScale } from "@/state/textSize";
 import { colors, fonts, radius, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { tr } from "@/i18n/tr";
@@ -16,6 +17,7 @@ export interface FieldProps extends TextInputProps {
 
 export function Field({ label, hint, error, prefix, trailing, style, ...props }: FieldProps) {
   const [focused, setFocused] = useState(false);
+  const scale = useTextScale();
   return (
     <View style={styles.wrap}>
       <AppText variant="label" tone="muted">
@@ -46,7 +48,7 @@ export function Field({ label, hint, error, prefix, trailing, style, ...props }:
             setFocused(false);
             props.onBlur?.(e);
           }}
-          style={[styles.input, style]}
+          style={scaleTextStyle([styles.input, style], scale)}
         />
         {trailing}
       </View>
@@ -145,11 +147,19 @@ const styles = StyleSheet.create({
   prefix: { marginRight: space.sm },
   input: {
     flex: 1,
+    // lets the field shrink next to «Показать» at large text (web inputs have a fixed width)
+    minWidth: 0,
     minHeight: touch,
     fontFamily: fonts.medium,
     fontSize: 19,
     color: colors.ink,
     paddingVertical: space.sm,
   },
-  toggle: { paddingLeft: space.sm, paddingVertical: space.sm },
+  toggle: {
+    minHeight: touch,
+    minWidth: touch,
+    paddingLeft: space.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

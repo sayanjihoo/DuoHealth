@@ -26,6 +26,7 @@ import { isApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { colors, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 type Editing = { documentId: number | null; templateId: number | null };
 
@@ -45,7 +46,7 @@ export default function VisitDocuments() {
   const a = appointment.data?.appointment;
   const canEdit = a?.actions.documents === "edit";
 
-  if (docs.isLoading || appointment.isLoading) {
+  if (awaitingData(docs) || awaitingData(appointment)) {
     return (
       <Screen topInset={false}>
         <LoadingState />
@@ -285,7 +286,7 @@ function DocumentEditor({
     return (
       <View style={styles.list}>
         <AppText variant="title3">{tr("Выберите шаблон документа")}</AppText>
-        {templates.isLoading ? <LoadingState /> : null}
+        {awaitingData(templates) ? <LoadingState /> : null}
         {templates.error ? <ErrorState error={templates.error} /> : null}
         {templates.data && documentTemplates.length === 0 ? (
           <EmptyState title={tr("В клинике нет шаблонов документов")} />
@@ -300,7 +301,7 @@ function DocumentEditor({
     );
   }
 
-  if (template.isLoading || !template.data || loadedFor !== template.data.template.id) {
+  if (awaitingData(template) || !template.data || loadedFor !== template.data.template.id) {
     return template.error ? (
       <ErrorState error={template.error} />
     ) : (

@@ -23,7 +23,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected }}
             style={[styles.item, selected && styles.selected]}
           >
-            <AppText variant="label" tone={selected ? "ink" : "muted"}>
+            <AppText variant="label" tone={selected ? "ink" : "muted"} style={styles.label}>
               {o.label}
             </AppText>
           </Pressable>
@@ -45,7 +45,11 @@ const styles = StyleSheet.create({
     minHeight: touch - 4,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: space.xs,
+    paddingVertical: space.xs,
     borderRadius: radius.sm + 2,
   },
+  // a long option wraps to two centred lines at large text instead of being cut
+  label: { textAlign: "center" },
   selected: { backgroundColor: colors.surface },
 });

@@ -14,6 +14,7 @@ import { Card, Notice } from "./Pieces";
 import { Screen } from "./Screen";
 import { EmptyState, ErrorState, LoadingState } from "./States";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 const ICON: Record<InboxItemDto["kind"], React.ComponentProps<typeof Ionicons>["name"]> = {
   "appointment.created": "calendar-outline",
@@ -57,7 +58,7 @@ export function InboxView({ topInset = true }: { topInset?: boolean }) {
       <AppText variant="title2" accessibilityRole="header">
         {tr("Входящие")}
       </AppText>
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.isSuccess && query.data.items.length === 0 ? (
         <EmptyState

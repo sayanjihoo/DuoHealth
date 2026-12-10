@@ -14,6 +14,7 @@ import { formatDayLong, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, radius, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /**
  * ТЗ 5.1–5.2: the doctor's day in the clinic and branch of the ribbon — time, duration, service,
@@ -54,7 +55,7 @@ export default function Schedule() {
         <EmptyState title={t("doctor.noClinics")} />
       ) : null}
 
-      {schedule.isLoading ? <LoadingState label={tr("Загружаем расписание из МИС…")} /> : null}
+      {awaitingData(schedule) ? <LoadingState label={tr("Загружаем расписание из МИС…")} /> : null}
       {schedule.error ? (
         <ErrorState error={schedule.error} onRetry={() => void schedule.refetch()} />
       ) : null}
@@ -142,7 +143,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   timeCol: {
-    width: 76,
+    // grows with large text instead of pressing the time against the clinic stripe
+    minWidth: 76,
+    paddingHorizontal: space.sm,
     paddingVertical: space.md,
     alignItems: "center",
     borderRightWidth: 4,

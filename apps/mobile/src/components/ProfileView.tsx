@@ -8,6 +8,7 @@ import { AppText } from "./AppText";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { ListGroup, ListRow } from "./ListRow";
 import { Screen } from "./Screen";
+import { TextSizeSwitch } from "./TextSizeSwitch";
 import { ErrorState } from "./States";
 
 /** Profile for both roles: who I am, my clinics in this role, role switch, sign out. */
@@ -45,6 +46,7 @@ export function ProfileView({ extraRows }: { extraRows?: React.ReactNode }) {
       {extraRows ? <ListGroup>{extraRows}</ListGroup> : null}
 
       <LanguageSwitch />
+      <TextSizeSwitch />
 
       <ListGroup>
         {otherRole ? (

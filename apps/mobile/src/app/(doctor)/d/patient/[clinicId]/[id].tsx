@@ -13,6 +13,7 @@ import { formatDay, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /** ТЗ 5.3–5.5: card within the doctor's rights and history of visits in this clinic. */
 export default function DoctorPatient() {
@@ -24,7 +25,7 @@ export default function DoctorPatient() {
 
   return (
     <Screen topInset={false} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {data ? (
         <>

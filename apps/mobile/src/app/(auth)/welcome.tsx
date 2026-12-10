@@ -1,10 +1,11 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { TextSizeButton } from "@/components/TextSizeSwitch";
 import { clinicAccents, colors, radius, space } from "@/theme/tokens";
 
 /**
@@ -16,9 +17,11 @@ export default function Welcome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  // Scrolls only when it must: large text on a small phone.
   return (
-    <View
-      style={[
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[
         styles.root,
         { paddingTop: insets.top + space.xl, paddingBottom: insets.bottom + space.lg },
       ]}
@@ -46,7 +49,12 @@ export default function Welcome() {
       </View>
 
       <View style={styles.actions}>
-        <LanguageSwitch label={false} />
+        <View style={styles.settings}>
+          <View style={styles.flex}>
+            <LanguageSwitch label={false} />
+          </View>
+          <TextSizeButton />
+        </View>
         <Button title={t("welcome.patient")} onPress={() => router.push("/patient-login")} />
         <Button
           title={t("welcome.doctor")}
@@ -59,16 +67,17 @@ export default function Welcome() {
           onPress={() => router.push("/guest-book")}
         />
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: colors.paper },
   root: {
-    flex: 1,
-    backgroundColor: colors.paper,
+    flexGrow: 1,
     paddingHorizontal: space.xl,
     justifyContent: "space-between",
+    gap: space.xl,
   },
   ribbons: { gap: space.sm, marginTop: space.xl },
   ribbon: {
@@ -80,4 +89,6 @@ const styles = StyleSheet.create({
   copy: { gap: space.md },
   wordmark: { fontSize: 52, lineHeight: 56, letterSpacing: -1.5 },
   actions: { gap: space.md },
+  settings: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  flex: { flex: 1 },
 });

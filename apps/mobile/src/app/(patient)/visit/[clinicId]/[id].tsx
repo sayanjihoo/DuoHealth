@@ -10,6 +10,7 @@ import { formatDayLong } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /** Protocol of a past visit (ТЗ 4.5): groups from MyDoc /patientseeing, shown as plain text. */
 export default function VisitScreen() {
@@ -29,7 +30,7 @@ export default function VisitScreen() {
 
   return (
     <Screen topInset={false} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {v ? (
         <>

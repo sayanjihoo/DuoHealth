@@ -10,6 +10,7 @@ import { formatDay } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
 import { N_, tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 const STATUS: Record<
   WaitlistSubscriptionDto["status"],
@@ -35,7 +36,7 @@ export default function WaitlistScreen() {
           "Когда в клинике освобождается подходящее время, мы присылаем уведомление. Время не бронируется: кто первым записался, тот и получил.",
         )}
       </AppText>
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.isSuccess && subs.length === 0 ? (
         <EmptyState

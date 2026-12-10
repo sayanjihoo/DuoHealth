@@ -1,6 +1,8 @@
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Ionicons } from "@expo/vector-icons";
 import { isApiError } from "@/lib/api";
+import { useOffline } from "@/lib/network";
 import { colors, radius, space } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { Button } from "./Button";
@@ -8,6 +10,18 @@ import { tr } from "@/i18n/tr";
 
 export function LoadingState({ label }: { label?: string }) {
   const { t } = useTranslation();
+  // Offline, queries wait for the network (lib/network.ts): say so instead of spinning.
+  const offline = useOffline();
+  if (offline) {
+    return (
+      <View style={styles.center} accessibilityLiveRegion="polite">
+        <Ionicons name="cloud-offline-outline" size={28} color={colors.inkMuted} />
+        <AppText variant="body" tone="muted" style={styles.centerText}>
+          {tr("Нет интернета. Загрузим, как только связь появится.")}
+        </AppText>
+      </View>
+    );
+  }
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
       <ActivityIndicator color={colors.primary} />
@@ -64,5 +78,6 @@ export function EmptyState({
 
 const styles = StyleSheet.create({
   center: { alignItems: "center", gap: space.sm, paddingVertical: space.xxl },
+  centerText: { textAlign: "center" },
   block: { borderRadius: radius.lg, padding: space.lg, gap: space.md },
 });

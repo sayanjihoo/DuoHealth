@@ -13,6 +13,7 @@ import { formatDayLong } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /** Same doctor and services, new day and time (PATCH /appointments/{id}). */
 export default function Reschedule() {
@@ -27,7 +28,7 @@ export default function Reschedule() {
   const [time, setTime] = useState<string | null>(null);
   const move = useRescheduleAppointment(params.clinicId, Number(params.id));
 
-  if (query.isLoading) {
+  if (awaitingData(query)) {
     return (
       <Screen topInset={false}>
         <LoadingState />

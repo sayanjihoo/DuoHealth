@@ -18,12 +18,15 @@ import { PushBridge } from "@/components/PushBridge";
 import { SessionExpiredModal } from "@/components/SessionExpiredModal";
 import { restoreLanguage } from "@/i18n/language";
 import { isApiError, refreshSession } from "@/lib/api";
+import { configureNetwork } from "@/lib/network";
 import { configurePush } from "@/lib/push";
 import { useSession } from "@/state/session";
+import { restoreTextSize } from "@/state/textSize";
 import { colors } from "@/theme/tokens";
 
 void SplashScreen.preventAutoHideAsync();
 configurePush();
+configureNetwork();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,6 +37,9 @@ const queryClient = new QueryClient({
       // Medical data stays in memory only and is dropped soon after leaving a screen.
       gcTime: 5 * 60_000,
     },
+    // An action pressed offline fails at once with «Нет связи…» instead of a spinner that waits
+    // for the network; repeating it is safe (Idempotency-Key).
+    mutations: { networkMode: "always" },
   },
 });
 
@@ -44,7 +50,7 @@ function useBootstrap() {
     let cancelled = false;
     (async () => {
       const { restore, signOut } = useSession.getState();
-      await restoreLanguage();
+      await Promise.all([restoreLanguage(), restoreTextSize()]);
       try {
         if (await refreshSession()) {
           const me = await authApi.me();

@@ -7,6 +7,7 @@ import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, radius, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { Button } from "./Button";
+import { awaitingData } from "@/lib/queryState";
 
 /**
  * The app's signature element: a band in the active clinic's colour at the top of every
@@ -26,7 +27,7 @@ export function ClinicRibbon({
   const { clinic, branch, clinics, accent, accentOf, select, query } = useActiveClinic(purpose);
   const switchable = clinics.length > 1 || (clinic?.branches.length ?? 0) > 1;
 
-  const title = clinic?.name ?? (query.isLoading ? t("common.loading") : t("clinic.none"));
+  const title = clinic?.name ?? (awaitingData(query) ? t("common.loading") : t("clinic.none"));
   const subtitle = branch
     ? t("clinic.branch", { name: branch.shortName ?? branch.name })
     : clinic && clinic.branches.length > 1

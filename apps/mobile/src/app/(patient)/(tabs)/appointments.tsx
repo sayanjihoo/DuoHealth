@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /**
  * All visits of the patient in every clinic at once (ТЗ 4.3, 4.4). Each card carries its clinic's
@@ -48,7 +49,7 @@ export default function Appointments() {
         />
       ) : null}
 
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
 
       {query.isSuccess && list.length === 0 ? (

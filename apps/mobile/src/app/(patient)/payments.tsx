@@ -12,6 +12,7 @@ import { formatDay, formatMoney } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /**
  * Payments and fiscal receipts — always of ONE clinic, the one in the ribbon (ТЗ 4.10: finances
@@ -29,7 +30,7 @@ export default function Payments() {
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
     >
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
 
       {data ? (

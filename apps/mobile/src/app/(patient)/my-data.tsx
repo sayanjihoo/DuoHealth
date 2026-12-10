@@ -8,6 +8,7 @@ import { formatDay } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /** ТЗ 4.1: the patient's card in every clinic. View only — the MIS has no edit method yet. */
 export default function Profile() {
@@ -16,7 +17,7 @@ export default function Profile() {
   const data = query.data;
   return (
     <Screen topInset={false} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       <View style={styles.list}>
         {data?.cards.map((c) => (

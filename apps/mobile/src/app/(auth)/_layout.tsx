@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { webHeaderBack } from "@/components/HeaderBack";
 import { colors, fonts } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
 
@@ -6,11 +7,13 @@ export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
+        ...webHeaderBack,
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.paper },
         headerTintColor: colors.primary,
         headerTitleStyle: { fontFamily: fonts.semibold, color: colors.ink },
         headerBackButtonDisplayMode: "minimal",
+        headerBackTitle: tr("Назад"),
         contentStyle: { backgroundColor: colors.paper },
       }}
     >

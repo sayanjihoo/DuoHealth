@@ -9,6 +9,7 @@ import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { clinicAccent, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /**
  * Booking without an account, from the first screen (ТЗ 2.4): clinic → the same wizard as in the
@@ -22,7 +23,7 @@ export default function GuestBook() {
   const clinic = clinics.find((c) => c.id === clinicId) ?? clinics[0] ?? null;
   const order = clinics.map((c) => c.id);
 
-  if (query.isLoading) {
+  if (awaitingData(query)) {
     return (
       <Screen>
         <LoadingState />

@@ -12,6 +12,7 @@ import { formatDayLong, formatMoney, STATUS_LABEL, STATUS_TONE } from "@/lib/for
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
 import { N_, tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /** Sent to the MIS as written here (the registry reads Russian); shown translated. */
 const REASONS = [
@@ -35,7 +36,7 @@ export default function AppointmentDetails() {
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
 
-  if (query.isLoading)
+  if (awaitingData(query))
     return (
       <Screen topInset={false}>
         <LoadingState />

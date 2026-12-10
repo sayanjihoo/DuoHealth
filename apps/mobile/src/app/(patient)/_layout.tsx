@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { webHeaderBack } from "@/components/HeaderBack";
 import { colors, fonts } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
 
@@ -7,6 +8,7 @@ export default function PatientStack() {
   return (
     <Stack
       screenOptions={{
+        ...webHeaderBack,
         headerShown: true,
         headerBackTitle: tr("Назад"),
         headerTintColor: colors.primary,

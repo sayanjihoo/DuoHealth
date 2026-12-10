@@ -23,6 +23,7 @@ import { isApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /**
  * ТЗ 5.7–5.9: open an existing protocol template, fill it, save as a draft or as final.
@@ -90,7 +91,7 @@ export default function ProtocolScreen() {
     );
   };
 
-  if (saved.isLoading || appointment.isLoading) {
+  if (awaitingData(saved) || awaitingData(appointment)) {
     return (
       <Screen topInset={false}>
         <LoadingState />
@@ -123,7 +124,7 @@ export default function ProtocolScreen() {
       {templateId === null ? (
         <View style={styles.list}>
           <AppText variant="title3">{tr("Выберите шаблон")}</AppText>
-          {templates.isLoading ? <LoadingState /> : null}
+          {awaitingData(templates) ? <LoadingState /> : null}
           {protocolTemplates.length === 0 && templates.data ? (
             <EmptyState title={tr("В клинике нет шаблонов")} />
           ) : null}
@@ -143,7 +144,7 @@ export default function ProtocolScreen() {
         </View>
       ) : null}
 
-      {templateId !== null && template.isLoading ? (
+      {templateId !== null && awaitingData(template) ? (
         <LoadingState label={tr("Открываем шаблон…")} />
       ) : null}
       {template.error ? <ErrorState error={template.error} /> : null}

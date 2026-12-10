@@ -8,7 +8,8 @@ export const colors = {
   surface: "#FFFFFF",
   ink: "#13242C",
   inkMuted: "#56676F",
-  inkFaint: "#8A99A0",
+  /** Placeholders, disabled rows, chevrons — still 4.5:1 on white. */
+  inkFaint: "#687880",
   line: "#D9E3E7",
   primary: "#1D6A86",
   primaryPressed: "#16566D",
@@ -24,7 +25,7 @@ export const colors = {
 
 /** Clinic ribbon colours, assigned in registry order; all pass 4.5:1 with white text. */
 export const clinicAccents = [
-  "#13866F",
+  "#107C66",
   "#6750C9",
   "#A8551A",
   "#2F64C2",

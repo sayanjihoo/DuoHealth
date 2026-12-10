@@ -10,6 +10,7 @@ import { formatDayLong, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /** One visit in the doctor's schedule: patient, mark «пришёл/не пришёл», card, protocol. */
 export default function DoctorVisit() {
@@ -23,7 +24,7 @@ export default function DoctorVisit() {
 
   return (
     <Screen topInset={false} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {a ? (
         <>

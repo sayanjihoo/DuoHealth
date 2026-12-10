@@ -11,6 +11,7 @@ import { formatDay } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { colors, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /** ТЗ 4.9: bonuses of the clinic in the ribbon — never summed across clinics. */
 export default function Bonuses() {
@@ -24,7 +25,7 @@ export default function Bonuses() {
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
     >
-      {query.isLoading ? <LoadingState /> : null}
+      {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? (
         isApiError(query.error) && query.error.code === "CAPABILITY_UNAVAILABLE" ? (
           <Notice

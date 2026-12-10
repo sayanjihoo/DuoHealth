@@ -8,6 +8,7 @@ import { useClinics } from "@/api/queries";
 import { useSession } from "@/state/session";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { tr } from "@/i18n/tr";
+import { awaitingData } from "@/lib/queryState";
 
 /**
  * «Записаться» in the cabinet (ТЗ 4.2). Every clinic with online booking is in the ribbon: where
@@ -21,7 +22,7 @@ export default function Book() {
   const phoneMasked = useSession((s) => s.me?.phoneMasked ?? null);
   const header = <ClinicRibbon purpose="booking" topInset={false} />;
 
-  if (query.isLoading || records.isLoading) {
+  if (awaitingData(query) || awaitingData(records)) {
     return (
       <Screen header={header}>
         <LoadingState />
