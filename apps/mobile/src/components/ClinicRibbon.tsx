@@ -12,7 +12,14 @@ import { Button } from "./Button";
  * The app's signature element: a band in the active clinic's colour at the top of every
  * clinic-scoped screen. Tapping it switches clinic or branch.
  */
-export function ClinicRibbon({ purpose = "records" }: { purpose?: ClinicsQuery["purpose"] }) {
+export function ClinicRibbon({
+  purpose = "records",
+  topInset = true,
+}: {
+  purpose?: ClinicsQuery["purpose"];
+  /** false under a navigation header, which already respects the status bar */
+  topInset?: boolean;
+}) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -40,7 +47,7 @@ export function ClinicRibbon({ purpose = "records" }: { purpose?: ClinicsQuery["
           styles.ribbon,
           {
             backgroundColor: accent ?? colors.primary,
-            paddingTop: insets.top + space.md,
+            paddingTop: (topInset ? insets.top : 0) + space.md,
             opacity: pressed ? 0.92 : 1,
           },
         ]}

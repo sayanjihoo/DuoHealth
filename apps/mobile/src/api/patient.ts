@@ -1,0 +1,194 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AppointmentResponseSchema,
+  AppointmentsResponseSchema,
+  AvailabilityResponseSchema,
+  BookingDoctorsResponseSchema,
+  BookingServicesResponseSchema,
+  PaymentsResponseSchema,
+  VisitResponseSchema,
+  VisitsResponseSchema,
+  type CreateAppointmentBody,
+  type RescheduleAppointmentBody,
+} from "@mydoc/shared";
+import { api } from "@/lib/api";
+import { useSession } from "@/state/session";
+
+/**
+ * Patient data hooks. Every key carries the user and the clinic, so data of two clinics or two
+ * accounts never mixes in the cache (ТЗ 3.3). Medical data lives in memory only.
+ */
+function useUserKey() {
+  return useSession((s) => s.me?.userId ?? "-");
+}
+
+export const patientKeys = {
+  all: (u: string) => ["patient", u] as const,
+  appointments: (u: string, scope: "upcoming" | "past") =>
+    ["patient", u, "appointments", scope] as const,
+  services: (u: string, clinicId: string, branchId: number) =>
+    ["patient", u, "services", clinicId, branchId] as const,
+  doctors: (u: string, clinicId: string, branchId: number, serviceIds: string) =>
+    ["patient", u, "doctors", clinicId, branchId, serviceIds] as const,
+  availability: (
+    u: string,
+    clinicId: string,
+    branchId: number,
+    serviceIds: string,
+    doctorId: number,
+    date: string | null,
+  ) => ["patient", u, "slots", clinicId, branchId, serviceIds, doctorId, date ?? "first"] as const,
+  visits: (u: string, clinicId: string) => ["patient", u, "visits", clinicId] as const,
+  visit: (u: string, clinicId: string, id: number) =>
+    ["patient", u, "visit", clinicId, id] as const,
+  payments: (u: string, clinicId: string) => ["patient", u, "payments", clinicId] as const,
+};
+
+export function useAppointments(scope: "upcoming" | "past") {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: patientKeys.appointments(u, scope),
+    queryFn: () =>
+      api(`/v1/patient/appointments?scope=${scope}`, { schema: AppointmentsResponseSchema }),
+  });
+}
+
+export function useBookingServices(clinicId: string | null, branchId: number | null) {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: patientKeys.services(u, clinicId ?? "-", branchId ?? 0),
+    queryFn: () =>
+      api(`/v1/patient/clinics/${clinicId}/services?branchId=${branchId}`, {
+        schema: BookingServicesResponseSchema,
+      }),
+    enabled: Boolean(clinicId && branchId),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useBookingDoctors(
+  clinicId: string | null,
+  branchId: number | null,
+  serviceIds: number[],
+) {
+  const u = useUserKey();
+  const csv = serviceIds.join(",");
+  return useQuery({
+    queryKey: patientKeys.doctors(u, clinicId ?? "-", branchId ?? 0, csv),
+    queryFn: () =>
+      api(`/v1/patient/clinics/${clinicId}/doctors?branchId=${branchId}&serviceIds=${csv}`, {
+        schema: BookingDoctorsResponseSchema,
+      }),
+    enabled: Boolean(clinicId && branchId && csv),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useAvailability(params: {
+  clinicId: string | null;
+  branchId: number | null;
+  serviceIds: number[];
+  doctorId: number | null;
+  date: string | null;
+}) {
+  const u = useUserKey();
+  const { clinicId, branchId, doctorId, date } = params;
+  const csv = params.serviceIds.join(",");
+  return useQuery({
+    queryKey: patientKeys.availability(u, clinicId ?? "-", branchId ?? 0, csv, doctorId ?? 0, date),
+    queryFn: () =>
+      api(
+        `/v1/patient/clinics/${clinicId}/availability?branchId=${branchId}&serviceIds=${csv}&doctorId=${doctorId}${date ? `&date=${date}` : ""}`,
+        { schema: AvailabilityResponseSchema },
+      ),
+    enabled: Boolean(clinicId && branchId && csv && doctorId),
+    // Free time changes fast: always ask again when the screen comes back.
+    staleTime: 15_000,
+  });
+}
+
+/** A fresh key per confirm screen: a repeated tap or a retry never books twice. */
+export function newIdempotencyKey(): string {
+  return `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+/** After any change of a booking: lists and free time of this clinic are stale. */
+function useInvalidateBookings() {
+  const queryClient = useQueryClient();
+  const u = useUserKey();
+  return async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["patient", u, "appointments"] }),
+      queryClient.invalidateQueries({ queryKey: ["patient", u, "slots"] }),
+      queryClient.invalidateQueries({ queryKey: ["patient", u, "services"] }),
+    ]);
+  };
+}
+
+export function useCreateAppointment(clinicId: string, idempotencyKey: string) {
+  const invalidate = useInvalidateBookings();
+  return useMutation({
+    mutationFn: (body: CreateAppointmentBody) =>
+      api(`/v1/patient/clinics/${clinicId}/appointments`, {
+        method: "POST",
+        body,
+        headers: { "Idempotency-Key": idempotencyKey },
+        schema: AppointmentResponseSchema,
+      }),
+    onSettled: invalidate,
+  });
+}
+
+export function useRescheduleAppointment(clinicId: string, id: number) {
+  const invalidate = useInvalidateBookings();
+  return useMutation({
+    mutationFn: (body: RescheduleAppointmentBody) =>
+      api(`/v1/patient/clinics/${clinicId}/appointments/${id}`, {
+        method: "PATCH",
+        body,
+        schema: AppointmentResponseSchema,
+      }),
+    onSettled: invalidate,
+  });
+}
+
+export function useCancelAppointment(clinicId: string, id: number) {
+  const invalidate = useInvalidateBookings();
+  return useMutation({
+    mutationFn: (reason?: string) =>
+      api(
+        `/v1/patient/clinics/${clinicId}/appointments/${id}${reason ? `?reason=${encodeURIComponent(reason)}` : ""}`,
+        { method: "DELETE", schema: AppointmentResponseSchema },
+      ),
+    onSettled: invalidate,
+  });
+}
+
+export function useVisits(clinicId: string | null) {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: patientKeys.visits(u, clinicId ?? "-"),
+    queryFn: () => api(`/v1/patient/clinics/${clinicId}/visits`, { schema: VisitsResponseSchema }),
+    enabled: Boolean(clinicId),
+  });
+}
+
+export function useVisit(clinicId: string, id: number) {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: patientKeys.visit(u, clinicId, id),
+    queryFn: () =>
+      api(`/v1/patient/clinics/${clinicId}/visits/${id}`, { schema: VisitResponseSchema }),
+    enabled: Boolean(clinicId && id),
+  });
+}
+
+export function usePayments(clinicId: string | null) {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: patientKeys.payments(u, clinicId ?? "-"),
+    queryFn: () =>
+      api(`/v1/patient/clinics/${clinicId}/payments`, { schema: PaymentsResponseSchema }),
+    enabled: Boolean(clinicId),
+  });
+}

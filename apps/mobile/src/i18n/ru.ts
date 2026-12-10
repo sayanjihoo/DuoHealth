@@ -72,8 +72,8 @@ export const ru = {
   patient: {
     tabs: {
       home: "Главная",
-      book: "Запись",
-      appointments: "Записи",
+      book: "Записаться",
+      appointments: "Мои записи",
       records: "Медкарта",
       more: "Ещё",
     },

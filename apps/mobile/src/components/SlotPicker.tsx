@@ -1,0 +1,129 @@
+import { useEffect } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import type { StartTimeItem } from "@mydoc/shared";
+import { useAvailability } from "@/api/patient";
+import { describeDay } from "./DayStrip";
+import { AppText } from "./AppText";
+import { Chip } from "./Pieces";
+import { EmptyState, ErrorState, LoadingState } from "./States";
+import { colors, space } from "@/theme/tokens";
+
+const PARTS: { key: StartTimeItem["part"]; label: string }[] = [
+  { key: "morning", label: "Утро" },
+  { key: "day", label: "День" },
+  { key: "evening", label: "Вечер" },
+];
+
+/**
+ * Days that really have free time (MyDoc available_dates) and start times grouped into
+ * morning / day / evening. Used by the booking wizard and by rescheduling.
+ */
+export function SlotPicker({
+  clinicId,
+  branchId,
+  serviceIds,
+  doctorId,
+  day,
+  time,
+  onDay,
+  onTime,
+  accent = colors.primary,
+}: {
+  clinicId: string;
+  branchId: number;
+  serviceIds: number[];
+  doctorId: number;
+  day: string | null;
+  time: string | null;
+  onDay: (day: string) => void;
+  onTime: (time: string) => void;
+  accent?: string | undefined;
+}) {
+  const query = useAvailability({ clinicId, branchId, serviceIds, doctorId, date: day });
+  const data = query.data;
+
+  // First open: MyDoc picks the first free day — remember it as the selected one.
+  useEffect(() => {
+    if (!day && data?.date) onDay(data.date);
+  }, [day, data?.date, onDay]);
+
+  if (query.isLoading) return <LoadingState label="Ищем свободное время…" />;
+  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (!data) return null;
+
+  if (data.availableDates.length === 0) {
+    return (
+      <EmptyState
+        title="Свободного времени нет"
+        body="У врача нет окон на ближайшие недели. Выберите другого врача или позвоните в клинику."
+      />
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.days}
+      >
+        {data.availableDates.map((d) => {
+          const { weekday, date, month } = describeDay(d);
+          return (
+            <Chip
+              key={d}
+              label={`${date} ${month}`}
+              sublabel={weekday}
+              selected={d === (day ?? data.date)}
+              onPress={() => onDay(d)}
+              accent={accent}
+            />
+          );
+        })}
+      </ScrollView>
+
+      {query.isFetching && !query.isLoading ? (
+        <AppText variant="caption" tone="muted">
+          Обновляем время…
+        </AppText>
+      ) : null}
+
+      {data.times.length === 0 ? (
+        <EmptyState title="На этот день времени уже нет" body="Выберите другой день." />
+      ) : (
+        PARTS.map((part) => {
+          const times = data.times.filter((t) => t.part === part.key);
+          if (!times.length) return null;
+          return (
+            <View key={part.key} style={styles.part}>
+              <AppText variant="label" tone="muted">
+                {part.label}
+              </AppText>
+              <View style={styles.grid}>
+                {times.map((t) => (
+                  <Chip
+                    key={t.time}
+                    label={t.time}
+                    selected={t.time === time}
+                    onPress={() => onTime(t.time)}
+                    accent={accent}
+                  />
+                ))}
+              </View>
+            </View>
+          );
+        })
+      )}
+      <AppText variant="caption" tone="muted">
+        Длительность приёма — около {data.durationMin} мин. Время местное (UTC+5).
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { gap: space.md },
+  days: { gap: space.sm, paddingVertical: space.xs },
+  part: { gap: space.sm },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+});

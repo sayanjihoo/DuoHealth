@@ -1,0 +1,72 @@
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
+import { useVisit } from "@/api/patient";
+import { AppText } from "@/components/AppText";
+import { Card, Notice } from "@/components/Pieces";
+import { Screen } from "@/components/Screen";
+import { ErrorState, LoadingState } from "@/components/States";
+import { formatDayLong } from "@/lib/format";
+import { useActiveClinic } from "@/state/useActiveClinic";
+import { colors, space } from "@/theme/tokens";
+
+/** Protocol of a past visit (ТЗ 4.5): groups from MyDoc /patient-seeing, shown as plain text. */
+export default function VisitScreen() {
+  const params = useLocalSearchParams<{ clinicId: string; id: string }>();
+  const query = useVisit(params.clinicId, Number(params.id));
+  const { accentOf } = useActiveClinic("records");
+  const v = query.data?.visit;
+
+  return (
+    <Screen topInset={false} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
+      {query.isLoading ? <LoadingState /> : null}
+      {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {v ? (
+        <>
+          <Card accent={accentOf(v.place.clinicId)}>
+            <AppText variant="title3">
+              {formatDayLong(v.day)}, {v.time}
+            </AppText>
+            <AppText variant="bodyStrong">{v.doctor.name}</AppText>
+            <AppText variant="caption" tone="muted">
+              {[v.doctor.position, `${v.place.clinicName}, ${v.place.branchName}`]
+                .filter(Boolean)
+                .join(" · ")}
+            </AppText>
+          </Card>
+
+          {v.place.source === "mock" ? (
+            <Notice
+              title="Демо-данные"
+              body="Текст протокола вымышленный и не является медицинским документом."
+            />
+          ) : null}
+
+          <View style={styles.groups}>
+            {v.groups.map((g, i) => (
+              <View key={`${g.title}-${i}`} style={styles.group}>
+                <AppText variant="label" tone="muted" accessibilityRole="header">
+                  {g.title.toUpperCase()}
+                </AppText>
+                <AppText variant="body" selectable>
+                  {g.text}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  groups: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: space.lg,
+    gap: space.lg,
+  },
+  group: { gap: space.xs },
+});

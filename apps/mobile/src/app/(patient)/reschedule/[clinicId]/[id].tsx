@@ -1,0 +1,112 @@
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useAppointments, useRescheduleAppointment } from "@/api/patient";
+import { AppText } from "@/components/AppText";
+import { Button } from "@/components/Button";
+import { Card, Notice } from "@/components/Pieces";
+import { Screen } from "@/components/Screen";
+import { SlotPicker } from "@/components/SlotPicker";
+import { EmptyState, ErrorState, LoadingState } from "@/components/States";
+import { isApiError } from "@/lib/api";
+import { formatDayLong } from "@/lib/format";
+import { useActiveClinic } from "@/state/useActiveClinic";
+import { space } from "@/theme/tokens";
+
+/** Same doctor and services, new day and time (PATCH /appointments/{id}). */
+export default function Reschedule() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ clinicId: string; id: string }>();
+  const query = useAppointments("upcoming");
+  const { accentOf } = useActiveClinic("records");
+  const a = query.data?.appointments.find(
+    (x) => x.place.clinicId === params.clinicId && String(x.id) === params.id,
+  );
+  const [day, setDay] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>(null);
+  const move = useRescheduleAppointment(params.clinicId, Number(params.id));
+
+  if (query.isLoading) {
+    return (
+      <Screen topInset={false}>
+        <LoadingState />
+      </Screen>
+    );
+  }
+  if (!a) {
+    return (
+      <Screen topInset={false}>
+        <EmptyState
+          title="Запись не найдена"
+          action={{ title: "Назад", onPress: () => router.back() }}
+        />
+      </Screen>
+    );
+  }
+
+  if (move.isSuccess) {
+    const moved = move.data.appointment;
+    return (
+      <Screen topInset={false}>
+        <Notice
+          tone="success"
+          icon="checkmark-circle-outline"
+          title="Запись перенесена"
+          body={`Теперь: ${formatDayLong(moved.day)}, ${moved.timeFrom}. Изменение сохранено в МИС клиники.`}
+        />
+        <Button title="Готово" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+
+  const slotGone = isApiError(move.error) && ["SLOT_TAKEN", "NO_WINDOW"].includes(move.error.code);
+
+  return (
+    <Screen topInset={false}>
+      <Card accent={accentOf(a.place.clinicId)}>
+        <AppText variant="caption" tone="muted">
+          Сейчас
+        </AppText>
+        <AppText variant="bodyStrong">
+          {formatDayLong(a.day)}, {a.timeFrom}
+        </AppText>
+        <AppText variant="caption" tone="muted">
+          {a.doctor.name} · {a.services.map((s) => s.name).join(", ")}
+        </AppText>
+      </Card>
+
+      <AppText variant="title3">Новое время</AppText>
+      <SlotPicker
+        clinicId={a.place.clinicId}
+        branchId={a.place.branchId}
+        serviceIds={a.services.map((s) => s.id)}
+        doctorId={a.doctor.id}
+        day={day}
+        time={time}
+        accent={accentOf(a.place.clinicId)}
+        onDay={(d) => {
+          setDay(d);
+          setTime(null);
+          move.reset();
+        }}
+        onTime={(t) => {
+          setTime(t);
+          move.reset();
+        }}
+      />
+
+      {move.error ? <ErrorState error={move.error} /> : null}
+
+      <View style={styles.footer}>
+        <Button
+          title={time && day ? `Перенести на ${time}` : "Выберите время"}
+          disabled={!time || !day || slotGone}
+          loading={move.isPending}
+          onPress={() => day && time && move.mutate({ day, time })}
+        />
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({ footer: { gap: space.sm } });
