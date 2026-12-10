@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import type { ClinicRecord, Storage } from "./types";
+import type { ClinicRecord, IdempotencyRecord, Storage } from "./types";
 
 /**
  * In-process storage for tests and quick starts. Clinics can be persisted to a JSON file
@@ -13,6 +13,7 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
   const sessions = new Map<string, Parameters<Storage["sessions"]["create"]>[0]>();
   const demo = new Map<string, Parameters<Storage["demoCredentials"]["upsert"]>[0]>();
   const audit: Parameters<Storage["audit"]["append"]>[0][] = [];
+  const idempotency = new Map<string, IdempotencyRecord>();
 
   if (clinicsFile && existsSync(clinicsFile)) {
     const saved = JSON.parse(readFileSync(clinicsFile, "utf8")) as (Omit<
@@ -103,6 +104,24 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
         if (audit.length > 5000) audit.splice(0, audit.length - 5000);
       },
       recent: async (limit) => audit.slice(-limit).reverse(),
+    },
+    idempotency: {
+      get: async (userId, key) => {
+        const record = idempotency.get(`${userId}:${key}`);
+        if (!record) return null;
+        if (record.expiresAt.getTime() <= Date.now()) {
+          idempotency.delete(`${userId}:${key}`);
+          return null;
+        }
+        return record;
+      },
+      put: async (record) => {
+        idempotency.set(`${record.userId}:${record.key}`, record);
+        if (idempotency.size > 10_000) {
+          const oldest = idempotency.keys().next().value;
+          if (oldest !== undefined) idempotency.delete(oldest);
+        }
+      },
     },
   };
 }

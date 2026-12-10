@@ -7,3 +7,4 @@ export * from "./api/auth";
 export * from "./api/me";
 export * from "./api/clinics";
 export * from "./api/meta";
+export * from "./api/patient";

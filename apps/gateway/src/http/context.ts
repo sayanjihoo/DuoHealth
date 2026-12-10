@@ -3,6 +3,7 @@ import { AppError, type CapabilityMap, type Me, type Role } from "@mydoc/shared"
 import { maskPhone } from "@mydoc/shared";
 import type { AuthProvider } from "../auth/provider";
 import type { AuthContext, SessionService } from "../auth/sessions";
+import type { ClinicDirectory } from "../clinics/directory";
 import type { ClinicRegistry } from "../clinics/registry";
 import type { GatewayConfig } from "../config";
 import type { MembershipRecord, Storage } from "../storage/types";
@@ -11,8 +12,12 @@ export interface GatewayDeps {
   config: GatewayConfig;
   storage: Storage;
   registry: ClinicRegistry;
+  /** Cached reference data of clinics (doctors, services, slots) */
+  directory: ClinicDirectory;
   sessions: SessionService;
   authProvider: AuthProvider;
+  /** Clock (ms); tests move it */
+  now: () => number;
 }
 
 declare module "fastify" {

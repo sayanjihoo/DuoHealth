@@ -1,0 +1,217 @@
+import { z } from "zod";
+import { ClinicIdSchema } from "./me";
+
+/**
+ * Patient API of the gateway (ТЗ п. 4.2–4.10). Every item carries clinic, branch and date
+ * (ТЗ п. 3.1, 3.3), so the app never shows data without saying where it came from.
+ */
+
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Дата в формате ГГГГ-ММ-ДД");
+const Time = z.string().regex(/^\d{2}:\d{2}$/, "Время в формате ЧЧ:ММ");
+const Id = z.coerce.number().int().positive();
+/** "1201,1203" → [1201, 1203] */
+const IdList = z
+  .string()
+  .regex(/^\d+(,\d+)*$/, "Список id через запятую")
+  .transform((s) => s.split(",").map(Number));
+
+export const ClinicParamsSchema = z.object({ clinicId: ClinicIdSchema });
+export const AppointmentParamsSchema = z.object({ clinicId: ClinicIdSchema, id: Id });
+
+export const PlaceSchema = z.object({
+  clinicId: ClinicIdSchema,
+  clinicName: z.string(),
+  /** "mock" — synthetic demo clinic: the app must say «демо-МИС», never «MyDoc». */
+  source: z.enum(["mydoc", "mock"]),
+  branchId: z.number().int(),
+  branchName: z.string(),
+  branchAddress: z.string().nullable(),
+});
+export type Place = z.infer<typeof PlaceSchema>;
+
+export const DoctorRefSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  position: z.string().nullable(),
+});
+export type DoctorRef = z.infer<typeof DoctorRefSchema>;
+
+// ---------- booking wizard ----------
+
+export const BookingServicesQuerySchema = z.object({ branchId: Id });
+
+export const BookingServiceSchema = z.object({
+  id: z.number().int(),
+  categoryId: z.number().int(),
+  name: z.string(),
+  cost: z.number(),
+  /** Personal prices of doctors: shown as «от … до …». */
+  minCost: z.number(),
+  maxCost: z.number(),
+  durationMin: z.number().int(),
+  firstDate: Day.nullable(),
+});
+export type BookingService = z.infer<typeof BookingServiceSchema>;
+
+export const BookingServicesResponseSchema = z.object({
+  categories: z.array(z.object({ id: z.number().int(), name: z.string() })),
+  services: z.array(BookingServiceSchema),
+});
+export type BookingServicesResponse = z.infer<typeof BookingServicesResponseSchema>;
+
+export const BookingDoctorsQuerySchema = z.object({ branchId: Id, serviceIds: IdList });
+
+export const BookingDoctorSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  position: z.string().nullable(),
+  photo: z.string().nullable(),
+  rating: z.number().nullable(),
+  reviewsCount: z.number().int(),
+  cost: z.number(),
+  durationMin: z.number().int(),
+});
+export type BookingDoctor = z.infer<typeof BookingDoctorSchema>;
+
+export const BookingDoctorsResponseSchema = z.object({ doctors: z.array(BookingDoctorSchema) });
+
+export const AvailabilityQuerySchema = z.object({
+  branchId: Id,
+  serviceIds: IdList,
+  doctorId: Id,
+  /** Omitted — the first day with free time. */
+  date: Day.optional(),
+});
+
+export const StartTimeSchema = z.object({
+  time: Time,
+  part: z.enum(["morning", "day", "evening"]),
+});
+export type StartTimeItem = z.infer<typeof StartTimeSchema>;
+
+export const AvailabilityResponseSchema = z.object({
+  date: Day,
+  availableDates: z.array(Day),
+  durationMin: z.number().int(),
+  times: z.array(StartTimeSchema),
+});
+export type AvailabilityResponse = z.infer<typeof AvailabilityResponseSchema>;
+
+export const CreateAppointmentBodySchema = z.object({
+  branchId: z.number().int().positive(),
+  serviceIds: z.array(z.number().int().positive()).min(1).max(10),
+  doctorId: z.number().int().positive(),
+  day: Day,
+  time: Time,
+});
+export type CreateAppointmentBody = z.infer<typeof CreateAppointmentBodySchema>;
+
+export const RescheduleAppointmentBodySchema = z.object({
+  day: Day,
+  time: Time,
+  /** Another doctor of the same branch; omitted — the same doctor. */
+  doctorId: z.number().int().positive().optional(),
+});
+export type RescheduleAppointmentBody = z.infer<typeof RescheduleAppointmentBodySchema>;
+
+export const CancelAppointmentQuerySchema = z.object({
+  reason: z.string().trim().max(200).optional(),
+});
+
+// ---------- appointments ----------
+
+export const APPOINTMENT_STATUSES = [
+  "waiting",
+  "confirmed",
+  "prepaid",
+  "came",
+  "noShow",
+  "cancelled",
+] as const;
+export const AppointmentStatusSchema = z.enum(APPOINTMENT_STATUSES);
+export type AppointmentStatus = z.infer<typeof AppointmentStatusSchema>;
+
+export const AppointmentSchema = z.object({
+  id: z.number().int(),
+  place: PlaceSchema,
+  day: Day,
+  timeFrom: Time,
+  timeTo: Time,
+  doctor: DoctorRefSchema,
+  services: z.array(z.object({ id: z.number().int(), name: z.string(), cost: z.number() })),
+  totalCost: z.number(),
+  status: AppointmentStatusSchema,
+  /** Clinic rules allow it right now (ТЗ 4.3); the server checks again on the action. */
+  canCancel: z.boolean(),
+  canReschedule: z.boolean(),
+});
+export type Appointment = z.infer<typeof AppointmentSchema>;
+
+export const AppointmentsQuerySchema = z.object({
+  scope: z.enum(["upcoming", "past"]).default("upcoming"),
+  clinicId: ClinicIdSchema.optional(),
+});
+
+export const AppointmentsResponseSchema = z.object({
+  appointments: z.array(AppointmentSchema),
+  /** Clinics that did not answer — the list may be incomplete; the app says so. */
+  unavailableClinics: z.array(z.object({ clinicId: ClinicIdSchema, clinicName: z.string() })),
+});
+export type AppointmentsResponse = z.infer<typeof AppointmentsResponseSchema>;
+
+export const AppointmentResponseSchema = z.object({ appointment: AppointmentSchema });
+
+// ---------- medical record (visits = /patient-seeing) ----------
+
+export const VisitSummarySchema = z.object({
+  id: z.number().int(),
+  place: PlaceSchema,
+  day: Day,
+  time: Time,
+  doctor: DoctorRefSchema,
+  /** First group names, e.g. «Жалобы · Заключение». */
+  sections: z.array(z.string()),
+});
+export type VisitSummary = z.infer<typeof VisitSummarySchema>;
+
+export const VisitsResponseSchema = z.object({ visits: z.array(VisitSummarySchema) });
+
+export const VisitSchema = VisitSummarySchema.extend({
+  /** Protocol groups as plain text (format of MyDoc `data` is not documented — never HTML). */
+  groups: z.array(z.object({ title: z.string(), text: z.string() })),
+});
+export type Visit = z.infer<typeof VisitSchema>;
+export const VisitParamsSchema = z.object({ clinicId: ClinicIdSchema, id: Id });
+export const VisitResponseSchema = z.object({ visit: VisitSchema });
+
+// ---------- payments (per clinic, ТЗ 4.10) ----------
+
+export const PaymentSchema = z.object({
+  id: z.number().int(),
+  place: PlaceSchema,
+  day: Day,
+  amount: z.number(),
+  kind: z.enum(["payment", "refund"]),
+  appointmentId: z.number().int().nullable(),
+});
+export type Payment = z.infer<typeof PaymentSchema>;
+
+export const ReceiptSchema = z.object({
+  id: z.number().int(),
+  place: PlaceSchema,
+  day: Day,
+  number: z.string(),
+  amount: z.number(),
+  /** Fiscal receipt link from MyDoc /paymentchecks.url */
+  url: z.string().nullable(),
+});
+export type Receipt = z.infer<typeof ReceiptSchema>;
+
+export const PaymentsResponseSchema = z.object({
+  payments: z.array(PaymentSchema),
+  receipts: z.array(ReceiptSchema),
+  totalPaid: z.number(),
+  /** Online payment (Kaspi/WebKassa) needs a MyDoc API method that does not exist yet. */
+  onlinePayment: z.enum(["live", "demo", "unavailable"]),
+});
+export type PaymentsResponse = z.infer<typeof PaymentsResponseSchema>;

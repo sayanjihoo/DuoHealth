@@ -89,6 +89,20 @@ export interface AuditEntry {
   at: Date;
 }
 
+/**
+ * Result of a create-appointment call, keyed by the app's Idempotency-Key: a repeated tap or a
+ * network retry returns the same appointment instead of booking twice (ТЗ 9.2). Holds only ids.
+ */
+export interface IdempotencyRecord {
+  userId: string;
+  key: string;
+  /** Hash of the request body: the same key with another body is a CONFLICT. */
+  requestHash: string;
+  clinicId: string;
+  appointmentId: number;
+  expiresAt: Date;
+}
+
 export interface Storage {
   readonly kind: "memory" | "postgres";
   clinics: {
@@ -118,5 +132,9 @@ export interface Storage {
   audit: {
     append(entry: AuditEntry): Promise<void>;
     recent(limit: number): Promise<AuditEntry[]>;
+  };
+  idempotency: {
+    get(userId: string, key: string): Promise<IdempotencyRecord | null>;
+    put(record: IdempotencyRecord): Promise<void>;
   };
 }

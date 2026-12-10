@@ -11,6 +11,7 @@ import {
 import { AppError } from "@mydoc/shared";
 import { DemoAuthProvider, MyDocAuthProvider, type AuthProvider } from "./auth/provider";
 import { SessionService } from "./auth/sessions";
+import { ClinicDirectory } from "./clinics/directory";
 import { ClinicRegistry } from "./clinics/registry";
 import type { GatewayConfig } from "./config";
 import { seedDemoAccounts, seedDemoClinics } from "./demo/seed";
@@ -21,6 +22,7 @@ import { registerAuthRoutes, registerLogoutRoute } from "./routes/auth";
 import { registerClinicRoutes } from "./routes/clinics";
 import { registerMeRoutes } from "./routes/me";
 import { registerMetaRoutes } from "./routes/meta";
+import { registerPatientRoutes } from "./routes/patient";
 import { createMemoryStorage } from "./storage/memory";
 import type { Storage } from "./storage/types";
 
@@ -83,7 +85,15 @@ export async function buildGateway(
     config.authProvider === "demo"
       ? new DemoAuthProvider(storage, options.now)
       : new MyDocAuthProvider();
-  const deps: GatewayDeps = { config, storage, registry, sessions, authProvider };
+  const deps: GatewayDeps = {
+    config,
+    storage,
+    registry,
+    directory: new ClinicDirectory(registry),
+    sessions,
+    authProvider,
+    now: options.now ?? Date.now,
+  };
 
   if (config.demoSeedClinics) await seedDemoClinics(storage, config);
   if (config.authProvider === "demo") await seedDemoAccounts(storage);
@@ -131,6 +141,7 @@ export async function buildGateway(
     registerLogoutRoute(secured, deps);
     registerMeRoutes(secured, deps);
     registerClinicRoutes(secured, deps);
+    registerPatientRoutes(secured, deps);
   });
 
   app.addHook("onClose", async () => {

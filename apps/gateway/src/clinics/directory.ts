@@ -1,0 +1,168 @@
+import { PRIORITY } from "@mydoc/mydoc-client";
+import type {
+  BookingAvailabilityResult,
+  BookingServicesResult,
+  MyDocBookingStaff,
+} from "@mydoc/mydoc-client";
+import type { DoctorRef, Place } from "@mydoc/shared";
+import { TtlCache } from "../lib/cache";
+import type { ClinicRegistry } from "./registry";
+
+const MIN = 60_000;
+
+/** TTLs from AGENTS.md §8.6. Patient data (journal, visits, payments) is never cached. */
+export const TTL = {
+  users: 60 * MIN,
+  positions: 60 * MIN,
+  services: 10 * MIN,
+  bookingServices: 5 * MIN,
+  bookingStaff: 10 * MIN,
+  slots: 30_000,
+} as const;
+
+export interface ServiceInfo {
+  name: string;
+  cost: number;
+  durationSec: number;
+}
+
+/**
+ * Reference data of a clinic that turns MyDoc ids into names: doctors, their positions, services,
+ * branches. Every cache key starts with the clinic id, so clinics never mix (ТЗ 3.3). Reads use
+ * normal priority; booking reads are interactive (a person is waiting).
+ */
+export class ClinicDirectory {
+  private readonly users = new TtlCache<Map<number, string>>(100);
+  private readonly positions = new TtlCache<Map<number, string>>(100);
+  private readonly services = new TtlCache<Map<number, ServiceInfo>>(100);
+  private readonly bookingServicesCache = new TtlCache<BookingServicesResult>(500);
+  private readonly bookingStaffCache = new TtlCache<MyDocBookingStaff[]>(500);
+  private readonly slots = new TtlCache<BookingAvailabilityResult>(2000);
+
+  constructor(private readonly registry: ClinicRegistry) {}
+
+  private userNames(clinicId: string): Promise<Map<number, string>> {
+    return this.users.getOrLoad(clinicId, TTL.users, async () => {
+      const client = await this.registry.client(clinicId);
+      const res = await client.users({}, PRIORITY.normal);
+      return new Map(res.items.map((u) => [u.id, u.fullname]));
+    });
+  }
+
+  /** userId → first position name (MyDoc: /userpositions + /positions). */
+  private userPositions(clinicId: string): Promise<Map<number, string>> {
+    return this.positions.getOrLoad(clinicId, TTL.positions, async () => {
+      const client = await this.registry.client(clinicId);
+      const [positions, links] = await Promise.all([
+        client.positions({}, PRIORITY.normal),
+        client.userPositions({}, PRIORITY.normal),
+      ]);
+      const names = new Map(positions.items.map((p) => [p.id, p.name]));
+      const result = new Map<number, string>();
+      for (const link of links.items) {
+        const name = names.get(link.pos_id);
+        if (name && !result.has(link.user_id)) result.set(link.user_id, name);
+      }
+      return result;
+    });
+  }
+
+  async doctors(clinicId: string, ids: number[]): Promise<Map<number, DoctorRef>> {
+    const [names, positions] = await Promise.all([
+      this.userNames(clinicId),
+      this.userPositions(clinicId).catch(() => new Map<number, string>()),
+    ]);
+    return new Map(
+      ids.map((id) => [
+        id,
+        { id, name: names.get(id) ?? `Врач №${id}`, position: positions.get(id) ?? null },
+      ]),
+    );
+  }
+
+  async doctor(clinicId: string, id: number): Promise<DoctorRef> {
+    return (await this.doctors(clinicId, [id])).get(id)!;
+  }
+
+  /** All services of the clinic (also those not offered online) — to name journal details. */
+  serviceMap(clinicId: string): Promise<Map<number, ServiceInfo>> {
+    return this.services.getOrLoad(clinicId, TTL.services, async () => {
+      const client = await this.registry.client(clinicId);
+      const res = await client.services({}, PRIORITY.normal);
+      return new Map(
+        res.items.map((s) => [
+          s.id,
+          { name: s.name, cost: Number(s.cost) || 0, durationSec: Number(s.duration) || 0 },
+        ]),
+      );
+    });
+  }
+
+  async place(clinicId: string, branchId: number): Promise<Place> {
+    const record = await this.registry.get(clinicId);
+    const branches = await this.registry.branches(clinicId).catch(() => []);
+    const branch = branches.find((b) => b.id === branchId);
+    return {
+      clinicId,
+      clinicName: record.name,
+      source: record.source,
+      branchId,
+      branchName: branch?.shortName ?? branch?.name ?? `Филиал №${branchId}`,
+      branchAddress: branch?.address ?? record.branchesMeta[String(branchId)]?.address ?? null,
+    };
+  }
+
+  bookingServices(clinicId: string, branchId: number): Promise<BookingServicesResult> {
+    return this.bookingServicesCache.getOrLoad(
+      `${clinicId}:${branchId}`,
+      TTL.bookingServices,
+      async () => (await this.registry.client(clinicId)).bookingServices({ branch_id: branchId }),
+    );
+  }
+
+  bookingStaff(
+    clinicId: string,
+    branchId: number,
+    serviceIds: number[],
+  ): Promise<MyDocBookingStaff[]> {
+    const csv = [...serviceIds].sort((a, b) => a - b).join(",");
+    return this.bookingStaffCache.getOrLoad(
+      `${clinicId}:${branchId}:${csv}`,
+      TTL.bookingStaff,
+      async () =>
+        (await this.registry.client(clinicId)).bookingStaff({
+          branch_id: branchId,
+          service_ids: csv,
+        }),
+    );
+  }
+
+  /** Free windows; 30 s cache, dropped for the doctor after every booking change. */
+  availability(
+    clinicId: string,
+    branchId: number,
+    serviceIds: number[],
+    doctorId: number,
+    date: string | undefined,
+  ): Promise<BookingAvailabilityResult> {
+    const csv = [...serviceIds].sort((a, b) => a - b).join(",");
+    return this.slots.getOrLoad(
+      `${clinicId}:${doctorId}:${branchId}:${csv}:${date ?? "first"}`,
+      TTL.slots,
+      async () =>
+        (await this.registry.client(clinicId)).bookingAvailability({
+          branch_id: branchId,
+          service_ids: csv,
+          staff_id: doctorId,
+          ...(date ? { datetime: date } : {}),
+        }),
+    );
+  }
+
+  /** After a booking, reschedule or cancel: free time of this doctor has changed. */
+  invalidateDoctorSlots(clinicId: string, doctorId: number): void {
+    this.slots.deletePrefix(`${clinicId}:${doctorId}:`);
+    // bookingservices carries slots_count / first_date of the branch
+    this.bookingServicesCache.deletePrefix(`${clinicId}:`);
+  }
+}
