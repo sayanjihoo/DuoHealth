@@ -317,3 +317,28 @@ describe("clinic onboarding without a release (ТЗ 1.2)", () => {
     expect(stored?.encryptedToken).not.toContain(TEST_TOKENS.alpha);
   });
 });
+
+describe("CORS for the web build", () => {
+  it("allows the write methods the app uses", async () => {
+    const cors = await createHarness({ config: { CORS_ORIGINS: "http://localhost:8081" } });
+    try {
+      for (const method of ["PUT", "PATCH", "DELETE"]) {
+        const res = await cors.app.inject({
+          method: "OPTIONS",
+          url: "/v1/patient/clinics/alpha/appointments/1",
+          headers: {
+            origin: "http://localhost:8081",
+            "access-control-request-method": method,
+            "access-control-request-headers": "authorization,content-type,idempotency-key",
+          },
+        });
+        expect(String(res.headers["access-control-allow-methods"])).toContain(method);
+        expect(String(res.headers["access-control-allow-headers"]).toLowerCase()).toContain(
+          "idempotency-key",
+        );
+      }
+    } finally {
+      await cors.close();
+    }
+  });
+});

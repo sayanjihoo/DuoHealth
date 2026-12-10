@@ -319,3 +319,23 @@ describe("isolation of doctors and clinics (ТЗ 3.2, 3.3, 11.3)", () => {
     expect((await h.get("/v1/patient/appointments", d2.tokens.accessToken)).statusCode).toBe(403);
   });
 });
+
+describe("drafts stay with the doctor (ТЗ 6)", () => {
+  it("the patient does not see a draft protocol", async () => {
+    const visit = await bookWithD2(h, p1.tokens.accessToken);
+    const before = VisitsResponseSchema.parse(
+      (await h.get("/v1/patient/clinics/alpha/visits", p1.tokens.accessToken)).json(),
+    ).visits.length;
+    const res = await send(
+      "PUT",
+      `/v1/doctor/clinics/alpha/appointments/${visit.id}/protocol`,
+      d2.tokens.accessToken,
+      { templateId: 1, status: "draft", values: { complaints: "Демо: черновик" } },
+    );
+    expect(res.statusCode).toBe(200);
+    const after = VisitsResponseSchema.parse(
+      (await h.get("/v1/patient/clinics/alpha/visits", p1.tokens.accessToken)).json(),
+    ).visits.length;
+    expect(after).toBe(before);
+  });
+});

@@ -9,7 +9,9 @@ import {
   PaymentsResponseSchema,
   VisitResponseSchema,
   VisitsResponseSchema,
+  myDocDayTimeToDate,
   normalizeMyDocTime,
+  todayInMyDoc,
   type AuthResponse,
 } from "@mydoc/shared";
 import { createHarness, PHONES } from "./harness";
@@ -456,5 +458,28 @@ describe("isolation (ТЗ 3.3, 10)", () => {
     expect(names(alpha)).toContain("УЗИ органов брюшной полости");
     expect(names(beta)).toContain("Консультация педиатра");
     expect(names(alpha)).not.toContain("Консультация педиатра");
+  });
+});
+
+describe("first free day (wizard opens on a day with times)", () => {
+  it("skips today when every start is already too close to now", async () => {
+    // Gateway clock: 13:50 today — MyDoc still has today's windows until 14:00 for Нурланов.
+    const lateNow = myDocDayTimeToDate(todayInMyDoc(), "13:50").getTime();
+    const late = await createHarness({ now: () => lateNow });
+    try {
+      const auth = await late.login("patient", PHONES.p1);
+      const res = await late.get(
+        "/v1/patient/clinics/alpha/availability?branchId=101&serviceIds=1203&doctorId=1103",
+        auth.tokens.accessToken,
+      );
+      const body = AvailabilityResponseSchema.parse(res.json());
+      if (body.availableDates.length) {
+        expect(body.times.length).toBeGreaterThan(0);
+        expect(body.availableDates).not.toContain(todayInMyDoc());
+        expect(body.date).not.toBe(todayInMyDoc());
+      }
+    } finally {
+      await late.close();
+    }
   });
 });

@@ -43,15 +43,14 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     if (controller.signal.aborted) {
       throw new ApiError("TIMEOUT", "Сервер долго не отвечает. Повторите попытку.", true);
     }
-    throw new ApiError(
+    // `fields` is for field-level validation only; the technical cause goes to Error.cause.
+    const networkError = new ApiError(
       "NETWORK",
       "Нет связи с сервером. Проверьте интернет и повторите.",
       true,
-      null,
-      {
-        cause: String(error),
-      },
     );
+    (networkError as Error).cause = error;
+    throw networkError;
   } finally {
     clearTimeout(timer);
   }

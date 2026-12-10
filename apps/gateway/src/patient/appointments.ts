@@ -196,9 +196,19 @@ export async function availability(
     durationSec,
     { stepMinutes: record.slotStepMin, notBeforeSeconds: notBefore },
   ).map((t) => ({ time: t.time, part: t.part }));
+  let availableDates = res.available_dates.map((d) => normalizeMyDocDay(d));
+  // MyDoc may still list today while every start is already too close to "now" — drop it, and
+  // when the app asked for "the first free day", move on to the next one.
+  if (times.length === 0 && date === todayInMyDoc(now)) {
+    availableDates = availableDates.filter((d) => d !== date);
+    if (!q.date && availableDates[0]) {
+      const next = await availability(deps, clinicId, { ...q, date: availableDates[0] }, now);
+      return { ...next, availableDates: next.availableDates.filter((d) => d !== date) };
+    }
+  }
   return {
     date,
-    availableDates: res.available_dates.map((d) => normalizeMyDocDay(d)),
+    availableDates,
     durationMin: Math.round(durationSec / 60),
     times,
   };

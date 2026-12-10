@@ -103,6 +103,11 @@ export async function buildGateway(
   await app.register(cors, {
     origin: config.corsOrigins.length ? config.corsOrigins : false,
     credentials: false,
+    // @fastify/cors allows only GET/HEAD/POST by default — the web build also reschedules
+    // (PATCH), cancels (DELETE) and saves protocols (PUT).
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Authorization", "Content-Type", "Accept", "Idempotency-Key"],
+    maxAge: 600,
   });
   await app.register(rateLimit, {
     global: false,

@@ -71,6 +71,15 @@ async function toVisitSummary(
   };
 }
 
+/**
+ * The patient sees only finished protocols (ТЗ 6: «опубликованное для него»); a doctor's draft
+ * has status 0 in the demo MIS. Status values of /patient-seeing are not documented —
+ * TODO(verify) with the live API.
+ */
+function isPublished(s: MyDocPatientSeeing): boolean {
+  return String(s.status) !== "0";
+}
+
 function requirePatient(m: MembershipRecord): number {
   if (!m.mydocPatientId) throw new AppError("FORBIDDEN", "Нет доступа к данным этой клиники.");
   return m.mydocPatientId;
@@ -87,7 +96,7 @@ export async function listVisits(
     { patient_id: patientId, limit: 100 },
     { maxPages: 5, priority: PRIORITY.normal },
   );
-  const own = res.items.filter((s) => s.patient_id === patientId);
+  const own = res.items.filter((s) => s.patient_id === patientId && isPublished(s));
   own.sort((a, b) => b.create_date - a.create_date);
   return Promise.all(own.map((s) => toVisitSummary(deps, membership.clinicId, s)));
 }
@@ -103,7 +112,7 @@ export async function getVisit(
     { id, limit: 5 },
     { maxPages: 1, priority: PRIORITY.interactive },
   );
-  const seeing = res.items.find((s) => s.id === id && s.patient_id === patientId);
+  const seeing = res.items.find((s) => s.id === id && s.patient_id === patientId && isPublished(s));
   if (!seeing) throw new AppError("NOT_FOUND", "Приём не найден.");
   const summary = await toVisitSummary(deps, membership.clinicId, seeing);
   const groups = [...seeing.details]

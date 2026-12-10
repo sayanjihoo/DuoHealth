@@ -1,37 +1,24 @@
-import { Tabs } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { useTranslation } from "react-i18next";
-import { tabIcon } from "@/components/TabIcon";
-import { tabScreenOptions } from "@/components/tabOptions";
+import { Stack } from "expo-router";
+import { colors, fonts } from "@/theme/tokens";
 
-export default function DoctorTabs() {
-  const { t } = useTranslation();
+/** Doctor area: tabs plus visit, patient and protocol screens on top of them. */
+export default function DoctorStack() {
   return (
-    <>
-      <StatusBar style="light" />
-      <Tabs screenOptions={tabScreenOptions}>
-        <Tabs.Screen
-          name="schedule"
-          options={{
-            title: t("doctor.tabs.schedule"),
-            tabBarIcon: tabIcon("calendar-outline", "calendar"),
-          }}
-        />
-        <Tabs.Screen
-          name="inbox"
-          options={{
-            title: t("doctor.tabs.inbox"),
-            tabBarIcon: tabIcon("notifications-outline", "notifications"),
-          }}
-        />
-        <Tabs.Screen
-          name="profile"
-          options={{
-            title: t("doctor.tabs.profile"),
-            tabBarIcon: tabIcon("person-circle-outline", "person-circle"),
-          }}
-        />
-      </Tabs>
-    </>
+    <Stack
+      screenOptions={{
+        headerShown: true,
+        headerBackTitle: "Назад",
+        headerTintColor: colors.primary,
+        headerTitleStyle: { fontFamily: fonts.semibold, color: colors.ink },
+        headerStyle: { backgroundColor: colors.paper },
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.paper },
+      }}
+    >
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="d/visit/[clinicId]/[id]" options={{ title: "Приём" }} />
+      <Stack.Screen name="d/patient/[clinicId]/[id]" options={{ title: "Карточка пациента" }} />
+      <Stack.Screen name="d/protocol/[clinicId]/[id]" options={{ title: "Протокол" }} />
+    </Stack>
   );
 }
