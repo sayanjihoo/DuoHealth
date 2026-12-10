@@ -159,6 +159,19 @@ export class ClinicDirectory {
     );
   }
 
+  /**
+   * Loads names of doctors, positions and services of every clinic at startup, so the first
+   * patient does not wait for them behind the 1 request / 2 s limit.
+   */
+  async warmUp(clinicIds: string[]): Promise<void> {
+    await Promise.allSettled(
+      clinicIds.map(async (id) => {
+        await this.serviceMap(id);
+        await this.doctors(id, []);
+      }),
+    );
+  }
+
   /** After a booking, reschedule or cancel: free time of this doctor has changed. */
   invalidateDoctorSlots(clinicId: string, doctorId: number): void {
     this.slots.deletePrefix(`${clinicId}:${doctorId}:`);

@@ -1,10 +1,11 @@
 import { Platform } from "react-native";
 
-/** Gateway address, inlined at build time from EXPO_PUBLIC_API_URL (eas.json / .env). */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8080").replace(
-  /\/+$/,
-  "",
-);
+/**
+ * Gateway address, inlined at build time from EXPO_PUBLIC_API_URL (eas.json / .env).
+ * "same-origin" — the web build is served by the gateway itself (demo deployment).
+ */
+const RAW_API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8080";
+export const API_URL = RAW_API_URL === "same-origin" ? "" : RAW_API_URL.replace(/\/+$/, "");
 
 export const IS_WEB = Platform.OS === "web";
 

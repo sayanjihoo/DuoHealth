@@ -30,3 +30,4 @@ web-build/
 .data/
 apps/mobile/dist/
 apps/mobile/.env
+.web-dist

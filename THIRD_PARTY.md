@@ -10,6 +10,7 @@
 | @expo/vector-icons | 15.1.1 | MIT | runtime | @mydoc/mobile |
 | @fastify/cors | 11.4.3 | MIT | runtime | @mydoc/gateway |
 | @fastify/rate-limit | 11.3.0 | MIT | runtime | @mydoc/gateway |
+| @fastify/static | 9.3.0 | MIT | runtime | @mydoc/gateway |
 | @fastify/swagger | 9.9.6 | MIT | runtime | @mydoc/gateway |
 | @fastify/swagger-ui | 6.1.5 | MIT | runtime | @mydoc/gateway |
 | @hookform/resolvers | 7.0.13 | MIT | runtime | @mydoc/mobile |

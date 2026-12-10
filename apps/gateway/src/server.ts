@@ -17,6 +17,7 @@ app.log.info(
 // Warm reference data with background priority; failures are fine (lazy load later).
 void deps.registry
   .warmUp()
+  .then(async () => deps.directory.warmUp((await deps.registry.list()).map((c) => c.id)))
   .catch((error: unknown) => app.log.warn({ err: error }, "warm-up failed"));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
