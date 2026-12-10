@@ -1,4 +1,4 @@
-# HANDOFF — с чего продолжить (состояние на 10 дек 2026, 13:30 Алматы)
+# HANDOFF — с чего продолжить (состояние на 10 дек 2026, 14:00 Алматы)
 
 Этот файл — для агента (Claude Code и др.), который продолжает работу. Сначала прочитай
 `AGENTS.md` целиком (бриф, правила, API MyDoc), потом этот файл. При расхождении прав
@@ -9,8 +9,8 @@
 | | |
 | --- | --- |
 | Репозиторий | `github.com/sayanjihoo/DuoHealth`, ветка `main`, CI зелёный |
-| Покрытие ТЗ | **81%** (live 40%) — `docs/tz-coverage.md`, пересчёт `node scripts/tz-coverage.mjs` |
-| Тесты | 119 (shared 28, mydoc-client 14, mock 15, gateway 62) — `pnpm test` |
+| Покрытие ТЗ | **85%** (live 45%) — `docs/tz-coverage.md`, пересчёт `node scripts/tz-coverage.mjs` |
+| Тесты | 133 (shared 32, mydoc-client 14, mock 15, gateway 72) — `pnpm test` |
 | Фазы AGENTS.md §16 | 0, 1, 2 — готовы по коду; 3 (шлифовка, сдача) — документы готовы, сдача за людьми |
 | Дедлайн | **13 дек 23:59** форма; заморозка 18:00 → тег `v1.0`; после 23:59 в `main` не пушить |
 | Автор коммитов | все коммиты агента — «DuoTech Agent». Положение п. 5.5: нужен вклад команды — люди коммитят от своих аккаунтов (Саян `sayanjihoo`, Адиль) |
@@ -34,6 +34,12 @@
 **Сервер:** лента изменений `/journaldatalog` (опрос 20 с) → нейтральные уведомления + сброс кэша
 слотов + лист ожидания; демо-деплой одним процессом (`src/demo-server.ts`): web-версия на `/`,
 API `/v1`, Swagger `/docs`, «Демо-МИС» `/demo-mis`.
+
+**Push (ТЗ 8.2):** `expo-notifications` в приложении, `expo-server-sdk` на шлюзе. Каждое событие →
+входящие + push по матрице каналов (`NOTIFICATION_MATRIX` в shared: что шлёт WhatsApp — push
+выключен по умолчанию). Устройство привязано к сессии и активной роли; тексты — `neutralPushText`.
+Экран «Настройки уведомлений» у обеих ролей; после записи в лист ожидания — кнопка «Сообщить
+push-уведомлением». Нужны ключи FCM/APNs и `projectId` EAS — шаги людей в `docs/release.md`.
 
 **Документы для жюри:** `README.md`, `docs/{tz-coverage,api-usage,api-gap-proposal,security,
 limitations,pilot-plan,demo-script,judge-qa,deploy,release,questions}.md`, страница демо
@@ -59,6 +65,11 @@ apps/gateway/src/
   doctor/service.ts     расписание, приём, статус, карточка/история, шаблоны, протокол
   sync/worker.ts        SyncWorker — лента /journaldatalog → inbox, слоты, waitlist
   waitlist/service.ts   Waitlist — подписка, поиск окна, предложения (≤3), accept, sweep 10 мин
+  notifications/service.ts  Notifications.deliver(item) — ЕДИНСТВЕННЫЙ путь события к человеку:
+                        входящие + push (настройки, живая сессия, та же роль); устройства, настройки
+  notifications/push.ts ExpoPushSender | DisabledPushSender (PUSH_PROVIDER=off) | MemoryPushSender (тесты:
+                        `h.push.sent`, `h.push.unregistered`)
+  routes/notifications.ts  /v1/devices, /v1/notification-settings
   routes/{patient,doctor,inbox}.ts  маршруты; demo-server.ts — демо «всё в одном»
   test/{patient,doctor,waitlist,auth}.test.ts  интеграционные тесты через harness (inject, без сети)
 apps/mock-mydoc/src/routes/
@@ -72,6 +83,10 @@ apps/mobile/src/
   app/(doctor)/(tabs)/{schedule,inbox,profile}.tsx, d/{visit,patient,protocol}/[clinicId]/[id].tsx
   components/  AppointmentCard, SlotPicker, ProtocolForm, InboxView, WaitlistJoin, FileList, Pieces
   lib/format.ts  даты (UTC+5, «Сегодня/Завтра»), деньги, статусы
+  lib/push.ts / push.web.ts  expo-notifications (нативно) / заглушка для web — Metro берёт .web.ts
+  components/PushBridge.tsx  тихая регистрация телефона, переход во входящие по нажатию на push
+  api/notifications.ts       настройки, usePushOnThisPhone (включить/выключить, флаг отказа в SecureStore)
+app.config.ts  подставляет GOOGLE_SERVICES_JSON (EAS-переменная) в Android-сборку
 scripts/check-routes.mjs   в `pnpm lint`: падает, если два экрана дают один URL
 scripts/e2e/               Playwright-прогоны web-сборки (см. §6)
 ```
@@ -105,7 +120,11 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
    `h.deps.sync.tick()`; часы шлюза — `createHarness({ now })` (у мока часы реальные).
 10. `lru-cache` нельзя (лицензия BlueOak) — свой `TtlCache`. Новые зависимости — только
     MIT/Apache/BSD/ISC + `node scripts/third-party.mjs` (обновляет `THIRD_PARTY.md`).
-11. В `.tsx` не вставляй литералы неразрывных пробелов — `no-irregular-whitespace`; используй
+11. **Push не проверить в web/Expo Go** — только в сборке с `projectId` EAS и ключами. В браузере экран
+    настроек показывает «Push недоступны в этой версии» — это ожидаемо.
+12. Новые события для людей — только через `deps.notifications.deliver`, не `storage.inbox.add`,
+    иначе push молча не уйдёт.
+13. В `.tsx` не вставляй литералы неразрывных пробелов — `no-irregular-whitespace`; используй
     `String.fromCharCode` (см. `lib/format.ts`).
 
 ## 5. Что осталось — по приоритету
@@ -129,13 +148,8 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
 - [ ] `docs/tz-coverage.md`: 10.1 → live (HTTPS), 11.5 — по факту проверки на устройствах.
 
 ### Агенту — код (по пользе для оценки)
-1. **Push-уведомления** (ТЗ 8.2, 10.5; сейчас 🟠/⬜): `expo-notifications` в приложении (только
-   dev/preview-сборки, не Expo Go), `POST /v1/devices {expoPushToken, platform}`,
-   `GET/PUT /v1/notification-settings`; отправка из `SyncWorker`/`Waitlist` через Expo Push API
-   (`expo-server-sdk`, MIT) **только нейтральные тексты**; матрица каналов AGENTS.md §8.9: события,
-   которые уже шлёт WhatsApp, — push выключен по умолчанию; «более раннее время» — включён.
-   Android-push в standalone-сборке требует FCM-ключа в EAS — это шаг людей, записать в
-   `docs/release.md`.
+1. ~~Push-уведомления~~ — сделано (код и тесты). Осталось людям: Firebase + FCM V1 в EAS, `projectId`
+   (`docs/release.md` → «Push»), проверка на телефонах.
 2. **Первая запись в новую клинику** (сценарий B `POST /appointments` по ИИН/ФИО с согласием) —
    поднимет 3.1/11.3; сейчас запись только там, где карточка есть.
 3. **PostgreSQL-хранилище** (`STORAGE=postgres`, интерфейс `storage/types.ts`) — для пилота и чтобы

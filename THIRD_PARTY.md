@@ -27,8 +27,10 @@
 | expo-linking | 58.0.17 | MIT | runtime | @mydoc/mobile |
 | expo-localization | 58.0.5 | MIT | runtime | @mydoc/mobile |
 | expo-network | 58.0.6 | MIT | runtime | @mydoc/mobile |
+| expo-notifications | 58.1.11 | MIT | runtime | @mydoc/mobile |
 | expo-router | 58.0.35 | MIT | runtime | @mydoc/mobile |
 | expo-secure-store | 58.0.4 | MIT | runtime | @mydoc/mobile |
+| expo-server-sdk | 8.0.0 | MIT | runtime | @mydoc/gateway |
 | expo-splash-screen | 58.0.15 | MIT | runtime | @mydoc/mobile |
 | expo-status-bar | 58.0.6 | MIT | runtime | @mydoc/mobile |
 | expo-system-ui | 58.0.7 | MIT | runtime | @mydoc/mobile |
