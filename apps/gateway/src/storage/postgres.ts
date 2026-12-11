@@ -185,6 +185,13 @@ create table snapshots (
     version: 2,
     sql: "alter table clinics alter column patient_source_id drop not null;",
   },
+  {
+    version: 3,
+    sql: `alter table waitlist_subscriptions add column preferences jsonb;
+          alter table waitlist_offers add column accepted_at timestamptz,
+            add column booked_appointment_id integer;
+          create index waitlist_offers_report on waitlist_offers (clinic_id, sent_at);`,
+  },
 ];
 
 /** Applies pending migrations once, under a transaction-scoped advisory lock. */
@@ -293,6 +300,7 @@ const subFrom = (r: Row): WaitlistSubscription => ({
   serviceIds: r.service_ids,
   dateFrom: r.date_from,
   dateTo: r.date_to,
+  preferences: r.preferences ?? undefined,
   appointmentId: r.appointment_id,
   appointmentStart: r.appointment_start,
   status: r.status,
@@ -307,6 +315,8 @@ const offerFrom = (r: Row): WaitlistOffer => ({
   time: r.time,
   sentAt: r.sent_at,
   outcome: r.outcome,
+  acceptedAt: r.accepted_at,
+  bookedAppointmentId: r.booked_appointment_id,
 });
 
 const deviceFrom = (r: Row): DeviceRecord => ({
@@ -723,8 +733,9 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
       create: async (s) => {
         await db.query(
           `insert into waitlist_subscriptions (id, user_id, clinic_id, branch_id, doctor_id,
-             service_ids, date_from, date_to, appointment_id, appointment_start, status, created_at)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+             service_ids, date_from, date_to, appointment_id, appointment_start, status, created_at,
+             preferences)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
           [
             s.id,
             s.userId,
@@ -738,6 +749,7 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
             s.appointmentStart,
             s.status,
             s.createdAt,
+            s.preferences ?? null,
           ],
         );
       },
@@ -772,23 +784,49 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
             id,
           ]);
       },
+      markAccepted: async (id, at) => {
+        await db.query(
+          "update waitlist_offers set accepted_at = $2 where id = $1 and accepted_at is null",
+          [id, at],
+        );
+      },
+      finishOffer: async (id, appointmentId) => {
+        await db.query(
+          `with booked as (
+             update waitlist_offers set outcome = 'booked', booked_appointment_id = $2
+             where id = $1 returning subscription_id
+           ) update waitlist_subscriptions set status = 'fulfilled'
+             where id in (select subscription_id from booked)`,
+          [id, appointmentId],
+        );
+      },
       offersOf: (subscriptionId) =>
         many(
           "select * from waitlist_offers where subscription_id = $1 order by sent_at desc",
           [subscriptionId],
           offerFrom,
         ),
-      stats: async () => {
+      stats: async (clinicIds, from, to) => {
         const r = (
-          await db.query<{ subscriptions: string; offers: string; booked: string }>(
-            `select (select count(*) from waitlist_subscriptions) as subscriptions,
-                    (select count(*) from waitlist_offers) as offers,
-                    (select count(*) from waitlist_offers where outcome = 'booked') as booked`,
+          await db.query<{
+            subscriptions: string;
+            offers: string;
+            accepted: string;
+            booked: string;
+          }>(
+            `select (select count(*) from waitlist_subscriptions
+                      where clinic_id = any($1) and created_at >= $2 and created_at <= $3) as subscriptions,
+                    count(*) as offers,
+                    count(*) filter (where accepted_at is not null or outcome = 'booked') as accepted,
+                    count(*) filter (where outcome = 'booked') as booked
+             from waitlist_offers where clinic_id = any($1) and sent_at >= $2 and sent_at <= $3`,
+            [clinicIds, from, to],
           )
         ).rows[0]!;
         return {
           subscriptions: Number(r.subscriptions),
           offersSent: Number(r.offers),
+          offersAccepted: Number(r.accepted),
           slotsFilled: Number(r.booked),
         };
       },

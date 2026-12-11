@@ -75,7 +75,8 @@ with sync_playwright() as p:
     expect(no_slots.or_(shown(page, "К какому врачу вы хотите попасть?")).first).to_be_visible(timeout=12000)
     pick_doctor(page)
     expect(no_slots).to_be_visible(timeout=12000)
-    button(page, "Нет удобного времени? Встать в лист ожидания").click()
+    expect(shown(page, "Предложение не резервирует время. Его нужно подтвердить.")).to_be_visible()
+    button(page, "Встать в лист ожидания").click()
     expect(shown(page, "Вы в листе ожидания")).to_be_visible(timeout=12000)
     page.screenshot(path=OUT / "waitlist.png")
 

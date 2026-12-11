@@ -1,4 +1,10 @@
-import type { CapabilityMap, ClinicSource, NotificationEvent, Role } from "@mydoc/shared";
+import type {
+  CapabilityMap,
+  ClinicSource,
+  NotificationEvent,
+  Role,
+  WaitlistPreferences,
+} from "@mydoc/shared";
 
 /**
  * The gateway stores NO medical data: only clinic connection settings, users (phone), memberships
@@ -145,6 +151,7 @@ export interface WaitlistSubscription {
   serviceIds: number[];
   dateFrom: string;
   dateTo: string;
+  preferences?: WaitlistPreferences | undefined;
   /** "Хочу раньше": the visit to move; offers must start before it */
   appointmentId: number | null;
   appointmentStart: string | null;
@@ -160,6 +167,8 @@ export interface WaitlistOffer {
   time: string;
   sentAt: Date;
   outcome: "sent" | "booked" | "taken";
+  acceptedAt?: Date | null;
+  bookedAppointmentId?: number | null;
 }
 
 /**
@@ -229,8 +238,19 @@ export interface Storage {
     addOffer(offer: WaitlistOffer): Promise<void>;
     getOffer(id: string): Promise<WaitlistOffer | null>;
     updateOffer(id: string, patch: Partial<Pick<WaitlistOffer, "outcome">>): Promise<void>;
+    markAccepted(id: string, at: Date): Promise<void>;
+    finishOffer(id: string, appointmentId: number): Promise<void>;
     offersOf(subscriptionId: string): Promise<WaitlistOffer[]>;
-    stats(): Promise<{ subscriptions: number; offersSent: number; slotsFilled: number }>;
+    stats(
+      clinicIds: string[],
+      from: Date,
+      to: Date,
+    ): Promise<{
+      subscriptions: number;
+      offersSent: number;
+      offersAccepted: number;
+      slotsFilled: number;
+    }>;
   };
   devices: {
     /** One token = one phone = one session: registering a known token moves it to this session. */

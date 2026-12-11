@@ -1,11 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { AppError, ClinicSchema, ClinicSourceSchema } from "@mydoc/shared";
+import { AppError, ClinicSchema, ClinicSourceSchema, WaitlistStatsSchema } from "@mydoc/shared";
 import { ADMIN_CSP, ADMIN_HTML, ADMIN_JS } from "../admin/page";
 import { NewClinicSchema, onboardClinic } from "../clinics/onboarding";
 import { safeEqual } from "../lib/crypto";
 import { audit, type GatewayDeps } from "../http/context";
+import { waitlistReport } from "../waitlist/service";
 
 const AdminClinicSchema = z.object({
   id: z.string(),
@@ -16,6 +17,7 @@ const AdminClinicSchema = z.object({
   status: z.enum(["ok", "unavailable"]),
   branches: z.number().nullable(),
   createdAt: z.string(),
+  waitlist: WaitlistStatsSchema,
 });
 
 /**
@@ -50,7 +52,12 @@ export function registerAdminRoutes(
     async (req, reply) => {
       requireAdmin(req);
       const records = await deps.registry.list();
-      const branches = await Promise.allSettled(records.map((r) => deps.registry.branches(r.id)));
+      const [branches, metrics] = await Promise.all([
+        Promise.allSettled(records.map((r) => deps.registry.branches(r.id))),
+        Promise.all(
+          records.map((r) => waitlistReport(deps, [r.id], r.source === "mock" ? "demo" : "mydoc")),
+        ),
+      ]);
       reply.header("cache-control", "no-store");
       return {
         clinics: records.map((r, i) => {
@@ -63,6 +70,7 @@ export function registerAdminRoutes(
             status: result.status === "fulfilled" ? ("ok" as const) : ("unavailable" as const),
             branches: result.status === "fulfilled" ? result.value.length : null,
             createdAt: r.createdAt.toISOString(),
+            waitlist: metrics[i]!,
           };
         }),
       };

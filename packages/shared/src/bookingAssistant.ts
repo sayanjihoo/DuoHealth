@@ -109,15 +109,18 @@ export function filterAssistantStarts(
 ): { day: string; time: string }[] {
   if (!bookingDateAllowed(response.date, filters)) return [];
   return response.times
-    .filter(
-      ({ time }) =>
-        /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) &&
-        (!filters.after ||
-          time > filters.after ||
-          (!filters.afterExclusive && time === filters.after)) &&
-        (!filters.before ||
-          time < filters.before ||
-          (!filters.beforeExclusive && time === filters.before)),
-    )
+    .filter(({ time }) => bookingTimeAllowed(time, filters))
     .map(({ time }) => ({ day: response.date, time }));
+}
+
+export function bookingTimeAllowed(time: string, filters: Partial<BookingHours>): boolean {
+  return (
+    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) &&
+    (!filters.after ||
+      time > filters.after ||
+      (!filters.afterExclusive && time === filters.after)) &&
+    (!filters.before ||
+      time < filters.before ||
+      (!filters.beforeExclusive && time === filters.before))
+  );
 }

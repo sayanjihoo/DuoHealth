@@ -4,6 +4,7 @@ import { useRouter, type Href } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { InboxItemDto, MobileInboxItemDto } from "@mydoc/shared";
 import { useAcceptOffer, useInbox, useMarkInboxRead } from "@/api/inbox";
+import { isApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { useSession } from "@/state/session";
@@ -172,6 +173,9 @@ function Item({ item }: { item: MobileInboxItemDto }) {
         ) : (
           <>
             {accept.error ? <ErrorState error={accept.error} /> : null}
+            <AppText variant="caption" tone="muted">
+              {tr("Предложение не резервирует время. Его нужно подтвердить.")}
+            </AppText>
             <Button
               title={
                 item.appointmentId
@@ -179,7 +183,7 @@ function Item({ item }: { item: MobileInboxItemDto }) {
                   : tr("Записаться на это время")
               }
               loading={accept.isPending}
-              disabled={Boolean(accept.error)}
+              disabled={isApiError(accept.error) && !accept.error.retryable}
               onPress={() => accept.mutate(item.offerId!)}
             />
           </>

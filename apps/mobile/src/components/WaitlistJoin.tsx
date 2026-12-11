@@ -1,9 +1,12 @@
-import { addDaysToMyDocDate, todayInMyDoc } from "@mydoc/shared";
+import { addDaysToMyDocDate, todayInMyDoc, type WaitlistPreferences } from "@mydoc/shared";
+import { useRouter } from "expo-router";
 import { useJoinWaitlist, useWaitlist } from "@/api/inbox";
 import { usePushOnThisPhone } from "@/api/notifications";
 import { formatDay } from "@/lib/format";
+import { formatWaitlistConditions } from "@/lib/waitlist";
+import { AppText } from "./AppText";
 import { Button } from "./Button";
-import { Notice } from "./Pieces";
+import { Card, Notice } from "./Pieces";
 import { ErrorState } from "./States";
 import { tr } from "@/i18n/tr";
 
@@ -22,23 +25,51 @@ export function WaitlistJoin(props: {
   /** day of the visit to move — the end of the waiting period */
   appointmentDay?: string;
   dateRange?: { from: string; to: string };
+  preferences?: WaitlistPreferences;
+  summary?: string;
 }) {
   const join = useJoinWaitlist();
   const list = useWaitlist();
+  const router = useRouter();
   const existing = list.data?.subscriptions.find(
     (s) =>
       s.status === "active" &&
       s.clinicId === props.clinicId &&
       s.doctor.id === props.doctorId &&
-      (!props.dateRange ||
-        (s.branchId === props.branchId &&
-          s.dateFrom === props.dateRange.from &&
-          s.dateTo === props.dateRange.to)) &&
       (props.appointmentId ? s.appointmentId === props.appointmentId : s.appointmentId === null),
   );
 
+  if (
+    existing &&
+    props.dateRange &&
+    props.summary &&
+    (existing.branchId !== props.branchId ||
+      existing.dateFrom !== props.dateRange.from ||
+      existing.dateTo !== props.dateRange.to ||
+      (existing.serviceIds &&
+        [...existing.serviceIds].sort().join(",") !== [...props.serviceIds].sort().join(",")) ||
+      formatWaitlistConditions(existing.dateFrom, existing.dateTo, existing.preferences) !==
+        formatWaitlistConditions(props.dateRange.from, props.dateRange.to, props.preferences))
+  ) {
+    return (
+      <Card>
+        <AppText variant="body">
+          {tr(
+            "У этого врача уже есть ваша подписка. Проверьте сохранённые условия перед новой подпиской.",
+          )}
+        </AppText>
+        <Button
+          title={tr("Открыть лист ожидания")}
+          variant="secondary"
+          onPress={() => router.push("/waitlist")}
+        />
+      </Card>
+    );
+  }
+
   if (existing || join.isSuccess) {
-    const until = existing?.dateTo ?? join.data?.subscription.dateTo;
+    const saved = existing ?? join.data?.subscription;
+    const until = saved?.dateTo;
     return (
       <>
         <Notice
@@ -60,12 +91,44 @@ export function WaitlistJoin(props: {
                   )
           }
         />
+        {saved && props.summary ? (
+          <AppText variant="caption">
+            {formatWaitlistConditions(saved.dateFrom, saved.dateTo, saved.preferences)}
+          </AppText>
+        ) : null}
         <PushOffer />
       </>
     );
   }
 
   const today = todayInMyDoc();
+  const subscribe = () =>
+    join.mutate({
+      clinicId: props.clinicId,
+      branchId: props.branchId,
+      doctorId: props.doctorId,
+      serviceIds: props.serviceIds,
+      dateFrom: props.dateRange?.from ?? today,
+      dateTo: props.appointmentDay ?? props.dateRange?.to ?? addDaysToMyDocDate(today, WAIT_DAYS),
+      ...(props.appointmentId ? { appointmentId: props.appointmentId } : {}),
+      ...(props.preferences ? { preferences: props.preferences } : {}),
+    });
+  if (props.summary && props.dateRange) {
+    return (
+      <Card>
+        <AppText variant="title3">{tr("Лист ожидания")}</AppText>
+        <AppText variant="bodyStrong">{props.summary}</AppText>
+        <AppText variant="body">
+          {formatWaitlistConditions(props.dateRange.from, props.dateRange.to, props.preferences)}
+        </AppText>
+        <AppText variant="caption" tone="muted">
+          {tr("Предложение не резервирует время. Его нужно подтвердить.")}
+        </AppText>
+        {join.error ? <ErrorState error={join.error} /> : null}
+        <Button title={tr("Встать в лист ожидания")} loading={join.isPending} onPress={subscribe} />
+      </Card>
+    );
+  }
   return (
     <>
       {join.error ? <ErrorState error={join.error} /> : null}
@@ -87,18 +150,7 @@ export function WaitlistJoin(props: {
         }
         variant="secondary"
         loading={join.isPending}
-        onPress={() =>
-          join.mutate({
-            clinicId: props.clinicId,
-            branchId: props.branchId,
-            doctorId: props.doctorId,
-            serviceIds: props.serviceIds,
-            dateFrom: props.dateRange?.from ?? today,
-            dateTo:
-              props.appointmentDay ?? props.dateRange?.to ?? addDaysToMyDocDate(today, WAIT_DAYS),
-            ...(props.appointmentId ? { appointmentId: props.appointmentId } : {}),
-          })
-        }
+        onPress={subscribe}
       />
     </>
   );

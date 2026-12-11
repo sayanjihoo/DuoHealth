@@ -3,6 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
   AppointmentResponseSchema,
+  ClinicIdSchema,
   InboxReadBodySchema,
   InboxResponseSchema,
   WaitlistCreateBodySchema,
@@ -11,6 +12,7 @@ import {
   WaitlistSubscriptionResponseSchema,
 } from "@mydoc/shared";
 import { authOf, requireRole, type GatewayDeps } from "../http/context";
+import { waitlistReport } from "../waitlist/service";
 
 const secured = [{ bearerAuth: [] }];
 
@@ -170,10 +172,20 @@ export function registerWaitlistStats(app: FastifyInstance, deps: GatewayDeps): 
     {
       schema: {
         tags: ["meta"],
-        summary: "Метрики листа ожидания",
+        summary: "Метрики листа ожидания демо-клиник",
+        querystring: z.object({ clinicId: ClinicIdSchema.optional() }),
         response: { 200: WaitlistStatsSchema },
       },
     },
-    async () => deps.storage.waitlist.stats(),
+    async (req) => {
+      const clinics = (await deps.registry.list()).filter(
+        (c) => c.source === "mock" && (!req.query.clinicId || c.id === req.query.clinicId),
+      );
+      return waitlistReport(
+        deps,
+        clinics.map((c) => c.id),
+        "demo",
+      );
+    },
   );
 }

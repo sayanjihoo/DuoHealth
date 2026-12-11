@@ -72,10 +72,13 @@ export const ADMIN_HTML = `<!doctype html>
     <input id="key" type="password" autocomplete="off" spellcheck="false">
     <button id="list" class="secondary" type="button">Показать подключённые клиники</button>
     <div id="listMsg" class="msg" role="status"></div>
-    <table id="clinics" hidden>
-      <thead><tr><th>Клиника</th><th>ID</th><th>Связь с МИС</th><th>Филиалов</th></tr></thead>
-      <tbody></tbody>
-    </table>
+    <div style="overflow-x:auto">
+      <table id="clinics" hidden>
+        <thead><tr><th>Клиника</th><th>ID</th><th>Связь с МИС</th><th>Филиалов</th><th>Лист ожидания</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="lead">Метрики за последние 30 календарных дней по времени Казахстана. Для предложений, отправленных за этот период, считаются принятия и успешные записи или переносы. Повторные нажатия не увеличивают счётчик.</p>
   </div>
 
   <h2>Новая клиника</h2>
@@ -189,6 +192,10 @@ export const ADMIN_JS = `"use strict";
             : c.status === "ok" ? tag("работает", "ok") : tag("не отвечает", "bad")
         );
         tr.appendChild(cell(c.branches === null ? "—" : String(c.branches)));
+        var w = c.waitlist;
+        tr.appendChild(cell(w.offersSent + " отправлено · " + w.offersAccepted + " принято · " +
+          w.slotsFilled + " подтверждено. " + w.periodFrom + " – " + w.periodTo +
+          " · " + (w.source === "demo" ? "События демо-МИС" : "События шлюза MyDoc")));
         body.appendChild(tr);
       });
       $("clinics").hidden = false;

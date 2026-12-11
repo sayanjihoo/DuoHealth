@@ -20,7 +20,7 @@ const SNAPSHOT = "demo-mis";
 /** Bump when the shape of the mock's store changes incompatibly: old snapshots are dropped. */
 const FORMAT = 1;
 /** Fields that always come from the current code, not from the snapshot. */
-const FROM_CODE = new Set(["key", "name", "token", "templates", "photos"]);
+const FROM_CODE = new Set(["key", "name", "token", "templates", "photos", "worktime"]);
 
 interface Saved {
   format: number;

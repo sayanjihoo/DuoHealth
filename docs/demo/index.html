@@ -349,9 +349,10 @@
           результат приёма можно проверить на открытом стенде DuoTech.
         </p>
         <div class="stat">
-          <b id="coverage">91%</b
+          <b id="coverage">92%</b
           ><span
-            >пунктов ТЗ покрыто по матрице команды. Открытый стенд использует две демо-клиники.</span
+            >пунктов ТЗ покрыто по матрице команды. Открытый стенд использует две
+            демо-клиники.</span
           >
         </div>
       </div>
@@ -367,7 +368,7 @@
             href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-assistant-quality/DuoHealth-Android-0.1.0-assistant-quality-arm64.apk"
           >
             <strong>Android (GitHub)</strong
-            ><small>APK с подбором времени и пояснением учебных анализов. Android 7 и новее, ARM64.</small
+            ><small>Подписанная сборка для Android 7 и новее, ARM64.</small
             ><span class="go">Скачать APK</span>
           </a>
           <a
@@ -376,7 +377,9 @@
             href="exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json"
           >
             <strong>iOS (Expo Go)</strong
-            ><small>Манифест и ресурсы проверены. Запуск на физическом iPhone ещё не проверен.</small
+            ><small
+              >Установите Expo Go с поддержкой SDK 58. Запуск на физическом iPhone ожидает
+              проверки.</small
             ><span class="go">Открыть в Expo Go</span>
           </a>
           <a
@@ -393,16 +396,22 @@
             style="--c: var(--blue)"
             href="https://mydocgateway-production.up.railway.app/demo-mis"
           >
-            <strong>Демо-МИС</strong
-            ><small>Журнал записей и протоколов на демо-стенде.</small
+            <strong>Демо-МИС</strong><small>Журнал записей и протоколов на демо-стенде.</small
             ><span class="go">Открыть</span>
           </a>
         </div>
         <p>
           На Android скачайте APK и откройте файл. Если система запросит разрешение на установку,
           разрешите её для приложения, которым открыли APK. На экране входа выберите пациента или
-          врача и нажмите кнопку с именем тестового пользователя.
+          врача и нажмите кнопку с именем тестового пользователя. На iPhone откройте кнопку Expo Go
+          из Safari или отсканируйте QR.
         </p>
+        <img
+          src="expo-go-qr.png"
+          alt="QR-код для запуска MyDoc Mobile в Expo Go"
+          width="148"
+          height="148"
+        />
       </section>
 
       <section aria-labelledby="acc">
@@ -476,12 +485,29 @@
           <li>
             «Протокол приёма» → «Консультативный приём» → заполнить → «Сохранить итоговый протокол».
           </li>
-          <li>Снова <b>пациент</b>: «Медкарта» → свежий приём с заключением врача.</li>
           <li>
-            Лист ожидания: «Мои записи» → запись → «Хочу раньше» → уведомление «Появилось более
-            раннее время» → перенос в одно касание.
+            Снова <b>пациент</b>: «Готовы результаты приёма» → итоговый протокол той же записи.
+          </li>
+          <li>
+            Точный лист ожидания: «Подобрать время» → «Кардиолог после 18:00» с выбранной датой →
+            подписка на указанные условия. Когда освободится вечернее окно, откройте предложение и
+            подтвердите запись.
           </li>
         </ol>
+        <p>
+          В карточке подтверждённой консультации кардиолога в «Альфе» есть учебная памятка. Отчёт
+          листа ожидания показывает отправленные, принятые и подтверждённые предложения.
+        </p>
+        <p>
+          <a
+            href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/demo-script.md"
+            >Сценарий с подготовкой вечернего окна</a
+          >
+          ·
+          <a href="https://mydocgateway-production.up.railway.app/v1/meta/waitlist?clinicId=alpha"
+            >Счётчики «Альфы»</a
+          >
+        </p>
       </section>
 
       <section aria-labelledby="what">
@@ -509,7 +535,8 @@
               <li>онлайн-оплата Kaspi / WebKassa — не подключена</li>
             </ul>
             <p style="margin: 12px 0 0">
-              <a href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/api-gap-proposal.md"
+              <a
+                href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/api-gap-proposal.md"
                 >Предложение по методам API</a
               >
             </p>
@@ -523,12 +550,13 @@
         <ol>
           <li>
             Войдите как пациент и откройте «Подобрать время». Введите «Нужен кардиолог после 09:00,
-            филиал Центр». Выберите окно и подтвердите запись. Запрос про терапевта после 23:00
-            ведёт к листу ожидания, когда есть подходящий врач.
+            филиал Центр». Выберите окно и подтвердите запись. Когда подходящих окон нет, лист
+            ожидания показывает сохранённые даты, исключённые дни и ограничения по времени.
           </li>
           <li>
-            Откройте «Медкарта» → «Анализы» → «Пояснить анализ», выберите «Общий анализ крови»
-            и найдите показатель ниже интервала. Бланк вымышленный, вопросы врачу приведены под результатами.
+            Откройте «Медкарта» → «Анализы» → «Пояснить анализ», выберите «Общий анализ крови» и
+            найдите показатель ниже интервала. Бланк вымышленный, вопросы врачу приведены под
+            результатами.
           </li>
         </ol>
         <p>
@@ -539,7 +567,8 @@
           >Рабочая ветка DuoHealth</a
         >
         ·
-        <a href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/assistant-quality.md"
+        <a
+          href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/assistant-quality.md"
           >Контрольные запросы и результаты проверки</a
         >
       </section>
@@ -547,7 +576,9 @@
       <section aria-labelledby="docs">
         <h2 id="docs">Код и документы</h2>
         <div class="actions">
-          <a class="action" href="https://github.com/sayanjihoo/DuoHealth/tree/android-preview-0.1.0-assistant-quality"
+          <a
+            class="action"
+            href="https://github.com/sayanjihoo/DuoHealth/tree/android-preview-0.1.0-assistant-quality"
             ><strong>Исходный код APK</strong><small>Запуск, архитектура и аккаунты.</small
             ><span class="go">GitHub</span></a
           >
@@ -577,8 +608,8 @@
       </section>
 
       <p class="note">
-        В демонстрационных сценариях используйте вымышленные данные. Для самостоятельной проверки
-        на iPhone откройте ссылку Expo Go выше.
+        В демонстрационных сценариях используйте вымышленные данные. Для самостоятельной проверки на
+        iPhone откройте ссылку Expo Go выше.
       </p>
     </main>
 

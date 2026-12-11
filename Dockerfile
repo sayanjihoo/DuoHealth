@@ -54,8 +54,9 @@ RUN EXPO_PUBLIC_API_URL="$EXPO_IOS_API_URL" npx expo export --platform ios --no-
 FROM base AS demo
 COPY --from=web --chown=node:node /app/web /app/web
 COPY --from=web --chown=node:node /app/expo-go-ios /app/expo-go-ios
+COPY --chown=node:node docs/demo /app/jury
 WORKDIR /app/apps/gateway
-ENV WEB_DIST_DIR=/app/web EXPO_GO_IOS_DIR=/app/expo-go-ios AUTH_PROVIDER=demo DEMO_SEED_CLINICS=true
+ENV WEB_DIST_DIR=/app/web EXPO_GO_IOS_DIR=/app/expo-go-ios JURY_DIST_DIR=/app/jury AUTH_PROVIDER=demo DEMO_SEED_CLINICS=true
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:${PORT:-8080}/health || exit 1
 CMD ["node", "--import", "tsx", "src/demo-server.ts"]

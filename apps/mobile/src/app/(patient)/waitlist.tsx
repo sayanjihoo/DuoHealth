@@ -7,6 +7,7 @@ import { Card, StatusChip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDay } from "@/lib/format";
+import { formatWaitlistConditions } from "@/lib/waitlist";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
 import { N_, tr } from "@/i18n/tr";
@@ -56,7 +57,7 @@ export default function WaitlistScreen() {
               <StatusChip label={tr(STATUS[s.status].label)} tone={STATUS[s.status].tone} />
             </View>
             <AppText variant="caption" tone="muted">
-              {[s.doctor.position, s.services.join(", "), s.clinicName].filter(Boolean).join(" · ")}
+              {[s.services.join(", "), s.clinicName, s.branchName].filter(Boolean).join(" · ")}
             </AppText>
             <AppText variant="body">
               {s.appointmentStart
@@ -64,13 +65,13 @@ export default function WaitlistScreen() {
                     v0: formatDay(s.appointmentStart.slice(0, 10)),
                     v1: s.appointmentStart.slice(11),
                   })
-                : s.dateFrom === s.dateTo
-                  ? tr("На {{v0}}", { v0: formatDay(s.dateFrom) })
-                  : tr("С {{v0}} по {{v1}}", {
-                      v0: formatDay(s.dateFrom),
-                      v1: formatDay(s.dateTo),
-                    })}
+                : formatWaitlistConditions(s.dateFrom, s.dateTo, s.preferences)}
             </AppText>
+            {s.appointmentStart && s.preferences ? (
+              <AppText variant="caption">
+                {formatWaitlistConditions(s.dateFrom, s.dateTo, s.preferences)}
+              </AppText>
+            ) : null}
             {s.offers.length ? (
               <AppText variant="caption" tone="muted">
                 {tr("Предложений:")} {s.offers.length}

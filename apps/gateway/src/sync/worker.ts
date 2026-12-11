@@ -172,7 +172,7 @@ export class SyncWorker {
       (op === JOURNAL_OPERATION.deleted || op === JOURNAL_OPERATION.updated) &&
       doctorId !== null
     ) {
-      await this.waitlist.onSlotFreed(clinicId, doctorId);
+      await this.waitlist.onSlotFreed(clinicId, doctorId, day ?? undefined);
     }
   }
 }

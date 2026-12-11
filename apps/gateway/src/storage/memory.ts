@@ -188,15 +188,34 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
         const offer = offers.get(id);
         if (offer) Object.assign(offer, patch);
       },
+      markAccepted: async (id, at) => {
+        const offer = offers.get(id);
+        if (offer) offer.acceptedAt ??= at;
+      },
+      finishOffer: async (id, appointmentId) => {
+        const offer = offers.get(id);
+        if (!offer) return;
+        offer.outcome = "booked";
+        offer.bookedAppointmentId = appointmentId;
+        const sub = subscriptions.get(offer.subscriptionId);
+        if (sub) sub.status = "fulfilled";
+      },
       offersOf: async (subscriptionId) =>
         [...offers.values()]
           .filter((o) => o.subscriptionId === subscriptionId)
           .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime()),
-      stats: async () => ({
-        subscriptions: subscriptions.size,
-        offersSent: offers.size,
-        slotsFilled: [...offers.values()].filter((o) => o.outcome === "booked").length,
-      }),
+      stats: async (clinicIds, from, to) => {
+        const inScope = (clinicId: string, at: Date) =>
+          clinicIds.includes(clinicId) && at >= from && at <= to;
+        const sent = [...offers.values()].filter((o) => inScope(o.clinicId, o.sentAt));
+        return {
+          subscriptions: [...subscriptions.values()].filter((s) => inScope(s.clinicId, s.createdAt))
+            .length,
+          offersSent: sent.length,
+          offersAccepted: sent.filter((o) => o.acceptedAt || o.outcome === "booked").length,
+          slotsFilled: sent.filter((o) => o.outcome === "booked").length,
+        };
+      },
     },
     devices: {
       upsert: async (record) => {

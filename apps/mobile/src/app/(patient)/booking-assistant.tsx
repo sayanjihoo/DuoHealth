@@ -34,6 +34,7 @@ import { N_, tr } from "@/i18n/tr";
 import { api } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { awaitingData } from "@/lib/queryState";
+import { formatWaitlistConditions } from "@/lib/waitlist";
 import { useSession } from "@/state/session";
 import { useActiveClinic } from "@/state/useActiveClinic";
 import { space } from "@/theme/tokens";
@@ -404,16 +405,28 @@ function SearchResults({
             {service.name} · {doctor.name}
           </AppText>
           {options.length ? (
-            options.map(({ day, time }) => (
-              <Button
-                key={`${day}:${time}`}
-                variant="secondary"
-                title={`${formatDay(day)} · ${time}`}
-                onPress={() =>
-                  onPick({ clinic: place.clinic, branch: place.branch, service, doctor, day, time })
-                }
-              />
-            ))
+            <>
+              <AppText variant="caption" tone="muted">
+                {formatWaitlistConditions(filters.from, filters.to, filters)}
+              </AppText>
+              {options.map(({ day, time }) => (
+                <Button
+                  key={`${day}:${time}`}
+                  variant="secondary"
+                  title={`${formatDay(day)} · ${time}`}
+                  onPress={() =>
+                    onPick({
+                      clinic: place.clinic,
+                      branch: place.branch,
+                      service,
+                      doctor,
+                      day,
+                      time,
+                    })
+                  }
+                />
+              ))}
+            </>
           ) : (
             <>
               <Notice
@@ -421,20 +434,21 @@ function SearchResults({
                 body={tr("Можно изменить запрос или посмотреть другие даты в обычной записи.")}
               />
               {hasCard(place.clinic.id) && waitingRange ? (
-                <>
-                  <AppText variant="caption" tone="muted">
-                    {tr(
-                      "Лист ожидания учитывает филиал, врача, услугу и указанный под кнопкой диапазон дат. Время предложения может отличаться.",
-                    )}
-                  </AppText>
-                  <WaitlistJoin
-                    clinicId={place.clinic.id}
-                    branchId={place.branch.id}
-                    doctorId={doctor.id}
-                    serviceIds={[service.id]}
-                    dateRange={waitingRange}
-                  />
-                </>
+                <WaitlistJoin
+                  clinicId={place.clinic.id}
+                  branchId={place.branch.id}
+                  doctorId={doctor.id}
+                  serviceIds={[service.id]}
+                  dateRange={{ from: filters.from, to: filters.to }}
+                  preferences={{
+                    excludedWeekdays: filters.excludedWeekdays,
+                    after: filters.after,
+                    before: filters.before,
+                    afterExclusive: filters.afterExclusive,
+                    beforeExclusive: filters.beforeExclusive,
+                  }}
+                  summary={`${service.name} · ${place.branch.shortName ?? place.branch.name}`}
+                />
               ) : null}
             </>
           )}

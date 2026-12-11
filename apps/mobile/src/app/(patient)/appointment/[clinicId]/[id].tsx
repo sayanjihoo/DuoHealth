@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import type { Appointment } from "@mydoc/shared";
 import { useAppointments, useCancelAppointment } from "@/api/patient";
 import { AppText } from "@/components/AppText";
+import { AppointmentPreparation } from "@/components/AppointmentPreparation";
 import { Button } from "@/components/Button";
 import { Card, Chip, InfoRow, Notice, StatusChip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
@@ -124,6 +125,8 @@ export default function AppointmentDetails() {
         </View>
         {address ? <Button title={tr("Как добраться")} variant="quiet" onPress={openMap} /> : null}
       </Card>
+
+      <AppointmentPreparation appointment={shown} />
 
       {shown.place.source === "mock" ? (
         <Notice title={tr("Демо-клиника")} body={tr("Данные из демо-МИС (заглушка API MyDoc).")} />

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMyDocDate } from "../time";
 import { ClinicIdSchema } from "./me";
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Дата в формате ГГГГ-ММ-ДД");
@@ -54,14 +55,35 @@ export const InboxReadBodySchema = z.object({
 
 // ---------- waitlist (case, section 6) ----------
 
+const ClockTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+
+export const WaitlistPreferencesSchema = z
+  .object({
+    excludedWeekdays: z.array(z.number().int().min(0).max(6)).max(6).optional(),
+    after: ClockTime.optional(),
+    before: ClockTime.optional(),
+    afterExclusive: z.boolean().optional(),
+    beforeExclusive: z.boolean().optional(),
+  })
+  .refine(
+    (p) =>
+      !p.after ||
+      !p.before ||
+      p.after < p.before ||
+      (p.after === p.before && !p.afterExclusive && !p.beforeExclusive),
+    { message: "Границы времени исключают все окна", path: ["before"] },
+  );
+export type WaitlistPreferences = z.infer<typeof WaitlistPreferencesSchema>;
+
 export const WaitlistCreateBodySchema = z
   .object({
     clinicId: ClinicIdSchema,
     branchId: z.number().int().positive(),
     doctorId: z.number().int().positive(),
     serviceIds: z.array(z.number().int().positive()).min(1).max(10),
-    dateFrom: Day,
-    dateTo: Day,
+    dateFrom: Day.refine(isMyDocDate),
+    dateTo: Day.refine(isMyDocDate),
+    preferences: WaitlistPreferencesSchema.optional(),
     /** "Хочу раньше": an existing visit to move to an earlier time */
     appointmentId: z.number().int().positive().optional(),
   })
@@ -85,10 +107,13 @@ export const WaitlistSubscriptionSchema = z.object({
   clinicId: ClinicIdSchema,
   clinicName: z.string(),
   branchId: z.number().int(),
+  branchName: z.string().optional(),
   doctor: z.object({ id: z.number().int(), name: z.string(), position: z.string().nullable() }),
   services: z.array(z.string()),
+  serviceIds: z.array(z.number().int()).optional(),
   dateFrom: Day,
   dateTo: Day,
+  preferences: WaitlistPreferencesSchema.optional(),
   appointmentId: z.number().int().nullable(),
   /** "YYYY-MM-DD HH:MM" of the visit to move */
   appointmentStart: z.string().nullable(),
@@ -109,4 +134,8 @@ export const WaitlistStatsSchema = z.object({
   subscriptions: z.number().int(),
   offersSent: z.number().int(),
   slotsFilled: z.number().int(),
+  offersAccepted: z.number().int().optional(),
+  periodFrom: z.string().optional(),
+  periodTo: z.string().optional(),
+  source: z.enum(["demo", "mydoc", "gateway"]).optional(),
 });

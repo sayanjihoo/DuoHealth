@@ -18,13 +18,18 @@ export function registerMetaRoutes(app: FastifyInstance, deps: GatewayDeps): voi
         response: { 200: HealthResponseSchema },
       },
     },
-    async () => ({
-      status: "ok" as const,
-      version: deps.config.version,
-      uptimeSec: Math.round((Date.now() - startedAt) / 1000),
-      authProvider: deps.config.authProvider,
-      storage: deps.storage.kind,
-    }),
+    async (_req, reply) => {
+      const revision = process.env.RAILWAY_GIT_COMMIT_SHA;
+      if (revision && /^[a-f0-9]{40}$/.test(revision))
+        reply.header("x-duohealth-revision", revision);
+      return {
+        status: "ok" as const,
+        version: deps.config.version,
+        uptimeSec: Math.round((Date.now() - startedAt) / 1000),
+        authProvider: deps.config.authProvider,
+        storage: deps.storage.kind,
+      };
+    },
   );
 
   r.get(

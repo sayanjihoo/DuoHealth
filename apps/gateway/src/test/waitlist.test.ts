@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   AppointmentResponseSchema,
   InboxResponseSchema,
+  addDaysToMyDocDate,
   secondsToHHMM,
+  todayInMyDoc,
   WaitlistResponseSchema,
   WaitlistStatsSchema,
   type AuthResponse,
@@ -248,6 +250,12 @@ describe("waitlist (case, section 6)", () => {
     expect(res.statusCode).toBe(200);
     // the same visit, moved — not a second booking
     expect(res.json().appointment).toMatchObject({ id: booked.id, timeFrom: offer.time });
+    const replay = await h.app.inject({
+      method: "POST",
+      url: `/v1/patient/waitlist/offers/${offer.offerId}/accept`,
+      headers: { authorization: `Bearer ${p1.tokens.accessToken}` },
+    });
+    expect(replay.json().appointment).toMatchObject({ id: booked.id, timeFrom: offer.time });
   });
 
   it("only patients use the waitlist, with a limit of active subscriptions", async () => {
@@ -273,4 +281,120 @@ describe("waitlist (case, section 6)", () => {
     expect(statuses.filter((s) => s === 201).length).toBeLessThanOrEqual(5);
     expect(statuses).toContain(409);
   });
+});
+
+it("offers only the matching evening and counts a race and its retries once", async () => {
+  const demo = await createHarness();
+  try {
+    const first = await demo.login("patient", PHONES.p1);
+    const second = await demo.login("patient", PHONES.p2);
+    const day = addDaysToMyDocDate(todayInMyDoc(), 4);
+    const excluded = addDaysToMyDocDate(day, -1);
+    const daytime = await demo.mock.inject({ url: `${AVAIL}&datetime=${day}`, headers: MIS });
+    expect(daytime.json().Data.slots).toEqual(
+      expect.arrayContaining([expect.objectContaining({ from: expect.any(Number) })]),
+    );
+    expect(daytime.json().Data.slots.some((slot: { from: number }) => slot.from < 18 * 3600)).toBe(
+      true,
+    );
+    const hold = await demo.mock.inject({
+      method: "POST",
+      url: "/api/appointments",
+      headers: MIS,
+      payload: {
+        branch_id: 101,
+        master_id: 1103,
+        service_ids: "1203",
+        day,
+        time_from: "18:20",
+        country_id: 1,
+        source: 1,
+        cl_id: 1503,
+      },
+    });
+    expect(hold.statusCode).toBe(200);
+    expect(hold.json().Data.id).toBeGreaterThan(0);
+
+    const post = (token: string, url: string, payload?: object) =>
+      demo.app.inject({
+        method: "POST",
+        url,
+        headers: { authorization: `Bearer ${token}` },
+        ...(payload ? { payload } : {}),
+      });
+    const notifications = async (token: string) =>
+      InboxResponseSchema.parse((await demo.get("/v1/inbox", token)).json()).items.filter(
+        (item) => item.kind === "waitlist.offer",
+      );
+    const prefs = {
+      after: "18:00",
+      afterExclusive: true,
+      before: "18:20",
+      excludedWeekdays: [new Date(excluded).getUTCDay()],
+    };
+    const params = {
+      clinicId: "alpha",
+      doctorId: 1103,
+      branchId: 101,
+      serviceIds: [1203],
+      dateFrom: excluded,
+      dateTo: day,
+    };
+    const empty = await post(first.tokens.accessToken, "/v1/patient/waitlist", {
+      ...params,
+      dateTo: excluded,
+      preferences: prefs,
+    });
+    expect(empty.statusCode).toBe(400);
+    for (const patient of [first, second]) {
+      const result = await post(patient.tokens.accessToken, "/v1/patient/waitlist", {
+        ...params,
+        preferences: prefs,
+      });
+      expect(result.statusCode).toBe(201);
+      expect(result.json().subscription.preferences).toEqual(prefs);
+    }
+    await demo.deps.waitlist.onSlotFreed("alpha", 1103, day);
+    expect(await notifications(first.tokens.accessToken)).toEqual([]);
+
+    const removed = await demo.mock.inject({
+      method: "DELETE",
+      url: `/api/appointments/${hold.json().Data.id}?branch_id=101`,
+      headers: MIS,
+    });
+    expect(removed.statusCode).toBe(200);
+    await demo.deps.waitlist.onSlotFreed("alpha", 1103, day);
+    const [offerA] = await notifications(first.tokens.accessToken);
+    const [offerB] = await notifications(second.tokens.accessToken);
+    expect(offerA).toMatchObject({ day, time: "18:20" });
+    expect(offerB).toMatchObject({ day, time: "18:20" });
+    const accept = (patient: AuthResponse, id: string) =>
+      post(patient.tokens.accessToken, `/v1/patient/waitlist/offers/${id}/accept`);
+    const race = await Promise.all([
+      accept(first, offerA!.offerId!),
+      accept(second, offerB!.offerId!),
+    ]);
+    expect(race.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const index = race.findIndex((r) => r.statusCode === 200);
+    const replay = await accept([first, second][index]!, [offerA, offerB][index]!.offerId!);
+    expect(replay.json().appointment.id).toBe(race[index]!.json().appointment.id);
+
+    const stats = (await demo.app.inject({ url: "/v1/meta/waitlist?clinicId=alpha" })).json();
+    expect(stats).toMatchObject({
+      subscriptions: 2,
+      offersSent: 2,
+      offersAccepted: 2,
+      slotsFilled: 1,
+      source: "demo",
+    });
+    const beta = (await demo.app.inject({ url: "/v1/meta/waitlist?clinicId=beta" })).json();
+    expect(beta).toMatchObject({
+      subscriptions: 0,
+      offersSent: 0,
+      offersAccepted: 0,
+      slotsFilled: 0,
+    });
+  } finally {
+    await demo.close();
+  }
 });

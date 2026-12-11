@@ -3,7 +3,10 @@ import {
   AppError,
   INBOX_TEXTS,
   addDaysToMyDocDate,
+  bookingDateAllowed,
+  bookingTimeAllowed,
   isAppError,
+  myDocDayTimeToDate,
   todayInMyDoc,
   type Appointment,
   type WaitlistCreateBody,
@@ -20,6 +23,7 @@ import {
   rescheduleAppointment,
   statusOf,
   timesOf,
+  toAppointment,
 } from "../patient/appointments";
 import type { WaitlistOffer, WaitlistSubscription } from "../storage/types";
 
@@ -38,13 +42,45 @@ export const WAITLIST = {
   horizonDays: 30,
 } as const;
 
+export async function waitlistReport(
+  deps: GatewayDeps,
+  clinicIds: string[],
+  source: "demo" | "mydoc",
+) {
+  const to = new Date(deps.now());
+  const today = todayInMyDoc(to);
+  const from = myDocDayTimeToDate(addDaysToMyDocDate(today, -29), "00:00");
+  return {
+    ...(await deps.storage.waitlist.stats(clinicIds, from, to)),
+    periodFrom: todayInMyDoc(from),
+    periodTo: today,
+    source,
+  };
+}
+
 export class Waitlist {
   private readonly budget = new Map<string, { windowStart: number; used: number }>();
+  private readonly locks = new Map<string, Promise<unknown>>();
+  private readonly scanFrom = new Map<string, string>();
 
   constructor(private readonly deps: GatewayDeps) {}
 
   private now(): Date {
     return new Date(this.deps.now());
+  }
+
+  // The deployed gateway runs one replica. MyDoc still arbitrates bookings from other clients.
+  private async serial<T>(key: string, action: () => Promise<T>): Promise<T> {
+    const before = this.locks.get(key);
+    const current = Promise.resolve(before)
+      .catch(() => undefined)
+      .then(action);
+    this.locks.set(key, current);
+    try {
+      return await current;
+    } finally {
+      if (this.locks.get(key) === current) this.locks.delete(key);
+    }
   }
 
   /** Token bucket per clinic: background checks never eat the budget of waiting people. */
@@ -61,7 +97,14 @@ export class Waitlist {
     return true;
   }
 
-  async subscribe(auth: AuthContext, body: WaitlistCreateBody): Promise<WaitlistSubscription> {
+  subscribe(auth: AuthContext, body: WaitlistCreateBody): Promise<WaitlistSubscription> {
+    return this.serial(`subscribe:${auth.user.id}`, () => this.createSubscription(auth, body));
+  }
+
+  private async createSubscription(
+    auth: AuthContext,
+    body: WaitlistCreateBody,
+  ): Promise<WaitlistSubscription> {
     const membership = await membershipOf(this.deps, auth, body.clinicId);
     const now = this.now();
     const today = todayInMyDoc(now);
@@ -84,6 +127,7 @@ export class Waitlist {
       serviceIds: body.serviceIds,
       dateFrom: body.dateFrom < today ? today : body.dateFrom,
       dateTo: body.dateTo,
+      preferences: body.preferences,
       appointmentId: null,
       appointmentStart: null,
       status: "active",
@@ -102,8 +146,8 @@ export class Waitlist {
         branchId: row.branch_id,
         doctorId: row.master_id,
         serviceIds: row.details.map((d) => d.service_id),
-        dateFrom: today,
-        dateTo: t.day,
+        dateFrom: body.preferences ? sub.dateFrom : today,
+        dateTo: body.preferences && sub.dateTo < t.day ? sub.dateTo : t.day,
         appointmentId: row.id,
         appointmentStart: `${t.day} ${t.timeFrom}`,
       };
@@ -111,6 +155,9 @@ export class Waitlist {
     if (sub.dateTo < today) throw new AppError("VALIDATION", "Период ожидания уже прошёл.");
     if (sub.dateTo > addDaysToMyDocDate(today, WAITLIST.horizonDays)) {
       throw new AppError("VALIDATION", `Ждать можно не дальше ${WAITLIST.horizonDays} дней.`);
+    }
+    if (!this.firstEligibleDay([sub], sub.dateFrom, sub.dateTo)) {
+      throw new AppError("VALIDATION", "В периоде ожидания нет подходящих дней.");
     }
     if (
       active.some(
@@ -143,16 +190,20 @@ export class Waitlist {
     ) {
       throw new AppError("NOT_FOUND", "Подписка не найдена.");
     }
-    if (sub.status === "active")
-      await this.deps.storage.waitlist.update(id, { status: "cancelled" });
+    await this.serial(`visit:${sub.clinicId}`, async () => {
+      const current = await this.deps.storage.waitlist.get(id);
+      if (current?.status === "active") {
+        await this.deps.storage.waitlist.update(id, { status: "cancelled" });
+      }
+    });
   }
 
   /** Called by the sync worker when MyDoc shows a cancelled or moved visit of this doctor. */
-  async onSlotFreed(clinicId: string, doctorId: number): Promise<void> {
+  async onSlotFreed(clinicId: string, doctorId: number, preferredDay?: string): Promise<void> {
     const subs = (await this.deps.storage.waitlist.listActive(clinicId)).filter(
       (s) => s.doctorId === doctorId,
     );
-    await this.checkGroup(clinicId, subs);
+    await this.checkGroup(clinicId, subs, preferredDay);
   }
 
   /** Periodic sweep (every 10 min): expire old subscriptions, check the rest within budget. */
@@ -172,67 +223,130 @@ export class Waitlist {
    * Subscriptions with the same doctor, branch and services share one availability check; the
    * earliest fitting start goes to up to 3 of them, oldest first.
    */
-  private async checkGroup(clinicId: string, subs: WaitlistSubscription[]): Promise<void> {
-    if (subs.length === 0 || !(await this.deps.registry.allowsAccountAccess(clinicId))) return;
-    const groups = new Map<string, WaitlistSubscription[]>();
-    for (const s of subs) {
-      const key = `${s.doctorId}:${s.branchId}:${[...s.serviceIds].sort().join(",")}`;
-      groups.set(key, [...(groups.get(key) ?? []), s]);
-    }
-    for (const group of groups.values()) {
-      group.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-      const first = group[0]!;
-      const slot = await this.findSlot(clinicId, first, group);
-      if (!slot) continue;
-      let sent = 0;
-      for (const s of group) {
-        if (sent >= WAITLIST.offersPerSlot) break;
-        if (!this.fits(s, slot.day, slot.time)) continue;
-        const previous = await this.deps.storage.waitlist.offersOf(s.id);
-        if (previous.some((o) => o.day === slot.day && o.time === slot.time)) continue;
-        await this.offer(s, slot.day, slot.time);
-        sent += 1;
-      }
-    }
-  }
-
-  private fits(s: WaitlistSubscription, day: string, time: string): boolean {
-    if (day < s.dateFrom || day > s.dateTo) return false;
-    return !s.appointmentStart || `${day} ${time}` < s.appointmentStart;
-  }
-
-  /** Earliest start that fits at least one subscription of the group, within budget. */
-  private async findSlot(
+  private checkGroup(
     clinicId: string,
-    first: WaitlistSubscription,
+    subs: WaitlistSubscription[],
+    preferredDay?: string,
+  ): Promise<void> {
+    if (!subs.length) return Promise.resolve();
+    return this.serial(`scan:${clinicId}`, async () => {
+      if (!(await this.deps.registry.allowsAccountAccess(clinicId))) return;
+
+      const groups = new Map<string, WaitlistSubscription[]>();
+      for (const s of subs) {
+        const key = `${clinicId}:${s.doctorId}:${s.branchId}:${[...s.serviceIds].sort().join(",")}`;
+        const group = groups.get(key) ?? [];
+        group.push(s);
+        groups.set(key, group);
+      }
+      for (const [key, group] of groups) {
+        group.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        await this.checkDates(key, group, preferredDay);
+      }
+    });
+  }
+
+  private allowsDay(s: WaitlistSubscription, day: string): boolean {
+    return bookingDateAllowed(day, { ...s.preferences, from: s.dateFrom, to: s.dateTo });
+  }
+
+  private fits(s: WaitlistSubscription, day: string, time: string, now: Date): boolean {
+    return (
+      this.allowsDay(s, day) &&
+      bookingTimeAllowed(time, s.preferences ?? {}) &&
+      myDocDayTimeToDate(day, time) > now &&
+      (!s.appointmentStart || `${day} ${time}` < s.appointmentStart)
+    );
+  }
+
+  private firstEligibleDay(
     group: WaitlistSubscription[],
-  ): Promise<{ day: string; time: string } | null> {
-    if (!this.take(clinicId, 1)) return null;
-    this.deps.directory.invalidateDoctorSlots(clinicId, first.doctorId);
-    const q = { branchId: first.branchId, serviceIds: first.serviceIds, doctorId: first.doctorId };
+    from: string,
+    to: string,
+  ): string | undefined {
+    for (let day = from; day <= to; day = addDaysToMyDocDate(day, 1)) {
+      if (group.some((s) => this.allowsDay(s, day))) return day;
+    }
+    return undefined;
+  }
+
+  /** Resume sweeps where their request budget ended. A change-feed day gets checked first. */
+  private async checkDates(
+    key: string,
+    group: WaitlistSubscription[],
+    preferredDay?: string,
+  ): Promise<void> {
+    const first = group[0]!;
+    const { clinicId, branchId, serviceIds, doctorId } = first;
     const now = this.now();
+    const today = todayInMyDoc(now);
     const from = group.reduce((m, s) => (s.dateFrom < m ? s.dateFrom : m), first.dateFrom);
     const to = group.reduce((m, s) => (s.dateTo > m ? s.dateTo : m), first.dateTo);
-    let res;
-    try {
-      res = await availability(this.deps, clinicId, { ...q, date: from }, now);
-    } catch {
-      return null;
+    const start = from < today ? today : from;
+    const next = this.scanFrom.get(key);
+    const anchor =
+      this.firstEligibleDay(group, next && next > start ? next : start, to) ??
+      this.firstEligibleDay(group, start, to);
+    if (!anchor) {
+      this.scanFrom.delete(key);
+      return;
     }
-    const pick = (day: string, times: { time: string }[]) => {
-      const t = times.find((x) => group.some((s) => this.fits(s, day, x.time)));
-      return t ? { day, time: t.time } : null;
-    };
-    const direct = pick(res.date, res.times);
-    if (direct) return direct;
-    const next = res.availableDates.find((d) => d > res.date && d >= from && d <= to);
-    if (!next || !this.take(clinicId, 1)) return null;
-    try {
-      const day = await availability(this.deps, clinicId, { ...q, date: next }, now);
-      return pick(day.date, day.times);
-    } catch {
-      return null;
+    const priority =
+      preferredDay && preferredDay >= start && group.some((s) => this.allowsDay(s, preferredDay))
+        ? preferredDay
+        : undefined;
+    let days = [...new Set(priority ? [priority, anchor] : [anchor])];
+    const scanned = new Set<string>();
+    const history = await Promise.all(group.map((s) => this.deps.storage.waitlist.offersOf(s.id)));
+    this.deps.directory.invalidateDoctorSlots(clinicId, doctorId);
+
+    for (let day = days.shift(); day; day = days.shift()) {
+      if (!this.take(clinicId, 1)) {
+        this.scanFrom.set(key, day);
+        return;
+      }
+      let result;
+      try {
+        result = await availability(
+          this.deps,
+          clinicId,
+          { branchId, serviceIds, doctorId, date: day },
+          now,
+        );
+      } catch {
+        return;
+      }
+      scanned.add(day);
+      if (scanned.size === 1) {
+        const available = result.availableDates.filter(
+          (date) => date >= anchor && group.some((s) => this.allowsDay(s, date)),
+        );
+        days = [...new Set([...days, ...available.sort()])].filter((date) => !scanned.has(date));
+      }
+      if (result.date !== day) continue;
+
+      for (const { time } of result.times) {
+        let sent = history.filter((offers) =>
+          offers.some((o) => o.day === day && o.time === time),
+        ).length;
+        if (sent >= WAITLIST.offersPerSlot) continue;
+        const initial = sent;
+        for (const [index, s] of group.entries()) {
+          if (sent >= WAITLIST.offersPerSlot) break;
+          if (!this.fits(s, day, time, now)) continue;
+          if (history[index]!.some((o) => o.day === day && o.time === time)) continue;
+          const active = await this.deps.storage.waitlist.get(s.id);
+          if (active?.status !== "active") continue;
+          await this.offer(s, day, time);
+          sent += 1;
+        }
+        if (sent > initial) {
+          this.scanFrom.delete(key);
+          return;
+        }
+      }
     }
+    this.scanFrom.delete(key);
   }
 
   private async offer(s: WaitlistSubscription, day: string, time: string): Promise<void> {
@@ -263,50 +377,111 @@ export class Waitlist {
     });
   }
 
-  /**
-   * «Записаться» or «Перенести мою запись» in one tap. Booking uses the offer id as the
-   * Idempotency-Key, so a double tap never books twice.
-   */
   async accept(auth: AuthContext, offerId: string): Promise<Appointment> {
     const offer = await this.deps.storage.waitlist.getOffer(offerId);
     const sub = offer ? await this.deps.storage.waitlist.get(offer.subscriptionId) : null;
     if (!offer || !sub || sub.userId !== auth.user.id) {
       throw new AppError("NOT_FOUND", "Предложение не найдено.");
     }
-    if (offer.outcome === "taken") throw new AppError("SLOT_TAKEN", "Это время уже заняли.");
-    if (sub.status !== "active" && offer.outcome !== "booked") {
-      throw new AppError("CONFLICT", "Подписка уже закрыта.");
-    }
+    return this.serial(`visit:${sub.clinicId}`, () => this.acceptCurrent(auth, offerId, sub.id));
+  }
+
+  private async acceptCurrent(
+    auth: AuthContext,
+    offerId: string,
+    subscriptionId: string,
+  ): Promise<Appointment> {
+    const storage = this.deps.storage.waitlist;
+    const [offer, sub] = await Promise.all([
+      storage.getOffer(offerId),
+      storage.get(subscriptionId),
+    ]);
+    if (!offer || !sub) throw new AppError("NOT_FOUND", "Предложение не найдено.");
     const membership = await membershipOf(this.deps, auth, sub.clinicId);
     const now = this.now();
+    const key = `waitlist-${offer.id}`;
+    if (offer.outcome === "booked") {
+      // Older offers stored the moved appointment on the subscription or the created one in idempotency.
+      const id =
+        offer.bookedAppointmentId ??
+        sub.appointmentId ??
+        (await this.deps.storage.idempotency.get(auth.user.id, key))?.appointmentId;
+      if (id) {
+        return toAppointment(
+          this.deps,
+          sub.clinicId,
+          await loadOwnAppointment(this.deps, membership, id),
+          now,
+        );
+      }
+      throw new AppError("CONFLICT", "Предложение уже принято. Откройте «Мои записи».");
+    }
+    if (sub.status !== "active") throw new AppError("CONFLICT", "Подписка уже закрыта.");
+
+    const taken = async (): Promise<never> => {
+      await storage.updateOffer(offer.id, { outcome: "taken" });
+      throw new AppError(
+        "SLOT_TAKEN",
+        "Это время уже недоступно. Подписка остаётся — сообщим о следующем.",
+      );
+    };
+    if (offer.outcome === "taken") return taken();
+    await storage.markAccepted(offer.id, now);
+    const body = {
+      branchId: sub.branchId,
+      serviceIds: sub.serviceIds,
+      doctorId: sub.doctorId,
+      day: offer.day,
+      time: offer.time,
+    };
+
     try {
+      if (sub.appointmentId) {
+        const row = await loadOwnAppointment(this.deps, membership, sub.appointmentId);
+        const t = timesOf(row);
+        const matchesVisit =
+          row.branch_id === sub.branchId &&
+          row.master_id === sub.doctorId &&
+          row.details
+            .map((d) => d.service_id)
+            .sort()
+            .join(",") === [...sub.serviceIds].sort().join(",");
+        const currentStart = `${t.day} ${t.timeFrom}`;
+        if (
+          offer.acceptedAt &&
+          matchesVisit &&
+          ["waiting", "confirmed", "prepaid"].includes(statusOf(row)) &&
+          currentStart === `${offer.day} ${offer.time}`
+        ) {
+          await storage.finishOffer(offer.id, row.id);
+          return toAppointment(this.deps, sub.clinicId, row, now);
+        }
+        if (
+          !matchesVisit ||
+          currentStart !== sub.appointmentStart ||
+          !changeAllowed(statusOf(row), t.startsAt, now)
+        ) {
+          await storage.update(sub.id, { status: "cancelled" });
+          throw new AppError(
+            "CONFLICT",
+            "Запись изменилась. Откройте её, чтобы снова выбрать «Хочу раньше».",
+          );
+        }
+      }
+      const replay =
+        !sub.appointmentId && (await this.deps.storage.idempotency.get(auth.user.id, key));
+      if (!replay) {
+        if (!this.fits(sub, offer.day, offer.time, now)) return taken();
+        this.deps.directory.invalidateDoctorSlots(sub.clinicId, sub.doctorId);
+        const live = await availability(this.deps, sub.clinicId, { ...body, date: offer.day }, now);
+        if (live.date !== offer.day || !live.times.some((start) => start.time === offer.time)) {
+          return taken();
+        }
+      }
       const appointment = sub.appointmentId
-        ? await rescheduleAppointment(
-            this.deps,
-            auth,
-            membership,
-            sub.appointmentId,
-            { day: offer.day, time: offer.time },
-            now,
-          )
-        : (
-            await createAppointment(
-              this.deps,
-              auth,
-              membership,
-              {
-                branchId: sub.branchId,
-                serviceIds: sub.serviceIds,
-                doctorId: sub.doctorId,
-                day: offer.day,
-                time: offer.time,
-              },
-              `waitlist-${offer.id}`,
-              now,
-            )
-          ).appointment;
-      await this.deps.storage.waitlist.updateOffer(offer.id, { outcome: "booked" });
-      await this.deps.storage.waitlist.update(sub.id, { status: "fulfilled" });
+        ? await rescheduleAppointment(this.deps, auth, membership, sub.appointmentId, body, now)
+        : (await createAppointment(this.deps, auth, membership, body, key, now)).appointment;
+      await storage.finishOffer(offer.id, appointment.id);
       return appointment;
     } catch (error) {
       const code = isAppError(error)
@@ -314,20 +489,14 @@ export class Waitlist {
         : isMyDocError(error)
           ? toAppError(error).code
           : null;
-      if (code === "SLOT_TAKEN" || code === "NO_WINDOW") {
-        await this.deps.storage.waitlist.updateOffer(offer.id, { outcome: "taken" });
-        throw new AppError(
-          "SLOT_TAKEN",
-          "Это время уже заняли. Подписка остаётся — сообщим о следующем.",
-        );
-      }
+      if (code === "SLOT_TAKEN" || code === "NO_WINDOW") return taken();
       throw error;
     }
   }
 
   async toDto(sub: WaitlistSubscription): Promise<WaitlistSubscriptionDto> {
-    const [record, doctor, services, offers] = await Promise.all([
-      this.deps.registry.get(sub.clinicId),
+    const [place, doctor, services, offers] = await Promise.all([
+      this.deps.directory.place(sub.clinicId, sub.branchId),
       this.deps.directory.doctor(sub.clinicId, sub.doctorId),
       this.deps.directory.serviceMap(sub.clinicId).catch(() => new Map()),
       this.deps.storage.waitlist.offersOf(sub.id),
@@ -335,12 +504,15 @@ export class Waitlist {
     return {
       id: sub.id,
       clinicId: sub.clinicId,
-      clinicName: record.name,
+      clinicName: place.clinicName,
       branchId: sub.branchId,
+      branchName: place.branchName,
       doctor,
       services: sub.serviceIds.map((id) => services.get(id)?.name ?? `Услуга №${id}`),
+      serviceIds: sub.serviceIds,
       dateFrom: sub.dateFrom,
       dateTo: sub.dateTo,
+      preferences: sub.preferences,
       appointmentId: sub.appointmentId,
       appointmentStart: sub.appointmentStart,
       status: sub.status,

@@ -764,12 +764,14 @@ function buildSubscriber(def: ClinicDef, today: string, publicBaseUrl: string): 
     last_update_time: lut(seedTime),
   }));
 
-  // Work schedule: every day from -45 to +30 days, one record per doctor, branch and day.
+  // Work schedule from -45 to +30 days, with one extra demo window for the waitlist scenario.
   let wtId = def.seed * 10_000;
   for (let offset = -45; offset <= 30; offset += 1) {
     const day = addDaysToMyDocDate(today, offset);
     for (const doctor of def.doctors) {
-      for (const [branch, [from, to]] of Object.entries(doctor.hours)) {
+      const hours = Object.entries(doctor.hours);
+      if (doctor.id === 1103 && offset > 0) hours.push(["101", ["18:20", "18:50"]]);
+      for (const [branch, [from, to]] of hours) {
         sub.worktime.push({
           id: (wtId += 1),
           branch_id: Number(branch),

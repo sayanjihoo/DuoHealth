@@ -3,6 +3,7 @@
  *   /            — web build of the app (if WEB_DIST_DIR is set)
  *   /v1, /docs   — the gateway (Swagger UI on /docs)
  *   /demo-mis    — read-only «Демо-МИС» page of the mock (journal and protocols)
+ *   /jury        — guide and presentation for independent review
  *   /expo-go-ios — published iOS bundle and manifest (if EXPO_GO_IOS_DIR is set)
  *
  * The mock MyDoc runs in the same process; the gateway reaches it through the very same MyDoc
@@ -27,6 +28,7 @@ const MOCK_ORIGIN = "http://mock.internal";
 const base = loadConfig();
 const publicUrl = (process.env.PUBLIC_URL ?? `http://localhost:${base.port}`).replace(/\/+$/, "");
 const webDir = process.env.WEB_DIST_DIR ? resolve(process.env.WEB_DIST_DIR) : null;
+const juryDir = process.env.JURY_DIST_DIR ? resolve(process.env.JURY_DIST_DIR) : null;
 
 const mock = buildMockApp({
   tokens: base.mock.tokens,
@@ -85,6 +87,17 @@ app.get("/demo-files/:sub/:name", { schema: { hide: true } }, (req, reply) =>
 
 if (process.env.EXPO_GO_IOS_DIR) {
   await serveExpoGoIos(app, process.env.EXPO_GO_IOS_DIR);
+}
+
+if (juryDir && existsSync(resolve(juryDir, "index.html"))) {
+  await app.register(fastifyStatic, {
+    root: juryDir,
+    prefix: "/jury/",
+    wildcard: false,
+    index: ["index.html"],
+    decorateReply: false,
+  });
+  app.get("/jury", { schema: { hide: true } }, (_req, reply) => reply.redirect("/jury/"));
 }
 
 if (webDir && existsSync(resolve(webDir, "index.html"))) {
