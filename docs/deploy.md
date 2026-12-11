@@ -14,6 +14,7 @@
 | `/docs` | Swagger UI нашего API |
 | `/demo-mis` | «Демо-МИС»: журнал записей и протоколы мока — видно, что запись из приложения дошла «в МИС» |
 | `/health` | проверка живости |
+| `/expo-go-ios/manifest.json` | манифест iOS для Expo Go после обновления шлюза |
 
 Мок MyDoc работает в том же процессе, но шлюз обращается к нему тем же клиентом MyDoc и с тем же
 лимитером 1 запрос / 2 с на клинику, что и к настоящему API. Данные — только вымышленные.
@@ -49,7 +50,7 @@
 - Аккаунт GitHub с доступом к `sayanjihoo/DuoHealth` (проще всего — аккаунт Саяна, владельца).
 - Банковская карта для тарифа **Hobby ($5/мес, $5 использования включены)**. Бесплатный тариф
   «засыпает» через 5–10 минут без трафика — жюри будет ждать запуска, для сдачи он не подходит.
-- Код, который разворачиваем, — в ветке `main` (или выберите ветку агента на шаге 3).
+- Код для этой сдачи находится в ветке `codex/mobile-notification-compat`.
 
 ### 1. Аккаунт и тариф
 1. railway.com → **Login** → **Login with GitHub** → разрешить доступ.
@@ -69,9 +70,9 @@ Service**), у оставшегося в **Settings** очистить **Root Di
 **Watch Paths**. Сборку, команду запуска, `/health` и одну реплику задаёт `railway.json` в корне.
 
 ### 3. Ветка
-Нажать на карточку сервиса → **Settings** → раздел **Source** → **Branch** (ветка, по пушам в
-которую идёт автодеплой): `main`, если работа агента уже влита в `main`, иначе
-`claude/focused-dijkstra-2l9hpv`.
+В существующем сервисе шлюза открыть **Settings** → **Source** → **Branch** и выбрать
+`codex/mobile-notification-compat`. Запустить развёртывание текущего коммита этой ветки. Публичный
+домен, существующее подключение PostgreSQL и значения секретов используются из настроек сервиса.
 
 ### 4. Секреты и переменные
 1. Придумать две разные случайные строки длиннее 32 символов. Без терминала: в Safari открыть
@@ -141,8 +142,10 @@ Service**), у оставшегося в **Settings** очистить **Root Di
 | `https://<адрес>/` → «Записаться без аккаунта» | мастер записи |
 | `https://<адрес>/docs` | Swagger API |
 | `https://<адрес>/demo-mis` | журнал «Демо-МИС», в нём запись, сделанная в приложении |
+| `https://<адрес>/expo-go-ios/manifest.json` | JSON и заголовок `expo-protocol-version: 0` |
 
-Адрес прислать агенту: он пропишет его в `apps/mobile/eas.json` для сборок APK и iOS.
+Перед публикацией iOS-ссылки проверьте манифест, файлы и запуск на телефоне по
+[инструкции для Expo Go](release.md#ios-через-expo-go).
 
 ### 8. Во время конкурса
 - Каждый пуш в выбранную ветку — новый деплой. С PostgreSQL (шаг 4а) данные его переживают, без
@@ -218,8 +221,8 @@ ID не должен совпадать с клиникой из перемен�
 
 ```bash
 # на сервере с Docker
-git clone https://github.com/sayanjihoo/DuoHealth.git && cd DuoHealth
-docker build -t mydoc-demo .
+git clone --branch codex/mobile-notification-compat https://github.com/sayanjihoo/DuoHealth.git && cd DuoHealth
+docker build --build-arg EXPO_IOS_API_URL=https://demo.example.kz -t mydoc-demo .
 docker run -d --name mydoc --restart unless-stopped -p 8080:8080 \
   -e JWT_SECRET="$(openssl rand -base64 48)" \
   -e CLINIC_TOKEN_ENC_KEY="$(openssl rand -base64 32)" \
@@ -238,9 +241,9 @@ cd ../gateway && WEB_DIST_DIR=../../.web-dist PUBLIC_URL=http://localhost:8080 p
 # http://localhost:8080 — приложение, /docs — Swagger, /demo-mis — Демо-МИС
 ```
 
-**Проверено:** локально (Linux, Node 22) — web-сборка, вход, запись, «Мои записи», протокол,
-платежи через демо-сервер с лимитом 2 с. **Не проверено:** сборка Docker-образа (в среде агента
-нет Docker) — первая сборка на Railway или VPS покажет; если упадёт, пришлите лог.
+Локально проверены web-сборка, вход, запись, «Мои записи», протокол и платежи. Docker-образ,
+манифест Expo Go и контрольные суммы ресурсов проверены в
+[GitHub Actions](https://github.com/sayanjihoo/DuoHealth/actions/runs/48806831930).
 
 ## Пилот (не демо)
 
