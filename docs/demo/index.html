@@ -364,16 +364,21 @@
           <a
             class="action"
             style="--c: var(--alpha)"
-            href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-search/DuoHealth-Android-0.1.0-search-arm64.apk"
+            href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-assistant/DuoHealth-Android-0.1.0-assistant-arm64.apk"
           >
             <strong>Android (GitHub)</strong
-            ><small>APK с поиском услуг и врачей. Android 7 и новее, ARM64.</small
+            ><small>APK с подбором времени и пояснением учебных анализов. Android 7 и новее, ARM64.</small
             ><span class="go">Скачать APK</span>
           </a>
-          <div class="action" data-empty style="--c: var(--beta)">
+          <a
+            class="action"
+            style="--c: var(--beta)"
+            href="exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json"
+          >
             <strong>iOS (Expo Go)</strong
-            ><small>Сборка подготовлена. Ожидает публикации манифеста и проверки на iPhone.</small>
-          </div>
+            ><small>Манифест и ресурсы проверены. Запуск на физическом iPhone ещё не проверен.</small
+            ><span class="go">Открыть в Expo Go</span>
+          </a>
           <a
             class="action"
             style="--c: var(--amber)"
@@ -504,7 +509,7 @@
               <li>онлайн-оплата Kaspi / WebKassa — не подключена</li>
             </ul>
             <p style="margin: 12px 0 0">
-              <a href="https://github.com/sayanjihoo/DuoHealth/blob/android-preview-0.1.0-search/docs/api-gap-proposal.md"
+              <a href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/api-gap-proposal.md"
                 >Предложение по методам API</a
               >
             </p>
@@ -514,14 +519,7 @@
 
       <section aria-labelledby="assistants">
         <h2 id="assistants">Подбор времени и пояснение анализов</h2>
-        <p>
-          Новые сценарии доступны в рабочей ветке. Публичный Railway пока использует предыдущую
-          версию. Учебные анализы и встроенные демозапросы заработают в новом APK после обновления
-          шлюза.
-          <a href="https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-assistant"
-            >Тестовый Android APK с помощниками</a
-          >.
-        </p>
+        <p>Оба помощника доступны в веб-демо и в новой мобильной сборке.</p>
         <ol>
           <li>
             Войдите как пациент и откройте «Подобрать время». Введите «Нужен кардиолог после 09:00,
@@ -545,19 +543,19 @@
       <section aria-labelledby="docs">
         <h2 id="docs">Код и документы</h2>
         <div class="actions">
-          <a class="action" href="https://github.com/sayanjihoo/DuoHealth/tree/android-preview-0.1.0-search"
+          <a class="action" href="https://github.com/sayanjihoo/DuoHealth/tree/android-preview-0.1.0-assistant"
             ><strong>Исходный код APK</strong><small>Запуск, архитектура и аккаунты.</small
             ><span class="go">GitHub</span></a
           >
           <a
             class="action"
-            href="https://github.com/sayanjihoo/DuoHealth/blob/android-preview-0.1.0-search/docs/tz-coverage.md"
+            href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/tz-coverage.md"
             ><strong>Покрытие ТЗ</strong><small>Статусы и ссылки на реализацию.</small
             ><span class="go">Открыть</span></a
           >
           <a
             class="action"
-            href="https://github.com/sayanjihoo/DuoHealth/blob/android-preview-0.1.0-search/docs/limitations.md"
+            href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/limitations.md"
             ><strong>Ограничения</strong><small>Состояние интеграции и условия пилота.</small
             ><span class="go">Открыть</span></a
           >
@@ -576,7 +574,7 @@
 
       <p class="note">
         В демонстрационных сценариях используйте вымышленные данные. Для самостоятельной проверки
-        на iPhone потребуется отдельная ссылка Expo Go.
+        на iPhone откройте ссылку Expo Go выше.
       </p>
     </main>
 
