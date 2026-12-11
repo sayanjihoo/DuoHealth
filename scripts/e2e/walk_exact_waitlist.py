@@ -18,7 +18,9 @@ if os.getenv("CHROME_PATH"):
 
 
 def api(method, path, token=None, body=None, extra=None):
-    headers = {"Content-Type": "application/json", **(extra or {})}
+    headers = dict(extra or {})
+    if body is not None:
+        headers["Content-Type"] = "application/json"
     if token:
         headers["Authorization"] = "Bearer " + token
     request = Request(base + path, json.dumps(body).encode() if body is not None else None,
@@ -76,9 +78,8 @@ with sync_playwright() as p:
     confirmed = next(v for v in api("GET", "/v1/patient/appointments?scope=upcoming", waiting)["appointments"]
                      if v["status"] == "confirmed" and v["place"]["clinicId"] == "alpha"
                      and any(s["id"] == 1203 for s in v["services"]))
-    button(page, "Мои записи").click()
     cards = page.get_by_role("button", name=re.compile(f"{confirmed['timeFrom']}.*Нурланов"))
-    cards.filter(visible=True).first.click()
+    cards.filter(visible=True).last.click()
     expect(text(page, "Как подготовиться")).to_be_visible()
     text(page, "Как подготовиться").scroll_into_view_if_needed()
     page.screenshot(path=out / "preparation-large.png")
