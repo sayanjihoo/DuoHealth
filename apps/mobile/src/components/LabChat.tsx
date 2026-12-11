@@ -25,6 +25,7 @@ import { EXAMPLES, LabFactCard, MARKERS, QUESTIONS } from "./labContent";
 
 const STARTERS = [
   N_("Что в моём бланке ниже интервала?"),
+  N_("Как повысить показатель ниже интервала?"),
   N_("Почему сравнение недоступно?"),
   N_("Что спросить у врача по этому бланку?"),
 ];
@@ -207,7 +208,81 @@ export function LabChat({ example, locale, facts, onClose, localOnly }: Props) {
 function describeReply(reply: LabChatResponse): string {
   const { intent, rows } = reply;
   const marker = intent.marker ? MARKERS[intent.marker] : null;
+  const fact = rows[0];
   switch (intent.topic) {
+    case "improve":
+      if (!marker) {
+        if (!rows.length && intent.filter === "below") {
+          return tr(
+            "В этом бланке нет значений ниже интервала. Какой показатель ты хочешь обсудить?",
+          );
+        }
+        if (!rows.length && intent.filter === "above") {
+          return tr(
+            "В этом бланке нет значений выше интервала. Какой показатель ты хочешь обсудить?",
+          );
+        }
+        return tr("Какой показатель ты хочешь изменить? Напиши его название из бланка.");
+      }
+      if (!fact) {
+        return tr("В этом учебном бланке нет показателя «{{marker}}».", {
+          marker: tr(marker.name),
+        });
+      }
+      if (fact.status === "within") {
+        return tr(
+          "Показатель «{{marker}}» в интервале этого бланка. Если ты спрашиваешь из-за симптомов или прошлых результатов, расскажи об этом врачу.",
+          { marker: tr(marker.name) },
+        );
+      }
+      if (fact.status === "unavailable") {
+        return tr(
+          "Для этого показателя сравнение недоступно. Причина указана ниже. Перед обсуждением изменений уточни референс и единицы измерения.",
+        );
+      }
+      if (fact.marker === "hemoglobin" && fact.status === "below") {
+        return tr(
+          "В этом бланке гемоглобин ниже интервала. Как его повысить, зависит от причины. Возьми прошлые анализы на приём и спроси врача, нужно ли проверить запасы железа, например по ферритину, и когда повторить общий анализ крови.",
+        );
+      }
+      return tr(
+        "Как скорректировать показатель «{{marker}}», зависит от причины его изменения. Сравни его с предыдущими анализами, если они есть, и спроси врача, нужны ли дополнительные показатели или повторное измерение.",
+        { marker: tr(marker.name) },
+      );
+    case "causes":
+      if (marker && !fact) {
+        return tr("В этом учебном бланке нет показателя «{{marker}}».", {
+          marker: tr(marker.name),
+        });
+      }
+      return marker
+        ? `${tr(marker.context)} ${tr("Причину изменения обсуждают с учётом других показателей, предыдущих анализов и самочувствия.")}`
+        : tr(
+            "На результат могут влиять условия сдачи и состояние человека. Назови показатель, чтобы мы обсудили именно его.",
+          );
+    case "food":
+      if (intent.marker && !fact) {
+        return tr("В этом учебном бланке нет показателя «{{marker}}».", {
+          marker: tr(MARKERS[intent.marker].name),
+        });
+      }
+      return intent.marker === "hemoglobin" ||
+        intent.marker === "ferritin" ||
+        intent.marker === "iron"
+        ? tr(
+            "Железо содержится в мясе, бобовых и обогащённых крупах. Это общие примеры продуктов. Если показатель изменился, спроси врача, связана ли причина с запасами железа и поможет ли изменение питания.",
+          )
+        : tr(
+            "По одному результату нельзя подобрать питание. Скажи, какой показатель тебя интересует, и я объясню, что с ним можно обсудить у врача.",
+          );
+    case "recheck":
+      return tr(
+        "Перед повторным анализом уточни в лаборатории, нужно ли приходить натощак и в какое время. Сохрани результаты с датами и единицами. Когда повторять анализ, стоит обсудить с врачом.",
+      );
+    case "concern":
+      return tr(
+        "Один показатель показывает, где значение находится относительно интервала бланка. Срочность оценивают вместе с самочувствием и другими результатами. Если тебя беспокоят симптомы, свяжись с врачом и покажи ему бланк.",
+      );
     case "clarify":
       return tr(
         "Что хотите уточнить: название показателя, сравнение с интервалом или вопросы врачу?",
@@ -264,6 +339,11 @@ function ChatReply({
 }) {
   const generated = reply.mode === "model" && reply.provider === "used" && reply.guidance;
   const showVisit = reply.intent.topic === "visit";
+  const showBooking =
+    showVisit ||
+    reply.intent.topic === "clinical" ||
+    reply.intent.topic === "improve" ||
+    reply.intent.topic === "concern";
   return (
     <>
       <Card>
@@ -285,9 +365,7 @@ function ChatReply({
           </AppText>
         ) : null}
         {retry ? <Button variant="secondary" title={tr("Повторить")} onPress={retry} /> : null}
-        {showVisit || reply.intent.topic === "clinical" ? (
-          <Button title={tr("Подобрать время")} onPress={book} />
-        ) : null}
+        {showBooking ? <Button title={tr("Подобрать время")} onPress={book} /> : null}
       </Card>
       {reply.rows.map((row) => (
         <LabFactCard key={row.marker} row={row} />

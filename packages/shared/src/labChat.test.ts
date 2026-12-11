@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { demoBloodCount } from "./demoLabExamples";
 import { groundLabChat, parseLabChat } from "./labChat";
+import { recognizeLabTopic } from "./labChatIntentModel";
 import type { LabChatIntent } from "./api/assistant";
 
 describe("local lab chat understanding", () => {
@@ -25,6 +26,21 @@ describe("local lab chat understanding", () => {
       { topic: "explain", marker: "leukocytes", detail: true },
     ],
     ["Какой сегодня курс валют?", { topic: "clarify" }],
+    ["как повысить", { topic: "improve", filter: "below" }],
+    ["как повышать", { topic: "improve", filter: "below" }],
+    ["А можно снизить сывороточное железо?", { topic: "improve", filter: "above", marker: "iron" }],
+    [
+      "Гемоглобинді көтеру үшін не істеймін?",
+      { topic: "improve", filter: "below", marker: "hemoglobin" },
+    ],
+    ["Что кушать, чтобы повысить гемоглобин?", { topic: "food", marker: "hemoglobin" }],
+    ["Почему показатель ниже интервала?", { topic: "causes", filter: "below" }],
+    ["Срочно ли что-то делать?", { topic: "concern" }],
+    ["Как пересдать кровь?", { topic: "recheck" }],
+    ["Таңертең тамақ ішсем нәтиже өзгере ме?", { topic: "recheck" }],
+    ["Темір ішсем бола ма?", { topic: "clinical" }],
+    ["Қандай жағдайлар осы нәтижеге ықпал етеді?", { topic: "causes" }],
+    ["Какие витамины нужны, чтобы повысить гемоглобин?", { topic: "clinical" }],
   ];
 
   it.each(samples)("understands %s", (phrase, expected) => {
@@ -52,5 +68,53 @@ describe("local lab chat understanding", () => {
     expect(
       groundLabChat({ example: "iron-panel", locale: "ru", current, history: [] }, []),
     ).toMatchObject({ intent: { marker: null }, rows: [] });
+  });
+
+  it("infers the sole low marker in 'как повышать' and leaves ambiguous or unsupported directions open", () => {
+    const facts = [
+      { ...demoBloodCount[0], status: "below" as const },
+      { ...demoBloodCount[1], status: "within" as const },
+    ];
+    const request = {
+      example: "blood-count",
+      locale: "ru",
+      current: parseLabChat("как повышать"),
+      history: [],
+    } as const;
+    expect(groundLabChat({ ...request, history: [] }, facts)).toMatchObject({
+      intent: { marker: "hemoglobin", topic: "improve" },
+      rows: [{ marker: "hemoglobin", value: 112 }],
+    });
+    expect(
+      groundLabChat({ ...request, history: [] }, [facts[0]!, { ...facts[1]!, status: "below" }]),
+    ).toMatchObject({
+      intent: { marker: null },
+      rows: [{ marker: "hemoglobin" }, { marker: "leukocytes" }],
+    });
+    expect(
+      groundLabChat({ ...request, history: [], current: parseLabChat("как понизить") }, facts),
+    ).toMatchObject({
+      intent: { marker: null },
+      rows: [],
+    });
+  });
+});
+
+describe("learned topics on questions held out from the examples", () => {
+  it.each([
+    ["Есть причина для беспокойства?", "concern"],
+    ["Можно волноваться из-за такой цифры?", "concern"],
+    ["Могу добавить что-то в меню?", "food"],
+    ["Не жеген дұрыс?", "food"],
+    ["Я позавтракал перед забором", "recheck"],
+    ["Тексеруге барсам дайындық керек пе", "recheck"],
+    ["С чем это может быть связано?", "causes"],
+    ["Көрсеткіш өзгеруі немен байланысты болуы мүмкін", "causes"],
+    ["Хочу вернуть показатель к обычному уровню", "improve"],
+    ["Қалай қалыпты деңгейге қайтаруға болады", "improve"],
+    ["Кто президент Франции?", null],
+    ["Покажи прогноз погоды завтра", null],
+  ])("recognizes %s", (phrase, expected) => {
+    expect(recognizeLabTopic(phrase)).toBe(expected);
   });
 });

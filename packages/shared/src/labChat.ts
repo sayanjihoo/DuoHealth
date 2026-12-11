@@ -6,6 +6,7 @@ import {
   type LabFact,
   type LabMarker,
 } from "./api/assistant";
+import { recognizeLabTopic } from "./labChatIntentModel";
 
 const markers: [LabMarker, RegExp][] = [
   ["hemoglobin", /гем[оа]глобин|haemoglobin|hemoglobin|\bhgb\b/iu],
@@ -17,7 +18,7 @@ const markers: [LabMarker, RegExp][] = [
   ],
 ];
 const clinical =
-  /доз\p{L}*|назнач|лечит|стероид|антибиот|таблет|лекарств|препарат|принима|принять|пить\s+желез|отмен\p{L}*\s+леч|диагноз|анеми|қан\s*аздық|болезнь\s+у\s+меня|\d\s*мг|қанша\s*(?:мг|іш|қабылда)|д[әе]рі(?!гер)|дозасы|ішу\s+керек|ішсем|емдел|ем\s+қолдан|prescri|dosage/iu;
+  /доз\p{L}*|назнач|лечит|стероид|антибиот|таблет|лекарств|препарат|принима|принять|пить\s+желез|отмен\p{L}*\s+леч|диагноз|анеми|қан\s*аздық|болезнь\s+у\s+меня|\d\s*мг|қанша\s*(?:мг|іш|қабылда)|д[әе]рі(?!гер)|дозасы|(?:темір|витамин|қоспа)\p{L}*\s+(?:іш|қабылда)|емдел|ем\s+қолдан|(?:какие|какой|қандай|қай)\s+витамин\p{L}*|prescri|dosage/iu;
 const visit =
   /спрос|подготов|что\s+(?:делать|сделать)|дальше|к\s+врачу|на\s+при[её]м|на\s+консультац|дәрігер\p{L}*|сұра\p{L}*|дайындал|не\s+істе/iu;
 const ironCause =
@@ -27,6 +28,19 @@ const reference =
 const presence = /(?<!\p{L})есть(?!\p{L})|указан|в\s+бланке|бар\s*ма|көрсетіл|табыла/iu;
 const explanation =
   /что\s+(?:это|значит|означает)|что\s+такое|зачем|почему|объя[сc]ни|расскажи|мағына|деген\s+не|нені\s+білдір|түсіндір|неге/iu;
+const raise =
+  /повысить|повышать|поднять|поднимать|увеличить|увеличивать|көтер\p{L}*|арттыр\p{L}*|жоғарылат\p{L}*/iu;
+const lower = /понизить|понижать|снизить|снижать|уменьшить|төмендет\p{L}*|азайт\p{L}*/iu;
+const improve =
+  /улучшить|улучшать|улучшение|нормализ\p{L}*|привести\s+в\s+норму|жақсарт\p{L}*|қалыпқа\s+келтір\p{L}*|қалыпты\s+деңгейге.+қайтар/iu;
+const food =
+  /питан\p{L}*|рацион\p{L}*|диет\p{L}*|продукт\p{L}*|(?<!\p{L})(?:еда|еду|кушать|жеген)(?!\p{L})|что\s+(?:можно\s+)?есть|тағам\p{L}*|тамақ\p{L}*|мәзір\p{L}*/iu;
+const recheck =
+  /пересда\p{L}*|повтор\p{L}*\s+(?:анализ|измерен)\p{L}*|натощак|сдать\s+кровь|подготов\p{L}*\s+к\s+анализ\p{L}*|қан\s+тапсыр\p{L}*|ашқарын\p{L}*|аш\s+қарын\p{L}*|қайта\s+тапсыр\p{L}*|(?:таңғы\s+ас|таңертең\s+тамақ)\p{L}*.+(?:нәтиже|талдау)/iu;
+const concern =
+  /опасно|срочно|критич\p{L}*|переживат\p{L}*|қауіп\p{L}*|шұғыл|қорқыныш\p{L}*|алаңда\p{L}*|уайымда\p{L}*/iu;
+const causes =
+  /из.?за\s+чего|что\s+(?:могло\s+)?повлия\p{L}*|в\s+ч[её]м\s+причина|отчего|себеб\p{L}*|не\s+әсер|ықпал\s+ет/iu;
 
 /** Compact intent vocabulary that works without a model on the user's device. */
 export function parseLabChat(text: string): LabChatIntent {
@@ -41,8 +55,14 @@ export function parseLabChat(text: string): LabChatIntent {
     detail,
   });
   if (clinical.test(query)) return intent("clinical");
-  if (visit.test(query)) return intent("visit");
   if (ironCause.test(query)) return intent("iron-cause");
+  if (recheck.test(query)) return intent("recheck");
+  if (food.test(query)) return intent("food");
+  if (raise.test(query)) return intent("improve", "below");
+  if (lower.test(query)) return intent("improve", "above");
+  if (improve.test(query)) return intent("improve");
+  if (concern.test(query)) return intent("concern");
+  if (causes.test(query)) return intent("causes");
 
   const filter = /ниже|понижен|төмен|төменгі/iu.test(query)
     ? "below"
@@ -53,14 +73,19 @@ export function parseLabChat(text: string): LabChatIntent {
         : /в\s+норме|в\s+пределах|қалыпты/iu.test(query)
           ? "within"
           : null;
-  if (filter && filter !== "unavailable") return intent("results", filter);
+  if (filter && filter !== "unavailable") {
+    return intent(/почему|неге/iu.test(query) ? "causes" : "results", filter);
+  }
   if (reference.test(query)) return intent("compare");
   if (filter) return intent("results", filter);
+  if (visit.test(query)) return intent("visit");
   if (matches.length > 1) return intent("clarify");
   if (marker && presence.test(query) && !explanation.test(query)) return intent("presence");
   if (marker || explanation.test(query) || /этот\s+показатель|осы\s+көрсеткіш/iu.test(query)) {
     return intent("explain");
   }
+  const learned = recognizeLabTopic(query);
+  if (learned) return intent(learned);
   if (/результат|бланк|нәтиже|талдау|көрсеткіш|қағаз/iu.test(query)) return intent("results");
   return intent("clarify");
 }
@@ -84,6 +109,20 @@ export function groundLabChat(request: LabChatRequest, facts: readonly LabFact[]
         (!intent.filter || fact.status === intent.filter),
     );
     intent.marker ??= rows.length === 1 ? rows[0]!.marker : null;
+  } else if (
+    intent.topic === "improve" ||
+    intent.topic === "causes" ||
+    intent.topic === "concern" ||
+    intent.topic === "food"
+  ) {
+    // A short follow-up can name an abnormal result by implication when the form has only one.
+    const candidates = facts.filter((fact) =>
+      intent.filter
+        ? fact.status === intent.filter
+        : fact.status === "below" || fact.status === "above",
+    );
+    intent.marker = focused ?? (candidates.length === 1 ? candidates[0]!.marker : null);
+    rows = intent.marker ? facts.filter((fact) => fact.marker === intent.marker) : candidates;
   } else if (intent.topic !== "clinical" && intent.topic !== "clarify") {
     intent.marker = focused;
     if (focused) rows = facts.filter((fact) => fact.marker === focused);
