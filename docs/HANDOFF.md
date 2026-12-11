@@ -1,4 +1,4 @@
-# HANDOFF — с чего продолжить (состояние на 10 дек 2026, 14:00 Алматы)
+# HANDOFF — с чего продолжить (состояние на 11 дек 2026, утро Алматы)
 
 Этот файл — для агента (Claude Code и др.), который продолжает работу. Сначала прочитай
 `AGENTS.md` целиком (бриф, правила, API MyDoc), потом этот файл. При расхождении прав
@@ -8,8 +8,9 @@
 
 | | |
 | --- | --- |
-| Репозиторий | `github.com/sayanjihoo/DuoHealth`, ветка `main`, CI зелёный |
-| Покрытие ТЗ | **90%** (live 49%) — `docs/tz-coverage.md`, пересчёт `node scripts/tz-coverage.mjs` |
+| Репозиторий | `github.com/sayanjihoo/DuoHealth`. **Вся свежая работа — в ветке `claude/focused-dijkstra-2l9hpv`**; `main` отстаёт (~24 коммита), вливать в `main` — только с разрешения команды. CI запускается на `main` и PR |
+| Покрытие ТЗ | **91%** (live 49%) — `docs/tz-coverage.md`, пересчёт `node scripts/tz-coverage.mjs` |
+| Деплой | `https://mydocgateway-production.up.railway.app` (Railway, Trial, PostgreSQL подключён); `/admin` заработает после переменной `ADMIN_API_KEY` |
 | Тесты | 172 (shared 38, mydoc-client 14, mock 16, gateway 104) — `pnpm test`; шлюз ещё и на PostgreSQL: `TEST_DATABASE_URL=… pnpm --filter @mydoc/gateway test` (110, в CI — сервис `postgres:16`) |
 | Фазы AGENTS.md §16 | 0, 1, 2 — готовы по коду; 3 (шлифовка, сдача) — документы готовы, сдача за людьми |
 | Дедлайн | **13 дек 23:59** форма; заморозка 18:00 → тег `v1.0`; после 23:59 в `main` не пушить |
