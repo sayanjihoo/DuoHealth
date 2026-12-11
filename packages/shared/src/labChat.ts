@@ -34,7 +34,7 @@ const lower = /понизить|понижать|снизить|снижать|�
 const improve =
   /улучшить|улучшать|улучшение|нормализ\p{L}*|привести\s+в\s+норму|жақсарт\p{L}*|қалыпқа\s+келтір\p{L}*|қалыпты\s+деңгейге.+қайтар/iu;
 const food =
-  /питан\p{L}*|рацион\p{L}*|диет\p{L}*|продукт\p{L}*|(?<!\p{L})(?:еда|еду|кушать|жеген)(?!\p{L})|что\s+(?:можно\s+)?есть|тағам\p{L}*|тамақ\p{L}*|мәзір\p{L}*/iu;
+  /питан\p{L}*|рацион\p{L}*|диет\p{L}*|продукт\p{L}*|(?<!\p{L})(?:еда|еду|кушать|жеген)(?!\p{L})|что\s+(?:можно\s+)?есть(?=[?.,!]|\s+(?:для|при|чтобы|когда|если)|\s*$)|тағам\p{L}*|тамақ\p{L}*|мәзір\p{L}*/iu;
 const recheck =
   /пересда\p{L}*|повтор\p{L}*\s+(?:анализ|измерен)\p{L}*|натощак|сдать\s+кровь|подготов\p{L}*\s+к\s+анализ\p{L}*|қан\s+тапсыр\p{L}*|ашқарын\p{L}*|аш\s+қарын\p{L}*|қайта\s+тапсыр\p{L}*|(?:таңғы\s+ас|таңертең\s+тамақ)\p{L}*.+(?:нәтиже|талдау)/iu;
 const concern =
@@ -81,6 +81,7 @@ export function parseLabChat(text: string): LabChatIntent {
   if (visit.test(query)) return intent("visit");
   if (matches.length > 1) return intent("clarify");
   if (marker && presence.test(query) && !explanation.test(query)) return intent("presence");
+  if (marker && /почему|неге/iu.test(query)) return intent("causes");
   if (marker || explanation.test(query) || /этот\s+показатель|осы\s+көрсеткіш/iu.test(query)) {
     return intent("explain");
   }
