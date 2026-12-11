@@ -1,0 +1,43 @@
+name: Publish Android preview with tested assistants
+on:
+  push:
+    branches: ["codex/mobile-notification-compat"]
+    paths: [".github/workflows/publish-assistant-quality-android.yml"]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: android-preview-0.1.0-assistant-quality
+      APK: DuoHealth-Android-0.1.0-assistant-quality-arm64.apk
+      SHA256: 2d1ce8a8d44bed1bcfdffd1c4cee97b29947c0184bde7c2898ea16ba4ecf2369
+      APK_BLOBS: |-
+        99bf12d2d3771c5090b795c290943edad165f7d5
+        dc07724a84c0a87cab73615b3c1719e3901cd358
+        9234afa055ec07b28e64463b297e6042d4784240
+        1f4a321c6cf76543c959e671d7de400e5c9c08da
+        984b4ab6c7c5175799788408c76c544d221a7851
+        829a144f7dcabb880cb5c1275ddf1372c6fe72af
+        64385021bbd74670640199e65499cc359c1509a3
+        c18a9447111e8816d26dc6d09519245df6b3b4fb
+        bc50689e2162a52d9e0c7e09da7deab3aac15c8a
+    steps:
+      - name: Reassemble and verify the signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r part; do
+            gh api "repos/$GH_REPO/git/blobs/$part" --jq .content | base64 --decode >> "$APK"
+          done <<< "$APK_BLOBS"
+          printf '%s  %s\n' "$SHA256" "$APK" | sha256sum --check
+      - name: Upload the APK to the prepared prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$RELEASE_TAG" "$APK"
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
