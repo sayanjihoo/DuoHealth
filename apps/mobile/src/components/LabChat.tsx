@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View, type ScrollView } from "react-native";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import {
   LAB_CHAT_MAX_CONTEXT,
   LAB_CHAT_MAX_INPUT,
@@ -108,6 +108,19 @@ export function LabChat({ example, locale, facts, onClose }: Props) {
   return (
     <Screen
       topInset={false}
+      header={
+        <View style={styles.context}>
+          <View style={styles.form}>
+            <AppText variant="bodyStrong" accessibilityRole="header">
+              {tr(EXAMPLES[example])}
+            </AppText>
+            <AppText variant="caption" tone="muted">
+              {tr("Учебные данные")}
+            </AppText>
+          </View>
+          <Button variant="quiet" title={tr("К бланку")} onPress={onClose} />
+        </View>
+      }
       scrollRef={historyView}
       scrollEvents={{
         scrollEventThrottle: 32,
@@ -140,11 +153,7 @@ export function LabChat({ example, locale, facts, onClose }: Props) {
         </View>
       }
     >
-      <View style={styles.heading}>
-        <Button variant="quiet" title={tr("К учебному бланку")} onPress={onClose} />
-        <StatusChip label={tr("Учебный пример · вымышленные данные")} tone="info" />
-        <AppText variant="title2">{tr(EXAMPLES[example])}</AppText>
-      </View>
+      <Stack.Screen options={{ title: tr("Обсудить анализ") }} />
       {turns.length === 0 ? (
         <View style={styles.heading}>
           <AppText tone="muted">
@@ -282,6 +291,15 @@ function ChatReply({
 }
 
 const styles = StyleSheet.create({
+  context: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderBottomColor: colors.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingLeft: space.lg,
+  },
+  form: { flex: 1, minWidth: 0, gap: space.xxs, paddingVertical: space.sm },
   heading: { gap: space.sm },
   thread: { gap: space.sm },
   user: {

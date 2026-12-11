@@ -96,13 +96,14 @@ with sync_playwright() as playwright:
     expect(button(page, "Повторить")).to_have_count(0)
     assert text(page, "Что спросить у врача по нему?").count() == 1
     expect(button(page, "Подобрать время")).to_be_visible()
+    expect(text(page, "Учебные данные")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
     page.screenshot(path=out / "lab-chat-large.png")
     button(page, "Подобрать время").click()
     expect(page).to_have_url(re.compile(r"/book(?:\?.*)?$"))
 
     button(page, "Назад").click()
-    button(page, "К учебному бланку").click()
+    button(page, "К бланку").click()
     button(page, "Пример с разными единицами").click()
     button(page, "Обсудить анализ").click()
     expect(text(page, "А ферритин есть?")).to_have_count(0)

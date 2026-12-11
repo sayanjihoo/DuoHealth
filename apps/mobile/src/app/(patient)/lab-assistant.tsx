@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { LabExampleResponseSchema, type LabExampleId } from "@mydoc/shared";
@@ -41,6 +42,7 @@ export default function LabAssistant() {
 
   return (
     <Screen topInset={false}>
+      <Stack.Screen options={{ title: tr("Пояснить анализ") }} />
       <Notice
         title={tr("Учебный пример · вымышленные данные")}
         body={tr(
