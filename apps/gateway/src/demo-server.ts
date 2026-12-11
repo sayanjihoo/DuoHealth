@@ -86,7 +86,7 @@ app.get("/demo-files/:sub/:name", { schema: { hide: true } }, (req, reply) =>
 );
 
 if (process.env.EXPO_GO_IOS_DIR) {
-  await serveExpoGoIos(app, process.env.EXPO_GO_IOS_DIR);
+  await serveExpoGoIos(app, process.env.EXPO_GO_IOS_DIR, publicUrl);
 }
 
 if (juryDir && existsSync(resolve(juryDir, "index.html"))) {

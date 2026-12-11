@@ -58,6 +58,27 @@ test("rejects a successful HTTP response containing the web app fallback", async
   );
 });
 
+test("requires the lab chat preview flag only on the separate Expo Go link", async () => {
+  const path = `${origin}/expo-go-ios/lab-chat-preview.json`;
+  const preview = {
+    ...manifest,
+    extra: { expoClient: { ...manifest.extra.expoClient, extra: { labChatPreview: true } } },
+  };
+  const responses = [manifestResponse(preview), new Response(bundle), new Response(font)];
+  assert.equal(
+    (await verifyExpoGoIos(path, async () => responses.shift())).url,
+    "exps://mydoc.example/expo-go-ios/lab-chat-preview.json",
+  );
+  await assert.rejects(
+    verifyExpoGoIos(origin, async () => manifestResponse(preview)),
+    /preview setting/,
+  );
+  await assert.rejects(
+    verifyExpoGoIos(path, async () => manifestResponse()),
+    /preview setting/,
+  );
+});
+
 test("rejects a changed bundle even when the asset URL responds successfully", async () => {
   const responses = [manifestResponse(), new Response("wrong bundle")];
   await assert.rejects(

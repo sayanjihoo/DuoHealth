@@ -41,12 +41,14 @@ type Props = {
   locale: LabChatRequest["locale"];
   facts: readonly LabFact[];
   onClose: () => void;
+  localOnly?: boolean;
 };
 
-export function LabChat({ example, locale, facts, onClose }: Props) {
+export function LabChat({ example, locale, facts, onClose, localOnly }: Props) {
   const router = useRouter();
   const offline = useOffline();
   const [draft, setDraft] = useState("");
+  const draftInput = useRef("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState(false);
   const locked = useRef(false);
@@ -62,7 +64,7 @@ export function LabChat({ example, locale, facts, onClose }: Props) {
     if (locked.current) return;
     const local = groundLabChat(turn.request, facts);
     const { topic } = local.intent;
-    if (topic === "clinical" || topic === "clarify") {
+    if (localOnly || topic === "clinical" || topic === "clarify") {
       writeReply(turn.id, local);
       return;
     }
@@ -100,6 +102,7 @@ export function LabChat({ example, locale, facts, onClose }: Props) {
       request: { example, locale, current: parseLabChat(message), history },
     };
     followEnd.current = true;
+    draftInput.current = "";
     setDraft("");
     setTurns((existing) => [...existing, turn]);
     void answer(turn);
@@ -140,7 +143,10 @@ export function LabChat({ example, locale, facts, onClose }: Props) {
             multiline
             maxLength={LAB_CHAT_MAX_INPUT}
             value={draft}
-            onChangeText={setDraft}
+            onChangeText={(value) => {
+              draftInput.current = value;
+              setDraft(value);
+            }}
             autoComplete="off"
             style={styles.input}
           />
@@ -148,7 +154,7 @@ export function LabChat({ example, locale, facts, onClose }: Props) {
             title={tr("Отправить")}
             loading={pending}
             disabled={!draft.trim()}
-            onPress={() => send(draft)}
+            onPress={() => send(draftInput.current)}
           />
         </View>
       }

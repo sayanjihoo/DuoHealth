@@ -55,6 +55,19 @@ node scripts/verify-expo-go-ios.mjs https://mydocgateway-production.up.railway.a
 веб-страницу по этому адресу. Серверный прогон подтверждает отдачу файлов. Установку и оба сценария проверьте на физическом iPhone.
 На других стендах передайте `--build-arg EXPO_IOS_API_URL=https://<шлюз>` при сборке Docker.
 
+### Предпросмотр чата анализов на iPhone
+
+Команда может открыть отдельный учебный проект Expo Go. В нём чат доступен сразу после выбора
+учебного бланка, ответы формируются локально. [Открыть страницу запуска](https://mydocgateway-production.up.railway.app/expo-go-ios/lab-chat-preview).
+
+Команда ниже проверяет отдельный манифест и его файлы.
+
+```bash
+node scripts/verify-expo-go-ios.mjs https://mydocgateway-production.up.railway.app/expo-go-ios/lab-chat-preview.json
+```
+
+Ссылка на странице жюри продолжает открывать обычный проект Expo Go с действующими правилами выпуска.
+
 Для работы с Metro запустите туннель из корня репозитория на компьютере команды:
 
 ```bash

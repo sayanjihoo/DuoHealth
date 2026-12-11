@@ -47,6 +47,7 @@ COPY scripts/expo-go-ios-manifest.mjs /app/scripts/
 RUN EXPO_PUBLIC_API_URL="$EXPO_IOS_API_URL" npx expo export --platform ios --no-bytecode --output-dir /app/expo-go-ios \
     && npx expo config --type public --json > /tmp/expo-config.json \
     && node /app/scripts/expo-go-ios-manifest.mjs /app/expo-go-ios /tmp/expo-config.json "$EXPO_IOS_API_URL/expo-go-ios/" > /app/expo-go-ios/manifest.json \
+    && node /app/scripts/expo-go-ios-manifest.mjs /app/expo-go-ios /tmp/expo-config.json "$EXPO_IOS_API_URL/expo-go-ios/" --lab-chat-preview > /app/expo-go-ios/lab-chat-preview.json \
     && rm /app/expo-go-ios/metadata.json /tmp/expo-config.json
 
 # DEMO: app, API, Swagger, Демо-МИС and the iOS Expo Go export on one port.

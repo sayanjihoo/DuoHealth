@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 const releasePath = "/expo-go-ios/";
+const previewManifest = `${releasePath}lab-chat-preview.json`;
 
 export async function verifyExpoGoIos(gatewayUrl, request = fetch) {
   const gateway = new URL(gatewayUrl);
@@ -9,7 +10,11 @@ export async function verifyExpoGoIos(gatewayUrl, request = fetch) {
     throw new Error("Pass the public HTTPS gateway URL without credentials");
   }
 
-  const manifestUrl = new URL(`${releasePath}manifest.json`, gateway.origin);
+  const manifestPath = gateway.pathname === "/" ? `${releasePath}manifest.json` : gateway.pathname;
+  if (manifestPath !== `${releasePath}manifest.json` && manifestPath !== previewManifest) {
+    throw new Error("Pass the HTTPS gateway origin or an Expo Go manifest URL");
+  }
+  const manifestUrl = new URL(manifestPath, gateway.origin);
   const manifestResponse = await request(manifestUrl, {
     headers: { "expo-platform": "ios", accept: "application/expo+json, application/json" },
     redirect: "error",
@@ -33,6 +38,12 @@ export async function verifyExpoGoIos(gatewayUrl, request = fetch) {
     !Array.isArray(manifest.assets)
   ) {
     throw new Error("Expo Go manifest: invalid runtime or iOS asset list");
+  }
+  if (
+    (manifest.extra.expoClient.extra?.labChatPreview === true) !==
+    (manifestPath === previewManifest)
+  ) {
+    throw new Error("Expo Go manifest: unexpected lab chat preview setting");
   }
 
   for (const asset of [manifest.launchAsset, ...manifest.assets]) {

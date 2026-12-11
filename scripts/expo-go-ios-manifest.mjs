@@ -2,12 +2,13 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-const [exportDirectory, configFile, assetBaseUrl] = process.argv.slice(2);
-if (!exportDirectory || !configFile || !assetBaseUrl) {
+const [exportDirectory, configFile, assetBaseUrl, mode] = process.argv.slice(2);
+if (!exportDirectory || !configFile || !assetBaseUrl || (mode && mode !== "--lab-chat-preview")) {
   throw new Error(
-    "Usage: expo-go-ios-manifest.mjs <iOS export> <Expo config JSON> <asset base URL>",
+    "Usage: expo-go-ios-manifest.mjs <iOS export> <Expo config JSON> <asset base URL> [--lab-chat-preview]",
   );
 }
+const preview = mode === "--lab-chat-preview";
 
 const baseUrl = new URL(`${assetBaseUrl.replace(/\/+$/, "")}/`);
 if (baseUrl.protocol !== "https:") throw new Error("Expo Go assets require an HTTPS URL");
@@ -22,6 +23,7 @@ const { name, slug, version, sdkVersion, orientation, userInterfaceStyle, scheme
   await readFile(configFile, "utf8"),
 );
 if (!sdkVersion) throw new Error("The public Expo config is missing sdkVersion");
+const projectSlug = preview ? `${slug}-lab-chat` : slug;
 
 const contentTypes = { js: "application/javascript", png: "image/png", ttf: "font/ttf" };
 
@@ -49,8 +51,17 @@ const manifest = {
   assets: await Promise.all(ios.assets.map(({ path, ext }) => asset(path, ext))),
   metadata: {},
   extra: {
-    expoClient: { name, slug, version, sdkVersion, orientation, userInterfaceStyle, scheme },
-    scopeKey: `@duotech/${slug}`,
+    expoClient: {
+      name: preview ? "DuoHealth · чат анализов" : name,
+      slug: projectSlug,
+      version,
+      sdkVersion,
+      orientation,
+      userInterfaceStyle,
+      scheme,
+      ...(preview ? { extra: { labChatPreview: true } } : {}),
+    },
+    scopeKey: `@duotech/${projectSlug}`,
   },
 };
 

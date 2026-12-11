@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import Constants from "expo-constants";
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -19,6 +20,7 @@ export default function LabAssistant() {
   const { i18n } = useTranslation();
   const locale = i18n.language === "kk" ? "kk" : "ru";
   const [chatOpen, setChatOpen] = useState(false);
+  const preview = Constants.expoConfig?.extra?.labChatPreview === true;
   const example = useMutation({
     mutationFn: (id: LabExampleId) =>
       api("/v1/patient/assistant/lab-example", {
@@ -28,13 +30,16 @@ export default function LabAssistant() {
       }),
   });
 
-  if (chatOpen && example.data?.chatAvailable && example.variables) {
+  const showChat = preview || example.data?.chatAvailable;
+
+  if (chatOpen && showChat && example.data && example.variables) {
     return (
       <LabChat
         key={example.variables}
         example={example.variables}
         facts={example.data.rows}
         locale={locale}
+        localOnly={preview}
         onClose={() => setChatOpen(false)}
       />
     );
@@ -77,7 +82,7 @@ export default function LabAssistant() {
                 : tr("Демо · готовые пояснения")
             }
           />
-          {example.data.chatAvailable ? (
+          {showChat ? (
             <Button title={tr("Обсудить анализ")} onPress={() => setChatOpen(true)} />
           ) : null}
           {example.data.rows.map((row) => (
