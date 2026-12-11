@@ -10,6 +10,7 @@ export type AssistantModelConfig = {
   transport?: typeof fetch;
   timeoutMs?: number;
   maxTokens?: number;
+  previewState?: () => string;
 };
 export const ASSISTANT_TIMEOUT_MS = 4500;
 

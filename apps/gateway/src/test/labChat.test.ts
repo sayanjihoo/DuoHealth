@@ -16,6 +16,7 @@ describe("synthetic lab conversation", () => {
     const h = await createHarness({
       labPreviewModel: {
         model: "preview-test",
+        previewState: () => "ready",
         transport: async (_url, init) => {
           const request = JSON.parse(String(init?.body));
           const data = JSON.parse(request.messages[1].content);
@@ -51,7 +52,9 @@ describe("synthetic lab conversation", () => {
           headers,
           payload: { ...body, preview: true },
         });
-      const first = LabChatResponseSchema.parse((await preview(payload)).json());
+      const response = await preview(payload);
+      expect(response.headers["x-duohealth-lab-preview-state"]).toBe("ready");
+      const first = LabChatResponseSchema.parse(response.json());
       expect(first).toMatchObject({
         mode: "model",
         guidanceSource: "generated",

@@ -132,10 +132,14 @@ export function registerAssistantRoutes(
         response: { 200: LabChatResponseSchema },
       },
     },
-    async (req) => {
+    async (req, reply) => {
       requireRole(req, "patient");
       if (req.body.preview ? !previewModel : !labChatEnabled) throw new AppError("NOT_FOUND");
-      return labChat(req.body, req.body.preview ? previewModel : model, fetchModel);
+      const result = await labChat(req.body, req.body.preview ? previewModel : model, fetchModel);
+      if (req.body.preview && previewModel?.previewState) {
+        reply.header("x-duohealth-lab-preview-state", previewModel.previewState());
+      }
+      return result;
     },
   );
 }

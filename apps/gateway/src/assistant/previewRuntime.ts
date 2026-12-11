@@ -6,7 +6,8 @@ import type { AssistantModelConfig } from "./model";
 
 const origin = "http://127.0.0.1:44971";
 const fallback = () => new Response(null, { status: 503 });
-const requiredFreeBytes = 850 * 1024 ** 2;
+// Alpine/x64 inference peaked at 603 MiB RSS in the preview configuration.
+const requiredFreeBytes = 665 * 1024 ** 2;
 const idleMs = 2 * 60_000;
 
 export function createPreviewRuntime(binary: string | undefined, weights: string | undefined) {
@@ -17,6 +18,7 @@ export function createPreviewRuntime(binary: string | undefined, weights: string
   let child: ChildProcess | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let busy = false;
+  let state = "idle";
 
   function stop() {
     if (idle) clearTimeout(idle);
@@ -26,7 +28,11 @@ export function createPreviewRuntime(binary: string | undefined, weights: string
   async function prepare(signal: AbortSignal) {
     if (!child) {
       // Jury traffic wins if the instance has insufficient headroom to load the model.
-      if (availableMemory() < requiredFreeBytes) return false;
+      if (availableMemory() < requiredFreeBytes) {
+        state = "memory-limited";
+        return false;
+      }
+      state = "starting";
       const worker = spawn(
         executable,
         [
@@ -45,16 +51,23 @@ export function createPreviewRuntime(binary: string | undefined, weights: string
           "--threads-batch",
           "2",
           "--ctx-size",
-          "1536",
+          "768",
+          "--batch-size",
+          "128",
+          "--ubatch-size",
+          "64",
           "--n-gpu-layers",
           "0",
         ],
         // Inference runs with fixed educational facts. Avoid dumping prompts in server logs.
-        { stdio: "ignore" },
+        { stdio: "ignore", env: { LANG: "C.UTF-8" } },
       );
       child = worker;
       const clearWorker = () => {
-        if (child === worker) child = undefined;
+        if (child === worker) {
+          child = undefined;
+          state = busy ? "worker-exited" : "idle";
+        }
       };
       worker.once("error", clearWorker);
       worker.once("exit", clearWorker);
@@ -80,8 +93,10 @@ export function createPreviewRuntime(binary: string | undefined, weights: string
         signal: init.signal,
         body: init.body,
       });
+      state = response.ok ? "ready" : "worker-rejected";
       return response.ok ? new Response(await response.text()) : fallback();
     } catch {
+      state = init.signal.aborted ? "timed-out" : "worker-unavailable";
       return fallback();
     } finally {
       busy = false;
@@ -90,6 +105,11 @@ export function createPreviewRuntime(binary: string | undefined, weights: string
     }
   };
 
-  const model: AssistantModelConfig = { model: "duohealth-preview", transport, timeoutMs: 16_000 };
+  const model: AssistantModelConfig = {
+    model: "duohealth-preview",
+    transport,
+    timeoutMs: 16_000,
+    previewState: () => state,
+  };
   return { model, stop };
 }
