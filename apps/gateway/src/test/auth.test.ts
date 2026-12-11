@@ -287,12 +287,23 @@ describe("resilience", () => {
 });
 
 describe("clinic onboarding without a release (ТЗ 1.2)", () => {
-  const add = (key: string | undefined, token = TEST_TOKENS.alpha) =>
+  const add = (
+    key: string | undefined,
+    token = TEST_TOKENS.alpha,
+    patientSourceId: number | null = 3,
+    id = "gamma",
+  ) =>
     h.app.inject({
       method: "POST",
       url: "/v1/admin/clinics",
       headers: key ? { "x-admin-key": key } : {},
-      payload: { id: "gamma", name: "Клиника Гамма", baseUrl: "http://mock.test/api", token },
+      payload: {
+        id,
+        name: "Клиника Гамма",
+        baseUrl: "http://mock.test/api",
+        token,
+        patientSourceId,
+      },
     });
 
   it("requires the admin key", async () => {
@@ -311,12 +322,48 @@ describe("clinic onboarding without a release (ТЗ 1.2)", () => {
     expect(res.json()).toMatchObject({
       clinic: { id: "gamma", source: "mydoc" },
       branchesFound: 2,
+      patientSourceId: 3,
     });
     expect(res.body).not.toContain(TEST_TOKENS.alpha);
     const caps = await h.app.inject({ url: "/v1/meta/capabilities" });
     expect(Object.keys(caps.json().clinics).sort()).toEqual(["alpha", "beta", "gamma"]);
     const stored = await h.deps.storage.clinics.get("gamma");
     expect(stored?.encryptedToken).not.toContain(TEST_TOKENS.alpha);
+    expect(stored?.patientSourceId).toBe(3);
+  });
+
+  it.each([null, 999])(
+    "rejects an ambiguous or unknown source (%s) before replacing a clinic",
+    async (source) => {
+      const res = await add(ADMIN_KEY, TEST_TOKENS.beta, source);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.message).toContain("/patientsources");
+      const stored = await h.deps.storage.clinics.get("gamma");
+      expect(stored?.patientSourceId).toBe(3);
+      expect((await h.deps.registry.branches("gamma")).map((branch) => branch.id)).toEqual([
+        101, 102,
+      ]);
+    },
+  );
+
+  it("selects the sole available source and rejects an empty catalog", async () => {
+    const subscriber = h.mock.store.bySubscriberToken(TEST_TOKENS.beta)!;
+    const original = subscriber.sources;
+    try {
+      subscriber.sources = [];
+      const empty = await add(ADMIN_KEY, TEST_TOKENS.beta, null, "source-check");
+      expect(empty.statusCode).toBe(400);
+      expect(await h.deps.storage.clinics.get("source-check")).toBeNull();
+
+      subscriber.sources = [{ id: 17, name: "Мобильная запись" }];
+      const single = await add(ADMIN_KEY, TEST_TOKENS.beta, null, "gamma");
+      expect(single.statusCode).toBe(201);
+      expect(single.json().patientSourceId).toBe(17);
+      expect((await h.deps.storage.clinics.get("gamma"))?.patientSourceId).toBe(17);
+    } finally {
+      subscriber.sources = original;
+      expect((await add(ADMIN_KEY)).statusCode).toBe(201);
+    }
   });
 
   it("lists connected clinics for the admin key only, without tokens or MIS addresses", async () => {

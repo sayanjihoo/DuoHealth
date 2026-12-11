@@ -8,6 +8,9 @@
  * in the app after login.
  */
 
+export const BOOKING_SOURCE_UNAVAILABLE =
+  "Онлайн-запись в этой клинике временно недоступна. Обратитесь в регистратуру.";
+
 export const INBOX_TEXTS = {
   patient: {
     "appointment.created": { title: "Запись создана", body: "Запись сохранена в МИС клиники." },

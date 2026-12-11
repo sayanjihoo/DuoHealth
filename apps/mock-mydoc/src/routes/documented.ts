@@ -668,6 +668,9 @@ export function registerDocumentedRoutes(app: FastifyInstance): void {
     const branchId = int(body.branch_id)!;
     const masterId = int(body.master_id)!;
     branchOf(s, branchId);
+    if (!s.sources.some(({ id }) => id === int(body.source))) {
+      throw new MockBusinessError("Источник записи недоступен для подписчика.");
+    }
     const day = String(body.day);
     if (!isMyDocDate(day)) throw new MockBusinessError("day: формат YYYY-MM-DD");
     let from: number;

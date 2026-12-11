@@ -271,6 +271,7 @@ export async function createAppointment(
 
   const record = await deps.registry.get(clinicId);
   const client = await deps.registry.client(clinicId);
+  const source = await deps.registry.bookingSource(record, client);
   const serviceCsv = body.serviceIds.join(",");
   let appointmentId: number;
   try {
@@ -281,7 +282,7 @@ export async function createAppointment(
       day: body.day,
       time_from: body.time,
       country_id: record.defaultCountryId,
-      source: record.patientSourceId,
+      source,
       cl_id: patientId,
     });
     appointmentId = created.id;

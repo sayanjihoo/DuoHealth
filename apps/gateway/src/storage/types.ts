@@ -15,8 +15,8 @@ export interface ClinicRecord {
   /** AES-256-GCM sealed subscriber token — see lib/crypto.ts */
   encryptedToken: string;
   capabilities: CapabilityMap;
-  /** /patientsources id used as `source` when booking from the app */
-  patientSourceId: number;
+  /** Explicit /patientsources id, or null to use the only source of the subscriber. */
+  patientSourceId: number | null;
   /** /countries id used as `country_id` by default (Kazakhstan) */
   defaultCountryId: number;
   /** MyDoc /branches has no addresses — they live here, keyed by branch id */

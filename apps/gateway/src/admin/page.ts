@@ -64,8 +64,8 @@ export const ADMIN_HTML = `<!doctype html>
 <main>
   <h1>Подключение клиники</h1>
   <p class="lead">Клиника появится в приложении MyDoc сразу, без выпуска новой версии.
-    Токен проверяется одним запросом к MyDoc (<code>GET /branches</code>), хранится на сервере
-    в зашифрованном виде (AES-256-GCM) и больше никуда не отдаётся.</p>
+    Перед подключением шлюз проверяет доступ к филиалам и доступность источника записи.
+    Токен хранится на сервере в зашифрованном виде (AES-256-GCM).</p>
 
   <div class="card">
     <label for="key">Ключ администратора <small>— переменная ADMIN_API_KEY на сервере</small></label>
@@ -102,8 +102,8 @@ export const ADMIN_HTML = `<!doctype html>
           <input id="baseUrl" value="https://api.my-doc.kz/api" spellcheck="false">
         </div>
         <div>
-          <label for="sourceId">Источник пациентов <small>— id из /patientsources</small></label>
-          <input id="sourceId" inputmode="numeric" placeholder="1">
+          <label for="sourceId">ID источника записи <small>— если в MyDoc несколько источников</small></label>
+          <input id="sourceId" inputmode="numeric">
         </div>
       </div>
       <button id="submit" class="primary" type="submit">Проверить токен и подключить</button>
@@ -211,13 +211,16 @@ export const ADMIN_JS = `"use strict";
       token: $("token").value.trim(),
       baseUrl: $("baseUrl").value.trim() || undefined,
     };
-    var source = parseInt($("sourceId").value, 10);
-    if (source > 0) payload.patientSourceId = source;
+    var source = $("sourceId").value.trim();
+    if (source && (!/^[0-9]+$/.test(source) || !Number.isSafeInteger(Number(source)) || Number(source) < 1)) {
+      return show(msg, false, "ID источника записи должен быть положительным целым числом.");
+    }
+    payload.patientSourceId = source ? Number(source) : null;
     if (!payload.name || !payload.id || !payload.token) {
       return show(msg, false, "Заполните название, ID и токен.");
     }
     $("submit").disabled = true;
-    show(msg, true, "Проверяем токен в MyDoc…");
+    show(msg, true, "Проверяем филиалы и источник записи в MyDoc…");
     try {
       var data = await call("POST", "/v1/admin/clinics", payload);
       $("token").value = "";
@@ -225,7 +228,7 @@ export const ADMIN_JS = `"use strict";
         msg,
         true,
         "«" + data.clinic.name + "» подключена, филиалов в MyDoc: " + data.branchesFound +
-          ". Клиника уже есть в приложении: «Записаться» → выбор клиники."
+          ", ID источника записи: " + data.patientSourceId + "."
       );
       loadList();
     } catch (e) {

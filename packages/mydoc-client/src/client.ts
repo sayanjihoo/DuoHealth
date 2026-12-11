@@ -274,8 +274,8 @@ export class MyDocClient {
     });
   }
   /** 5. GET /patientsources */
-  patientSources(q: T.PatientSourcesQuery = {}) {
-    return this.listOffset<T.MyDocPatientSource>("/patientsources", q);
+  patientSources(q: T.PatientSourcesQuery = {}, p?: Priority) {
+    return this.listOffset<T.MyDocPatientSource>("/patientsources", q, { priority: p });
   }
   /** 6. GET /services */
   services(q: T.ServicesQuery = {}, p?: Priority) {

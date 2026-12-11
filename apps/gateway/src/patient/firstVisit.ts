@@ -90,6 +90,7 @@ export async function bookFirstVisit(
 
   const record = await deps.registry.get(clinicId);
   const client = await deps.registry.client(clinicId);
+  const source = await deps.registry.bookingSource(record, client);
   let appointmentId: number;
   let patientId: number;
   let isNew: boolean;
@@ -101,7 +102,7 @@ export async function bookFirstVisit(
       day: body.day,
       time_from: body.time,
       country_id: record.defaultCountryId,
-      source: record.patientSourceId,
+      source,
       cl_name: titleCaseName(p.fullName),
       cl_dob: isoDateToMyDocDob(p.birthDate),
       // TODO(verify): MyDoc sex codes — the docs give 0/1 without names; we use 1 = male.

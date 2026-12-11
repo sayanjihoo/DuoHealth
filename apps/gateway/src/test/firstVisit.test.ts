@@ -276,3 +276,48 @@ describe("first visit when MyDoc's answer is lost (ТЗ 9.2)", () => {
     }
   });
 });
+
+describe("booking source of a live MyDoc subscriber", () => {
+  it("blocks a misconfigured clinic before POST and forwards the sole valid source after correction", async () => {
+    const forwardedSources: number[] = [];
+    const live = await createHarness({
+      config: {
+        MYDOC_CLINIC_BETA_LIVE_TOKEN: TEST_TOKENS.beta,
+        MYDOC_CLINIC_BETA_LIVE_NAME: "Тестовый подписчик",
+        MYDOC_CLINIC_BETA_LIVE_URL: "http://mock.test/api",
+      },
+      wrapFetch: (fetch) => async (input, init) => {
+        if (init?.method === "POST" && String(input).endsWith("/appointments")) {
+          const body = JSON.parse(String(init.body)) as { source: number };
+          forwardedSources.push(body.source);
+        }
+        return fetch(input, init);
+      },
+    });
+    try {
+      const slot = await slotInBeta("/v1/public", null, 0, live.app);
+      const submit = () =>
+        live.app.inject({
+          method: "POST",
+          url: "/v1/public/clinics/beta-live/first-appointment",
+          headers: { "idempotency-key": key() },
+          payload: { ...slot, patient: patient({ iin: "000000000781" }) },
+        });
+
+      const noSource = await submit();
+      expect(noSource.statusCode).toBe(409);
+      expect(noSource.json().error.code).toBe("SERVICE_UNAVAILABLE");
+      expect(forwardedSources).toEqual([]);
+
+      live.mock.store.bySubscriberToken(TEST_TOKENS.beta)!.sources = [
+        { id: 17, name: "Запись из приложения" },
+      ];
+      await live.deps.registry.invalidate("beta-live");
+      const response = await submit();
+      expect(response.statusCode).toBe(201);
+      expect(forwardedSources).toEqual([17]);
+    } finally {
+      await live.close();
+    }
+  });
+});

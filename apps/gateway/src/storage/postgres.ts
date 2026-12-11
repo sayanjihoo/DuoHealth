@@ -181,6 +181,10 @@ create table snapshots (
   saved_at timestamptz not null
 );`,
   },
+  {
+    version: 2,
+    sql: "alter table clinics alter column patient_source_id drop not null;",
+  },
 ];
 
 /** Applies pending migrations once, under a transaction-scoped advisory lock. */

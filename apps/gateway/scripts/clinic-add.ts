@@ -3,10 +3,10 @@
  *
  *   MYDOC_TOKEN=<subscriber token> pnpm --filter @mydoc/gateway clinic:add -- \
  *     --id gamma --name "Клиника Гамма" --city Петропавловск \
- *     [--base-url https://api.my-doc.kz/api] [--address 301="ул. Абая, 10"] [--no-verify]
+ *     [--base-url https://api.my-doc.kz/api] [--source-id 3] [--address 301="ул. Абая, 10"] [--no-verify]
  *
  * The token is read from the MYDOC_TOKEN env var (never from argv, which lands in shell history),
- * checked with one GET /branches call, encrypted with CLINIC_TOKEN_ENC_KEY and stored
+ * checked against /branches and /patientsources, encrypted with CLINIC_TOKEN_ENC_KEY and stored
  * (PostgreSQL for STORAGE=postgres, CLINICS_FILE for STORAGE=memory).
  */
 import { parseArgs } from "node:util";
@@ -20,6 +20,7 @@ const { values } = parseArgs({
     name: { type: "string" },
     city: { type: "string" },
     "base-url": { type: "string" },
+    "source-id": { type: "string" },
     address: { type: "string", multiple: true },
     "no-verify": { type: "boolean", default: false },
   },
@@ -36,6 +37,15 @@ if (!values.id || !values.name || !token) {
   process.exit(1);
 }
 
+const sourceId = values["source-id"];
+if (
+  sourceId !== undefined &&
+  (!/^\d+$/.test(sourceId) || !Number.isSafeInteger(Number(sourceId)) || Number(sourceId) < 1)
+) {
+  console.error("--source-id must be a positive integer from /patientsources.");
+  process.exit(1);
+}
+
 const branchesMeta = Object.fromEntries(
   (values.address ?? []).map((pair) => {
     const [branchId, ...rest] = pair.split("=");
@@ -44,19 +54,28 @@ const branchesMeta = Object.fromEntries(
 );
 
 const storage = await createStorage(config);
-const { record, branches } = await onboardClinic(
-  {
-    id: values.id,
-    name: values.name,
-    city: values.city ?? null,
-    token,
-    branchesMeta,
-    ...(values["base-url"] ? { baseUrl: values["base-url"] } : {}),
-  },
-  { storage, tokenKey: config.clinicTokenKey, verify: !values["no-verify"] },
-);
-console.log(
-  `Клиника «${record.name}» (${record.id}) подключена: филиалов в MyDoc — ${branches}. ` +
-    `Перезапустите шлюз или вызовите POST /v1/admin/clinics.`,
-);
-if ("close" in storage) await (storage as { close(): Promise<void> }).close();
+try {
+  const { record, branches } = await onboardClinic(
+    {
+      id: values.id,
+      name: values.name,
+      city: values.city ?? null,
+      token,
+      branchesMeta,
+      ...(values["base-url"] ? { baseUrl: values["base-url"] } : {}),
+      ...(sourceId === undefined ? {} : { patientSourceId: Number(sourceId) }),
+    },
+    {
+      storage,
+      tokenKey: config.clinicTokenKey,
+      verify: !values["no-verify"],
+      minTimeMs: config.mydocMinTimeMs,
+    },
+  );
+  console.log(
+    `Клиника «${record.name}» (${record.id}) подключена. ` +
+      `Филиалов проверено: ${branches.length}. Источник записи: ${record.patientSourceId ?? "авто"}.`,
+  );
+} finally {
+  if ("close" in storage) await (storage as { close(): Promise<void> }).close();
+}

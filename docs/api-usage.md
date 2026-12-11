@@ -18,6 +18,7 @@
 | Карточка пациента у врача | `GET /journal?patient_id=&master_id=` (право) → `/patients?id=`, `/patientseeing`, `/journal` |
 | Входящие, лист ожидания | фон: `GET /journaldatalog?id_from=` раз в 20 с; при отмене — `/bookingavailability` |
 | Филиалы | `GET /branches` (кэш 24 ч) |
+| Источник записи | `GET /patientsources` при подключении и перед первым бронированием после обновления кэша (1 мин на подписчика) |
 
 Кассовые `POST /payments` и `/payments/cancel` из приложения **не вызываются**.
 

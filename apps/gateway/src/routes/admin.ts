@@ -78,7 +78,13 @@ export function registerAdminRoutes(
         summary: "Подключить клинику без выпуска приложения (ключ администратора в X-Admin-Key)",
         headers: z.object({ "x-admin-key": z.string().optional() }),
         body: NewClinicSchema,
-        response: { 201: z.object({ clinic: ClinicSchema, branchesFound: z.number() }) },
+        response: {
+          201: z.object({
+            clinic: ClinicSchema,
+            branchesFound: z.number(),
+            patientSourceId: z.number().nullable(),
+          }),
+        },
       },
     },
     async (req, reply) => {
@@ -87,6 +93,7 @@ export function registerAdminRoutes(
         storage: deps.storage,
         tokenKey: deps.config.clinicTokenKey,
         verify: true,
+        minTimeMs: deps.config.mydocMinTimeMs,
         ...(fetchImpl ? { fetch: fetchImpl } : {}),
       });
       await deps.registry.invalidate(record.id);
@@ -94,7 +101,11 @@ export function registerAdminRoutes(
       return reply
         .code(201)
         .header("cache-control", "no-store")
-        .send({ clinic: await deps.registry.toPublic(record), branchesFound: branches });
+        .send({
+          clinic: await deps.registry.toPublic(record, [], branches),
+          branchesFound: branches.length,
+          patientSourceId: record.patientSourceId,
+        });
     },
   );
 

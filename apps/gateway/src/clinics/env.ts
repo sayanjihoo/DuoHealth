@@ -9,7 +9,7 @@ import type { NewClinic } from "./onboarding";
  *   MYDOC_CLINIC_<ID>_NAME        name shown in the app (required)
  *   MYDOC_CLINIC_<ID>_CITY        optional
  *   MYDOC_CLINIC_<ID>_URL         optional, default https://api.my-doc.kz/api
- *   MYDOC_CLINIC_<ID>_SOURCE_ID   optional, «откуда узнали» (/patientsources) for new patients
+ *   MYDOC_CLINIC_<ID>_SOURCE_ID   /patientsources id, optional when there is only one source
  *
  * <ID> is Latin letters, digits and «_»; the clinic id is it in lower case with «-»
  * (MYDOC_CLINIC_MD_TEST_TOKEN → «md-test»). Tokens are encrypted at startup like any other clinic.
@@ -55,7 +55,7 @@ export function clinicsFromEnv(source: NodeJS.ProcessEnv): NewClinic[] {
       ...rest,
       source: "mydoc",
       ...(baseUrl ? { baseUrl } : {}),
-      ...(patientSourceId ? { patientSourceId } : {}),
+      patientSourceId: patientSourceId ?? null,
     });
   }
   return clinics.sort((a, b) => a.id.localeCompare(b.id));

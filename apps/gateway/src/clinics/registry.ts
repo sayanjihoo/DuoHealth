@@ -1,7 +1,14 @@
-import { createClinicLimiter, MyDocClient, PRIORITY, type MyDocLogger } from "@mydoc/mydoc-client";
+import {
+  createClinicLimiter,
+  MyDocClient,
+  PRIORITY,
+  type MyDocBranch,
+  type MyDocLogger,
+} from "@mydoc/mydoc-client";
 import {
   AppError,
   CAPABILITIES,
+  BOOKING_SOURCE_UNAVAILABLE,
   type Branch,
   type CapabilityMap,
   type Clinic,
@@ -10,8 +17,10 @@ import type { Bottleneck } from "@mydoc/mydoc-client";
 import { TtlCache } from "../lib/cache";
 import { decryptSecret } from "../lib/crypto";
 import type { ClinicRecord, Storage } from "../storage/types";
+import { loadPatientSources, selectPatientSource } from "./patientSources";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SOURCE_CACHE_MS = 60_000;
 
 export interface RegistryOptions {
   storage: Storage;
@@ -30,6 +39,7 @@ export interface RegistryOptions {
 export class ClinicRegistry {
   private readonly clients = new Map<string, { client: MyDocClient; limiter: Bottleneck }>();
   private readonly branchCache = new TtlCache<Branch[]>(200);
+  private readonly sourceCache = new TtlCache<Awaited<ReturnType<typeof loadPatientSources>>>(200);
 
   constructor(private readonly options: RegistryOptions) {}
 
@@ -47,6 +57,8 @@ export class ClinicRegistry {
     const existing = this.clients.get(id);
     if (existing) return existing.client;
     const record = await this.get(id);
+    const concurrent = this.clients.get(id);
+    if (concurrent) return concurrent.client;
     const limiter = createClinicLimiter({ minTimeMs: this.options.minTimeMs });
     const client = new MyDocClient({
       baseUrl: record.baseUrl,
@@ -66,6 +78,7 @@ export class ClinicRegistry {
     const entry = this.clients.get(id);
     this.clients.delete(id);
     this.branchCache.delete(`branches:${id}`);
+    this.sourceCache.deletePrefix(`${id}:`);
     await entry?.limiter.stop({ dropWaitingJobs: false }).catch(() => undefined);
   }
 
@@ -75,18 +88,31 @@ export class ClinicRegistry {
     return this.branchCache.getOrLoad(`branches:${id}`, DAY_MS, async () => {
       const client = await this.client(id);
       const res = await client.branches({}, PRIORITY.normal);
-      return res.items.map((b) => ({
-        id: b.id,
-        name: b.name,
-        shortName: b.short_name,
-        address: record.branchesMeta[String(b.id)]?.address ?? null,
-      }));
+      return mapBranches(record, res.items);
     });
   }
 
+  async bookingSource(record: ClinicRecord, client: MyDocClient): Promise<number> {
+    if (record.source === "mock") return record.patientSourceId ?? 1;
+    const sources = await this.sourceCache.getOrLoad(
+      `${record.id}:${record.encryptedToken}`,
+      SOURCE_CACHE_MS,
+      () => loadPatientSources(client),
+    );
+    const id = selectPatientSource(sources, record.patientSourceId);
+    if (id === undefined) throw new AppError("SERVICE_UNAVAILABLE", BOOKING_SOURCE_UNAVAILABLE);
+    return id;
+  }
+
   /** Public view of a clinic for the app; never includes the token or base URL. */
-  async toPublic(record: ClinicRecord, branchIds: number[] = []): Promise<Clinic> {
-    const all = await this.branches(record.id);
+  async toPublic(
+    record: ClinicRecord,
+    branchIds: number[] = [],
+    verifiedBranches?: MyDocBranch[],
+  ): Promise<Clinic> {
+    const all = verifiedBranches
+      ? mapBranches(record, verifiedBranches)
+      : await this.branches(record.id);
     return {
       id: record.id,
       name: record.name,
@@ -106,6 +132,15 @@ export class ClinicRegistry {
   async close(): Promise<void> {
     await Promise.allSettled([...this.clients.keys()].map((id) => this.invalidate(id)));
   }
+}
+
+function mapBranches(record: ClinicRecord, branches: MyDocBranch[]): Branch[] {
+  return branches.map((b) => ({
+    id: b.id,
+    name: b.name,
+    shortName: b.short_name,
+    address: record.branchesMeta[String(b.id)]?.address ?? null,
+  }));
 }
 
 /** Clinics saved before a capability existed get it as "unavailable" (the schema is exhaustive). */

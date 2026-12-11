@@ -70,12 +70,21 @@ with sync_playwright() as p:
     shot(page, "token-rejected")
     problems[:] = [x for x in problems if "400" not in x]
 
-    # the right token
+    # a valid token but an unavailable source
     page.fill("#token", TOKEN)
+    page.fill("#sourceId", "999")
+    page.click("#submit")
+    page.wait_for_selector("#addMsg.bad >> text=/patientsources")
+    shot(page, "source-rejected")
+    problems[:] = [x for x in problems if "400" not in x]
+
+    # the right token and a source from this subscriber's catalog
+    page.fill("#sourceId", "1")
     page.click("#submit")
     page.wait_for_selector("#addMsg.ok >> text=подключена")
     text = page.locator("#addMsg").inner_text()
     assert "Клиника Гамма" in text and "филиалов в MyDoc: 2" in text, text
+    assert "ID источника записи: 1" in text, text
     assert page.input_value("#token") == "", "token must be cleared after connecting"
     page.wait_for_function(f"() => document.querySelectorAll('#clinics tbody tr').length === {before + 1}")
     row = page.locator("#clinics tbody tr", has_text="gamma").inner_text()
