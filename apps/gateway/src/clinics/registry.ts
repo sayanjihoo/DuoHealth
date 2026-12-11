@@ -12,6 +12,7 @@ import {
   type Branch,
   type CapabilityMap,
   type Clinic,
+  type ClinicsResponse,
 } from "@mydoc/shared";
 import type { Bottleneck } from "@mydoc/mydoc-client";
 import { TtlCache } from "../lib/cache";
@@ -21,6 +22,7 @@ import { loadPatientSources, selectPatientSource } from "./patientSources";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SOURCE_CACHE_MS = 60_000;
+const CLINIC_LIST_TIMEOUT_MS = 5_000;
 
 export interface RegistryOptions {
   storage: Storage;
@@ -102,6 +104,39 @@ export class ClinicRegistry {
     const id = selectPatientSource(sources, record.patientSourceId);
     if (id === undefined) throw new AppError("SERVICE_UNAVAILABLE", BOOKING_SOURCE_UNAVAILABLE);
     return id;
+  }
+
+  /** Resolve an already authorised set of clinics without waiting on a slow subscriber. */
+  async publicList(
+    candidates: { record: ClinicRecord; branchIds?: number[] }[],
+  ): Promise<ClinicsResponse> {
+    if (!candidates.length) return { clinics: [] };
+    const results = new Array<Clinic | undefined>(candidates.length);
+    const load = Promise.all(
+      candidates.map(async ({ record, branchIds }, index) => {
+        try {
+          results[index] = await this.toPublic(record, branchIds);
+        } catch {
+          this.options.logger?.warn({ clinicId: record.id }, "clinic omitted from list");
+        }
+      }),
+    );
+
+    // The coalesced branch lookup can finish for the next request after this response.
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<void>((resolve) => {
+      timeout = setTimeout(resolve, CLINIC_LIST_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([load, deadline]);
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const clinics = results.filter((clinic): clinic is Clinic => clinic !== undefined);
+    if (!clinics.length) throw new AppError("MYDOC_UNAVAILABLE");
+    const unavailableCount = candidates.length - clinics.length;
+    return unavailableCount ? { clinics, unavailableCount } : { clinics };
   }
 
   /** Public view of a clinic for the app; never includes the token or base URL. */

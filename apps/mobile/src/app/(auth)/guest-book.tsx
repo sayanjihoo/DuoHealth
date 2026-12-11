@@ -18,7 +18,7 @@ import { awaitingData } from "@/lib/queryState";
 export default function GuestBook() {
   const router = useRouter();
   const query = usePublicClinics();
-  const clinics = query.data ?? [];
+  const clinics = query.data?.clinics ?? [];
   const [clinicId, setClinicId] = useState<string | null>(null);
   const clinic = clinics.find((c) => c.id === clinicId) ?? clinics[0] ?? null;
   const order = clinics.map((c) => c.id);
@@ -70,6 +70,7 @@ export default function GuestBook() {
           initialBranchId={null}
           accent={clinicAccent(clinic.id, order)}
           hasCard={false}
+          {...(query.data?.unavailableCount ? { refreshClinics: () => void query.refetch() } : {})}
           loginPhoneMasked={null}
           mineTitle={tr("Войти в приложение")}
           onMine={() => router.replace("/patient-login")}

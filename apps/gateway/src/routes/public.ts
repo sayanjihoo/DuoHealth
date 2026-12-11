@@ -11,7 +11,6 @@ import {
   ClinicParamsSchema,
   ClinicsResponseSchema,
   FirstAppointmentBodySchema,
-  type Clinic,
 } from "@mydoc/shared";
 import type { GatewayDeps } from "../http/context";
 import { availability } from "../patient/appointments";
@@ -41,13 +40,12 @@ export function registerPublicRoutes(app: FastifyInstance, deps: GatewayDeps): v
       },
     },
     async () => {
-      const clinics: Clinic[] = [];
-      for (const record of await deps.registry.list()) {
-        if (record.capabilities.booking !== "unavailable") {
-          clinics.push(await deps.registry.toPublic(record));
-        }
-      }
-      return { clinics };
+      const records = await deps.registry.list();
+      return deps.registry.publicList(
+        records
+          .filter((record) => record.capabilities.booking !== "unavailable")
+          .map((record) => ({ record })),
+      );
     },
   );
 

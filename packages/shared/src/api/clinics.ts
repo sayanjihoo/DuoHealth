@@ -62,5 +62,9 @@ export const ClinicsQuerySchema = z.object({
 });
 export type ClinicsQuery = z.infer<typeof ClinicsQuerySchema>;
 
-export const ClinicsResponseSchema = z.object({ clinics: z.array(ClinicSchema) });
+export const ClinicsResponseSchema = z.object({
+  clinics: z.array(ClinicSchema),
+  /** Number of visible clinics omitted because their data was temporarily unavailable. */
+  unavailableCount: z.number().int().positive().optional(),
+});
 export type ClinicsResponse = z.infer<typeof ClinicsResponseSchema>;

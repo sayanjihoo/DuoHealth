@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
-import { ClinicsQuerySchema, ClinicsResponseSchema, type Clinic } from "@mydoc/shared";
+import { ClinicsQuerySchema, ClinicsResponseSchema } from "@mydoc/shared";
 import { authOf, type GatewayDeps } from "../http/context";
 
 export function registerClinicRoutes(app: FastifyInstance, deps: GatewayDeps): void {
@@ -20,21 +20,24 @@ export function registerClinicRoutes(app: FastifyInstance, deps: GatewayDeps): v
     },
     async (req) => {
       const auth = authOf(req);
-      const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
       const records = await deps.registry.list();
-      const clinics: Clinic[] = [];
-
-      for (const record of records) {
-        const membership = memberships.find((m) => m.clinicId === record.id);
-        if (auth.role === "doctor") {
-          if (membership) clinics.push(await deps.registry.toPublic(record, membership.branchIds));
-        } else if (req.query.purpose === "records") {
-          if (membership) clinics.push(await deps.registry.toPublic(record));
-        } else if (record.capabilities.booking !== "unavailable") {
-          clinics.push(await deps.registry.toPublic(record));
-        }
+      if (auth.role === "patient" && req.query.purpose === "booking") {
+        return deps.registry.publicList(
+          records
+            .filter((record) => record.capabilities.booking !== "unavailable")
+            .map((record) => ({ record })),
+        );
       }
-      return { clinics };
+
+      const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
+      const byClinic = new Map(memberships.map((membership) => [membership.clinicId, membership]));
+      return deps.registry.publicList(
+        records.flatMap((record) => {
+          const membership = byClinic.get(record.id);
+          if (!membership) return [];
+          return [{ record, branchIds: auth.role === "doctor" ? membership.branchIds : [] }];
+        }),
+      );
     },
   );
 }

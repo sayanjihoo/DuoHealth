@@ -16,6 +16,7 @@ import { useSession } from "@/state/session";
 /** Query keys always carry user, role and clinic — cached data of clinics never mixes. */
 export const keys = {
   health: ["health"] as const,
+  me: (userId: string, role: Role) => ["me", userId, role] as const,
   clinics: (userId: string, role: Role, purpose: ClinicsQuery["purpose"]) =>
     ["clinics", userId, role, purpose] as const,
 };
@@ -35,8 +36,7 @@ export function useClinics(purpose: ClinicsQuery["purpose"] = "records") {
     queryKey: keys.clinics(me?.userId ?? "-", me?.activeRole ?? "patient", purpose),
     queryFn: () => api(`/v1/clinics?purpose=${purpose}`, { schema: ClinicsResponseSchema }),
     enabled: Boolean(me),
-    staleTime: 10 * 60_000,
-    select: (data) => data.clinics,
+    staleTime: (query) => (query.state.data?.unavailableCount ? 0 : 10 * 60_000),
   });
 }
 
@@ -71,6 +71,15 @@ export const authApi = {
     }),
   me: () => api("/v1/me", { schema: MeSchema }),
 };
+
+export function useMe() {
+  const me = useSession((s) => s.me);
+  return useQuery({
+    queryKey: keys.me(me?.userId ?? "-", me?.activeRole ?? "patient"),
+    queryFn: authApi.me,
+    enabled: Boolean(me),
+  });
+}
 
 /** Signs in with a ready AuthResponse and wipes any cached data of a previous user. */
 export function useSignIn() {

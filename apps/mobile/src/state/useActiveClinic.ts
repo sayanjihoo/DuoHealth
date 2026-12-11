@@ -16,7 +16,7 @@ export function useActiveClinic(purpose: ClinicsQuery["purpose"] = "records") {
   const activeBranch = useSession((s) => s.activeBranch);
   const setActiveClinic = useSession((s) => s.setActiveClinic);
   const query = useClinics(purpose);
-  const clinics = query.data ?? [];
+  const clinics = query.data?.clinics ?? [];
 
   const clinic = clinics.find((c) => c.id === activeId) ?? clinics[0] ?? null;
   useEffect(() => {

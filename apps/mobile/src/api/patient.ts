@@ -196,7 +196,12 @@ export function useFirstAppointment(clinicId: string, idempotencyKey: string) {
     onSettled: invalidate,
     onSuccess: async (res) => {
       // The new card: the clinic joins «Мои записи», the medical record and the ribbon.
-      if (res.linked) await queryClient.invalidateQueries({ queryKey: ["clinics"] });
+      if (res.linked) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["clinics"] }),
+          queryClient.invalidateQueries({ queryKey: ["me"] }),
+        ]);
+      }
     },
   });
 }
@@ -206,8 +211,7 @@ export function usePublicClinics() {
   return useQuery({
     queryKey: ["public", "clinics"],
     queryFn: () => api("/v1/public/clinics", { auth: false, schema: ClinicsResponseSchema }),
-    staleTime: 10 * 60_000,
-    select: (data) => data.clinics,
+    staleTime: (query) => (query.state.data?.unavailableCount ? 0 : 10 * 60_000),
   });
 }
 

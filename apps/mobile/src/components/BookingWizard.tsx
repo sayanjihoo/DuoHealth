@@ -53,6 +53,7 @@ export function BookingWizard({
   initialBranchId,
   accent,
   hasCard,
+  refreshClinics,
   loginPhoneMasked,
   onMine,
   mineTitle = N_("Мои записи"),
@@ -62,6 +63,8 @@ export function BookingWizard({
   accent: string | undefined;
   /** The patient already has a card in this clinic: ordinary booking by the card. */
   hasCard: boolean;
+  /** Present when the clinic list loaded partially. */
+  refreshClinics?: () => void;
   /** Signed-in patient without a card: the login phone is the default WhatsApp number. */
   loginPhoneMasked: string | null;
   onMine: () => void;
@@ -112,6 +115,14 @@ export function BookingWizard({
 
   return (
     <>
+      {refreshClinics && step !== "done" ? (
+        <Notice
+          tone="warning"
+          title={tr("Часть клиник временно недоступна")}
+          body={tr("Нажмите, чтобы обновить список клиник.")}
+          onPress={refreshClinics}
+        />
+      ) : null}
       {step !== "done" ? (
         <View style={styles.head}>
           {canGoBack ? (
