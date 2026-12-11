@@ -542,6 +542,8 @@ describe("documents, lab results, media and bonuses (ТЗ 4.6–4.9, 6)", () => 
     );
     expect(beta.labResults.length).toBeGreaterThan(0); // blood test in «Бета»
     expect(beta.labResults[0]!.place.clinicId).toBe("beta");
+    expect(beta.labResults[0]!.appointmentId).not.toBeNull();
+    expect(beta.labResults[0]!.items[0]).toMatchObject({ name: "Гемоглобин", value: "112" });
 
     const file = await h.mock.inject({ url: new URL(files.documents[0]!.url!).pathname });
     expect(file.statusCode).toBe(200);
@@ -552,6 +554,34 @@ describe("documents, lab results, media and bonuses (ТЗ 4.6–4.9, 6)", () => 
     );
     expect(bonuses).toMatchObject({ mode: "demo", clinicId: "alpha" });
     expect(bonuses.balance).toBeGreaterThan(0);
+  });
+
+  it("exposes a standalone teaching lab in the home branch of each Alpha demo patient", async () => {
+    const nurlanov = await h.login("patient", PHONES.d2);
+    const ids = new Set<number>();
+    for (const auth of [p1, p2, nurlanov]) {
+      const res = await h.get("/v1/patient/clinics/alpha/files", auth.tokens.accessToken);
+      expect(res.statusCode).toBe(200);
+      const { labResults } = PatientFilesResponseSchema.parse(res.json());
+      expect(labResults).toHaveLength(1);
+      const [lab] = labResults;
+      expect(lab).toMatchObject({
+        title: "Общий анализ крови (демо)",
+        status: "ready",
+        appointmentId: null,
+        place: { clinicId: "alpha", branchId: 101 },
+        items: [
+          { name: "Гемоглобин", value: "112", unit: "г/л", reference: "120–150" },
+          { name: "Лейкоциты", value: "6,4", unit: "10⁹/л", reference: "4–9" },
+        ],
+      });
+      const sheet = await h.mock.inject({ url: new URL(lab!.url!).pathname });
+      expect(sheet.statusCode).toBe(200);
+      expect(sheet.body).toContain("ДЕМО · Учебный бланк");
+      expect(sheet.body).toContain("112 г/л");
+      ids.add(lab!.id);
+    }
+    expect(ids.size).toBe(3);
   });
 
   it("are closed to other patients and clinics without a card", async () => {

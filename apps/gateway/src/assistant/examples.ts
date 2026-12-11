@@ -4,6 +4,7 @@ import {
   type LabExampleResponseSchema,
   LabMarkerSchema,
   LabQuestionSchema,
+  demoBloodCount,
   type BookingExampleId,
   type LabExampleId,
 } from "@mydoc/shared";
@@ -29,20 +30,7 @@ export const bookingExamples: Record<
 };
 
 const labExamples: Record<LabExampleId, LabRow[]> = {
-  "blood-count": [
-    {
-      marker: "hemoglobin",
-      value: 112,
-      unit: "g/L",
-      reference: { min: 120, max: 150, unit: "g/L" },
-    },
-    {
-      marker: "leukocytes",
-      value: 6.4,
-      unit: "10⁹/L",
-      reference: { min: 4, max: 9, unit: "10⁹/L" },
-    },
-  ],
+  "blood-count": [...demoBloodCount],
   "iron-panel": [
     { marker: "ferritin", value: 52, unit: "µg/L", reference: { min: 15, max: 150, unit: "µg/L" } },
     { marker: "iron", value: 32, unit: "µmol/L", reference: { min: 8, max: 30, unit: "µmol/L" } },

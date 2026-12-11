@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useFiles, useVisits } from "@/api/patient";
 import { FileList } from "@/components/FileList";
 import { AppText } from "@/components/AppText";
+import { Button } from "@/components/Button";
 import { ClinicRibbon } from "@/components/ClinicRibbon";
 import { Card, Notice } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
@@ -20,8 +21,8 @@ type Tab = "visits" | "labs" | "docs" | "media";
 
 /**
  * Medical record of the clinic in the ribbon (ТЗ 4.4–4.8). Visits and protocols come from
- * /patientseeing (live). Lab results, documents and media have no MyDoc API method yet — the
- * screen says so instead of showing invented data.
+ * /patientseeing (live). The demo clinic exposes clearly marked synthetic files and gives access
+ * to the separate lab assistant from the lab tab.
  */
 export default function Records() {
   const router = useRouter();
@@ -102,6 +103,13 @@ export default function Records() {
         </>
       ) : (
         <>
+          {tab === "labs" && clinic?.source === "mock" ? (
+            <Button
+              title={tr("Пояснить анализ")}
+              hint={tr("Учебные бланки с вымышленными показателями")}
+              onPress={() => router.push("/lab-assistant")}
+            />
+          ) : null}
           {awaitingData(files) ? <LoadingState /> : null}
           {files.error ? (
             isApiError(files.error) && files.error.code === "CAPABILITY_UNAVAILABLE" ? (

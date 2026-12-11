@@ -1,11 +1,12 @@
 /**
  * PROPOSED methods for documents, lab results, study media and bonuses (ТЗ 4.6–4.9, 6) — they
- * do NOT exist in the MyDoc API today. The demo data is derived from the patient's past visits
- * in the journal, so it always matches the visits the app shows. Files are demo pages marked
- * «ДЕМО» (no real medical documents, no real values).
+ * do NOT exist in the MyDoc API today. Demo files are linked to completed visits when available.
+ * The seeded demo cards also have a standalone teaching example if their home branch has no lab.
+ * All files are marked «ДЕМО» and contain only synthetic data.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { todayInMyDoc } from "@mydoc/shared";
+import type { ProposedLabResult } from "@mydoc/mydoc-client";
+import { addDaysToMyDocDate, demoBloodCount, todayInMyDoc, unixToMyDocDate } from "@mydoc/shared";
 import type { MockStore, Subscriber } from "../store";
 import { serveDocumentFile, signedDocumentsOf } from "./documents";
 import type { JournalRow } from "../store";
@@ -43,6 +44,36 @@ function pastVisits(s: Subscriber, patientId: number): JournalRow[] {
 const serviceName = (s: Subscriber, row: JournalRow) =>
   s.services.find((x) => x.id === row.services[0]?.service_id)?.name ?? "Приём";
 
+const BLOOD_COUNT_TITLE = "Общий анализ крови";
+const BLOOD_COUNT_FILE = "lab-example-blood-count.html";
+const bloodCountLabels = {
+  hemoglobin: { name: "Гемоглобин", unit: "г/л" },
+  leukocytes: { name: "Лейкоциты", unit: "10⁹/л" },
+};
+
+const labNumber = new Intl.NumberFormat("ru-KZ");
+const bloodCountItems = demoBloodCount.map(({ marker, value, reference }) => ({
+  ...bloodCountLabels[marker],
+  value: labNumber.format(value),
+  reference: `${labNumber.format(reference.min)}–${labNumber.format(reference.max)}`,
+}));
+
+function bloodCountPage(): string {
+  const rows = bloodCountItems
+    .map(
+      (item) =>
+        `<tr><th scope="row">${item.name}</th><td>${item.value} ${item.unit}</td><td>${item.reference} ${item.unit}</td></tr>`,
+    )
+    .join("");
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${BLOOD_COUNT_TITLE} (демо)</title>
+<style>body{font:1rem system-ui,sans-serif;max-width:40rem;margin:1.5rem auto;padding:0 1rem;color:#18362f}header{background:#eaf5f1;padding:.8rem 1rem;border-radius:.5rem}table{width:100%;border-collapse:collapse}th,td{padding:.7rem .35rem;text-align:left;border-bottom:1px solid #c9dbd4}</style>
+</head><body><header><strong>ДЕМО · Учебный бланк</strong><p>Все показатели вымышлены.</p></header><main>
+<h1>${BLOOD_COUNT_TITLE}</h1>
+<table><thead><tr><th scope="col">Показатель</th><th scope="col">Результат</th><th scope="col">Интервал бланка</th></tr></thead><tbody>${rows}</tbody></table>
+<p>Учебные интервалы относятся к этому примеру.</p></main></body></html>`;
+}
+
 export function registerRecordsRoutes(app: FastifyInstance, base: () => string): void {
   const sub = (req: FastifyRequest): Subscriber => req.subscriber!;
   const pid = (req: FastifyRequest) => Number((req.params as { id: string }).id);
@@ -76,21 +107,40 @@ export function registerRecordsRoutes(app: FastifyInstance, base: () => string):
 
   app.get("/patients/:id/lab-results", async (req) => {
     const s = sub(req);
-    const labs = pastVisits(s, pid(req))
+    const patient = s.patients.find((card) => card.id === pid(req));
+    const labs: ProposedLabResult[] = pastVisits(s, pid(req))
       .filter((r) => kindOf(s, r) === "lab")
-      .map((r) => ({
-        id: r.id * 10 + 2,
-        journal_id: r.id,
-        branch_id: r.branch_id,
-        title: serviceName(s, r),
-        date: r.day,
+      .map((r) => {
+        const name = serviceName(s, r);
+        const bloodCount = name === BLOOD_COUNT_TITLE;
+        return {
+          id: r.id * 10 + 2,
+          journal_id: r.id,
+          branch_id: r.branch_id,
+          title: `${name} (демо)`,
+          date: r.day,
+          status: "ready",
+          items: bloodCount ? bloodCountItems : [],
+          file_url: file(s, bloodCount ? BLOOD_COUNT_FILE : `lab-${r.id * 10 + 2}.html`),
+        };
+      });
+    // Compute this from the card so a restored demo snapshot needs no destructive re-seed.
+    if (
+      patient?.description === "Демо-карточка" &&
+      !labs.some((lab) => lab.branch_id === patient.branch_id)
+    ) {
+      labs.push({
+        id: 20_000_000 + patient.id,
+        journal_id: null,
+        branch_id: patient.branch_id,
+        title: `${BLOOD_COUNT_TITLE} (демо)`,
+        date: addDaysToMyDocDate(unixToMyDocDate(patient.createdate), 7),
         status: "ready",
-        items: [
-          { name: "Показатель А (демо)", value: "—", unit: null, reference: "демо" },
-          { name: "Показатель Б (демо)", value: "—", unit: null, reference: "демо" },
-        ],
-        file_url: file(s, `lab-${r.id * 10 + 2}.html`),
-      }));
+        items: bloodCountItems,
+        file_url: file(s, BLOOD_COUNT_FILE),
+      });
+    }
+    labs.sort((a, b) => b.date.localeCompare(a.date));
     return demoOk(labs);
   });
 
@@ -137,6 +187,8 @@ export function registerDemoFiles(app: FastifyInstance, store: MockStore): void 
     const { sub, name } = req.params as { sub: string; name: string };
     const s = store.subscribers.find((x) => x.key === sub);
     if (s) {
+      if (name === BLOOD_COUNT_FILE)
+        return reply.type("text/html; charset=utf-8").send(bloodCountPage());
       const served = serveDocumentFile(s, name, reply);
       if (served !== false) return served;
     }

@@ -8,6 +8,7 @@ export * from "./texts";
 export * from "./api/auth";
 export * from "./api/assistant";
 export * from "./bookingAssistant";
+export * from "./demoLabExamples";
 export * from "./api/me";
 export * from "./api/clinics";
 export * from "./api/meta";
