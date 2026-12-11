@@ -6,7 +6,7 @@
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-**Сборка для проверки.** [Android (GitHub)](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-4f1d68f) · [Веб-стенд](https://mydocgateway-production.up.railway.app/) · [Отчёт](docs/moderation-report.md) · [Презентация](docs/demo/presentation.pdf). Открытый стенд использует демо-данные. Публичная ссылка Expo Go для iPhone ещё не подтверждена.
+**Сборка для проверки.** [Android (GitHub)](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-e25a081) · [Веб-стенд](https://mydocgateway-production.up.railway.app/) · [Отчёт](docs/moderation-report.md) · [Презентация](docs/demo/presentation.pdf). Открытый стенд использует демо-данные. Публичная ссылка Expo Go для iPhone ещё не подтверждена.
 
 ## Что умеет
 
