@@ -142,6 +142,16 @@ export const NotificationSettingsResponseSchema = z.object({
 });
 export type NotificationSettingsResponse = z.infer<typeof NotificationSettingsResponseSchema>;
 
+// Only offer switches for events this build understands, including after a settings update.
+export const MobileNotificationSettingsResponseSchema = NotificationSettingsResponseSchema.extend({
+  settings: z.array(NotificationSettingSchema.extend({ event: z.string() })).transform((settings) =>
+    settings.flatMap((setting) => {
+      const event = NotificationEventSchema.safeParse(setting.event);
+      return event.success ? [{ ...setting, event: event.data }] : [];
+    }),
+  ),
+});
+
 export const NotificationSettingsUpdateBodySchema = z.object({
   settings: z
     .array(z.object({ event: NotificationEventSchema, push: z.boolean() }))

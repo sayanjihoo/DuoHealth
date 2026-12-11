@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AppointmentResponseSchema,
-  InboxResponseSchema,
+  MobileInboxResponseSchema,
   WaitlistResponseSchema,
   WaitlistSubscriptionResponseSchema,
   type WaitlistCreateBody,
@@ -20,7 +20,7 @@ export function useInbox() {
   const { u, role } = useKeys();
   return useQuery({
     queryKey: ["inbox", u, role],
-    queryFn: () => api("/v1/inbox", { schema: InboxResponseSchema }),
+    queryFn: () => api("/v1/inbox", { schema: MobileInboxResponseSchema }),
     refetchInterval: 30_000,
     staleTime: 10_000,
   });

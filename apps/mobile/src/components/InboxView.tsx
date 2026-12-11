@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { InboxItemDto } from "@mydoc/shared";
+import type { InboxItemDto, MobileInboxItemDto } from "@mydoc/shared";
 import { useAcceptOffer, useInbox, useMarkInboxRead } from "@/api/inbox";
 import { formatDay } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
@@ -105,7 +105,7 @@ export function InboxView({ topInset = true }: { topInset?: boolean }) {
   );
 }
 
-function Item({ item }: { item: InboxItemDto }) {
+function Item({ item }: { item: MobileInboxItemDto }) {
   const router = useRouter();
   const role = useSession((s) => s.me?.activeRole);
   const { accentOf } = useActiveClinic("records");
@@ -132,6 +132,7 @@ function Item({ item }: { item: InboxItemDto }) {
   };
   const tappable =
     Boolean(item.appointmentId) &&
+    item.kind !== null &&
     item.kind !== "waitlist.offer" &&
     !(role === "patient" && item.kind === "appointment.cancelled");
 
@@ -142,7 +143,11 @@ function Item({ item }: { item: InboxItemDto }) {
       accessibilityLabel={`${tr(item.title)}. ${when ?? ""}. ${item.clinicName}`}
     >
       <View style={styles.head}>
-        <Ionicons name={ICON[item.kind]} size={20} color={colors.primary} />
+        <Ionicons
+          name={item.kind === null ? "notifications-outline" : ICON[item.kind]}
+          size={20}
+          color={colors.primary}
+        />
         <AppText variant="bodyStrong" style={styles.flex}>
           {tr(item.title)}
         </AppText>

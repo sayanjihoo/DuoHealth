@@ -35,6 +35,19 @@ export const InboxResponseSchema = z.object({
 });
 export type InboxResponse = z.infer<typeof InboxResponseSchema>;
 
+// New gateway event kinds still render as ordinary inbox rows in older mobile builds.
+const MobileInboxItemSchema = InboxItemSchema.extend({
+  kind: z.string().transform((kind) => {
+    const known = InboxItemSchema.shape.kind.safeParse(kind);
+    return known.success ? known.data : null;
+  }),
+});
+export type MobileInboxItemDto = z.infer<typeof MobileInboxItemSchema>;
+
+export const MobileInboxResponseSchema = InboxResponseSchema.extend({
+  items: z.array(MobileInboxItemSchema),
+});
+
 export const InboxReadBodySchema = z.object({
   ids: z.union([z.array(z.string()).max(200), z.literal("all")]),
 });

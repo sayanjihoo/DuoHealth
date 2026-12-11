@@ -1,10 +1,72 @@
 import { describe, expect, it } from "vitest";
+import { InboxResponseSchema, MobileInboxResponseSchema } from "./api/inbox";
 import {
   DeviceRegisterBodySchema,
+  MobileNotificationSettingsResponseSchema,
   NOTIFICATION_MATRIX,
+  NotificationSettingsResponseSchema,
+  NotificationSettingsUpdateBodySchema,
   neutralPushText,
   notificationEventsOf,
 } from "./api/notifications";
+
+describe("mobile compatibility with new notification events", () => {
+  it("keeps an unknown inbox event as a plain row alongside known events", () => {
+    const known = {
+      id: "1",
+      clinicId: "alpha",
+      clinicName: "Alpha",
+      kind: "waitlist.offer",
+      title: "Update",
+      body: "Open MyDoc.",
+      appointmentId: 1,
+      offerId: "offer-1",
+      day: null,
+      time: null,
+      createdAt: "2026-12-11T00:00:00Z",
+      read: false,
+    };
+    const unknown = { ...known, id: "2", kind: "future.event", title: "New update", offerId: null };
+    const response = { items: [known, unknown], unread: 2 };
+
+    expect(MobileInboxResponseSchema.parse(response)).toEqual({
+      items: [known, { ...unknown, kind: null }],
+      unread: 2,
+    });
+    expect(InboxResponseSchema.safeParse(response).success).toBe(false);
+    expect(
+      MobileInboxResponseSchema.safeParse({ ...response, items: [{ ...known, kind: 42 }] }).success,
+    ).toBe(false);
+  });
+
+  it("ignores unknown switches and keeps the gateway's event validation strict", () => {
+    const known = {
+      event: "visit.results",
+      label: "Results",
+      push: true,
+      pushByDefault: true,
+      whatsapp: false,
+    };
+    const unknown = { ...known, event: "future.event" };
+    const response = {
+      role: "patient",
+      settings: [unknown, known],
+      devices: 1,
+      pushEnabled: true,
+    };
+
+    expect(MobileNotificationSettingsResponseSchema.parse(response)).toEqual({
+      ...response,
+      settings: [known],
+    });
+    expect(NotificationSettingsResponseSchema.safeParse(response).success).toBe(false);
+    expect(
+      NotificationSettingsUpdateBodySchema.safeParse({
+        settings: [{ event: unknown.event, push: true }],
+      }).success,
+    ).toBe(false);
+  });
+});
 
 describe("push channel matrix (ТЗ 8.1, 8.2, AGENTS.md §8.9)", () => {
   it("never pushes by default what the clinic's WhatsApp already sends", () => {

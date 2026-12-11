@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
 import {
   DeviceResponseSchema,
-  NotificationSettingsResponseSchema,
+  MobileNotificationSettingsResponseSchema,
   type NotificationEvent,
   type NotificationSettingsResponse,
 } from "@mydoc/shared";
@@ -26,7 +26,8 @@ function useKey() {
 export function useNotificationSettings() {
   return useQuery({
     queryKey: useKey(),
-    queryFn: () => api("/v1/notification-settings", { schema: NotificationSettingsResponseSchema }),
+    queryFn: () =>
+      api("/v1/notification-settings", { schema: MobileNotificationSettingsResponseSchema }),
   });
 }
 
@@ -39,7 +40,7 @@ export function useSetPush() {
       api("/v1/notification-settings", {
         method: "PUT",
         body: { settings: [change] },
-        schema: NotificationSettingsResponseSchema,
+        schema: MobileNotificationSettingsResponseSchema,
       }),
     onMutate: async (change) => {
       await queryClient.cancelQueries({ queryKey: key });
