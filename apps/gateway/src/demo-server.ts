@@ -3,6 +3,7 @@
  *   /            — web build of the app (if WEB_DIST_DIR is set)
  *   /v1, /docs   — the gateway (Swagger UI on /docs)
  *   /demo-mis    — read-only «Демо-МИС» page of the mock (journal and protocols)
+ *   /expo-go-ios — published iOS bundle and manifest (if EXPO_GO_IOS_DIR is set)
  *
  * The mock MyDoc runs in the same process; the gateway reaches it through the very same MyDoc
  * client and per-clinic limiter as a real clinic (fetch is routed into the mock via inject()).
@@ -18,6 +19,7 @@ import { createInjectFetch } from "@mydoc/mock-mydoc/testing";
 import { AppError } from "@mydoc/shared";
 import { buildGateway } from "./app";
 import { loadConfig } from "./config";
+import { serveExpoGoIos } from "./demo/expoGoIos";
 import { attachDemoMisState } from "./demo/misState";
 
 const MOCK_ORIGIN = "http://mock.internal";
@@ -81,12 +83,16 @@ app.get("/demo-files/:sub/:name", { schema: { hide: true } }, (req, reply) =>
   forward(req.url, reply),
 );
 
+if (process.env.EXPO_GO_IOS_DIR) {
+  await serveExpoGoIos(app, process.env.EXPO_GO_IOS_DIR);
+}
+
 if (webDir && existsSync(resolve(webDir, "index.html"))) {
   await app.register(fastifyStatic, { root: webDir, prefix: "/", wildcard: false, index: false });
   // Expo Router web build is a single-page app: unknown GET paths get index.html.
   app.get("/*", { schema: { hide: true } }, (req, reply) => {
     const path = req.url.split("?")[0] ?? "/";
-    if (path.startsWith("/v1/") || path.startsWith("/docs")) {
+    if (path.startsWith("/v1/") || path.startsWith("/docs") || path.startsWith("/expo-go-ios/")) {
       return reply.code(404).send(new AppError("NOT_FOUND").toBody());
     }
     return reply.type("text/html; charset=utf-8").sendFile("index.html");

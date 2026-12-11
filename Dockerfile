@@ -30,7 +30,7 @@ WORKDIR /app/apps/mock-mydoc
 EXPOSE 4010
 CMD ["node", "--import", "tsx", "src/server.ts"]
 
-# Web build of the app, served by the demo image. The API is on the same origin.
+# Expo exports served by the demo image. The web build uses the same origin for its API.
 FROM node:22-bookworm-slim AS web
 RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 WORKDIR /app
@@ -42,12 +42,20 @@ WORKDIR /app/apps/mobile
 ENV EXPO_PUBLIC_API_URL=same-origin CI=1
 RUN npx expo export --platform web --output-dir /app/web
 
-# DEMO: one process, one port — app (/), API (/v1), Swagger (/docs), Демо-МИС (/demo-mis).
+ARG EXPO_IOS_API_URL=https://mydocgateway-production.up.railway.app
+COPY scripts/expo-go-ios-manifest.mjs /app/scripts/
+RUN EXPO_PUBLIC_API_URL="$EXPO_IOS_API_URL" npx expo export --platform ios --no-bytecode --output-dir /app/expo-go-ios \
+    && npx expo config --type public --json > /tmp/expo-config.json \
+    && node /app/scripts/expo-go-ios-manifest.mjs /app/expo-go-ios /tmp/expo-config.json "$EXPO_IOS_API_URL/expo-go-ios/" > /app/expo-go-ios/manifest.json \
+    && rm /app/expo-go-ios/metadata.json /tmp/expo-config.json
+
+# DEMO: app, API, Swagger, Демо-МИС and the iOS Expo Go export on one port.
 # Required env: JWT_SECRET, CLINIC_TOKEN_ENC_KEY, PUBLIC_URL (https://your-host). PORT is honoured.
 FROM base AS demo
 COPY --from=web --chown=node:node /app/web /app/web
+COPY --from=web --chown=node:node /app/expo-go-ios /app/expo-go-ios
 WORKDIR /app/apps/gateway
-ENV WEB_DIST_DIR=/app/web AUTH_PROVIDER=demo DEMO_SEED_CLINICS=true
+ENV WEB_DIST_DIR=/app/web EXPO_GO_IOS_DIR=/app/expo-go-ios AUTH_PROVIDER=demo DEMO_SEED_CLINICS=true
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:${PORT:-8080}/health || exit 1
 CMD ["node", "--import", "tsx", "src/demo-server.ts"]
