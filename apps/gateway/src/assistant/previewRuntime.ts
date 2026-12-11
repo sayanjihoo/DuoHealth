@@ -6,14 +6,18 @@ import type { AssistantModelConfig } from "./model";
 
 const origin = "http://127.0.0.1:44971";
 const fallback = () => new Response(null, { status: 503 });
-// Alpine/x64 inference peaked at 603 MiB RSS in the preview configuration.
-const requiredFreeBytes = 665 * 1024 ** 2;
 const idleMs = 2 * 60_000;
 
-export function createPreviewRuntime(binary: string | undefined, weights: string | undefined) {
+export function createPreviewRuntime(
+  binary: string | undefined,
+  weights: string | undefined,
+  compact: boolean,
+) {
   if (!binary || !weights || !existsSync(binary) || !existsSync(weights)) return undefined;
   const executable = binary;
   const modelPath = weights;
+  // In Alpine/x64 the compact worker peaks at 361 MiB RSS, most of it file-backed.
+  const requiredFreeBytes = (compact ? 375 : 665) * 1024 ** 2;
 
   let child: ChildProcess | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
@@ -51,13 +55,14 @@ export function createPreviewRuntime(binary: string | undefined, weights: string
           "--threads-batch",
           "2",
           "--ctx-size",
-          "768",
+          compact ? "512" : "768",
           "--batch-size",
           "128",
           "--ubatch-size",
           "64",
           "--n-gpu-layers",
           "0",
+          ...(compact ? ["--no-warmup", "--no-repack"] : []),
         ],
         // Inference runs with fixed educational facts. Avoid dumping prompts in server logs.
         { stdio: "ignore", env: { LANG: "C.UTF-8" } },

@@ -57,6 +57,7 @@ const config = {
 const labRuntime = createPreviewRuntime(
   process.env.LAB_PREVIEW_BINARY,
   process.env.LAB_PREVIEW_WEIGHTS,
+  process.env.LAB_PREVIEW_COMPACT === "1",
 );
 const { app, deps } = await buildGateway({
   config,

@@ -63,6 +63,9 @@ RUN apk add --no-cache cmake curl g++ linux-headers ninja \
     && cmake --build /tmp/build --target llama-server --parallel 2 \
     && cp /tmp/build/bin/llama-server /tmp/llama/LICENSE /opt/lab-preview/
 
+FROM lab-runtime AS lab-quantizer
+RUN cmake --build /tmp/build --target llama-quantize --parallel 2
+
 FROM node:22-alpine AS lab-weights
 RUN apk add --no-cache curl \
     && mkdir -p /opt/lab-preview \
@@ -70,17 +73,25 @@ RUN apk add --no-cache curl \
     && echo '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /opt/lab-preview/weights.gguf' | sha256sum -c - \
     && curl -fsSL --retry 3 https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/raw/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE -o /opt/lab-preview/LICENSE.qwen
 
+FROM lab-weights AS lab-compact-weights
+RUN apk add --no-cache py3-numpy
+COPY --from=lab-quantizer /tmp/build/bin/llama-quantize /usr/local/bin/llama-quantize
+COPY --from=lab-quantizer /tmp/llama/gguf-py/gguf /tmp/gguf-py/gguf
+COPY scripts/compact-lab-weights.py /tmp/
+RUN llama-quantize --allow-requantize --output-tensor-type q4_0 --token-embedding-type q4_0 /opt/lab-preview/weights.gguf /tmp/quantized.gguf Q2_K 2 \
+    && PYTHONPATH=/tmp/gguf-py python3 /tmp/compact-lab-weights.py /tmp/quantized.gguf /opt/lab-preview/compact.gguf
+
 # DEMO: app, API, Swagger, Демо-МИС and the iOS Expo Go export on one port.
 # Required env: JWT_SECRET, CLINIC_TOKEN_ENC_KEY, PUBLIC_URL (https://your-host). PORT is honoured.
 FROM base AS demo
 COPY --from=web --chown=node:node /app/web /app/web
 COPY --from=web --chown=node:node /app/expo-go-ios /app/expo-go-ios
 COPY --from=lab-runtime /opt/lab-preview /opt/lab-preview
-COPY --from=lab-weights /opt/lab-preview /opt/lab-preview
+COPY --from=lab-compact-weights /opt/lab-preview/compact.gguf /opt/lab-preview/LICENSE.qwen /opt/lab-preview/
 COPY --chown=node:node docs/demo /app/jury
 WORKDIR /app/apps/gateway
 ENV WEB_DIST_DIR=/app/web EXPO_GO_IOS_DIR=/app/expo-go-ios JURY_DIST_DIR=/app/jury AUTH_PROVIDER=demo DEMO_SEED_CLINICS=true
-ENV LAB_PREVIEW_BINARY=/opt/lab-preview/llama-server LAB_PREVIEW_WEIGHTS=/opt/lab-preview/weights.gguf
+ENV LAB_PREVIEW_BINARY=/opt/lab-preview/llama-server LAB_PREVIEW_WEIGHTS=/opt/lab-preview/compact.gguf LAB_PREVIEW_COMPACT=1
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:${PORT:-8080}/health || exit 1
 CMD ["node", "--import", "tsx", "src/demo-server.ts"]
