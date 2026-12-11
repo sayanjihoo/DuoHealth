@@ -6,8 +6,8 @@
 
 | Материал | Доступ |
 | --- | --- |
-| Android (GitHub) | [Релиз с исходниками и APK](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-assistant) |
-| APK для пересылки | [Прямая загрузка APK](https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-assistant/DuoHealth-Android-0.1.0-assistant-arm64.apk) |
+| Android (GitHub) | [Релиз с исходниками и APK](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-record-labs) |
+| APK для пересылки | [Прямая загрузка APK](https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-record-labs/DuoHealth-Android-0.1.0-record-labs-arm64.apk) |
 | iOS (Expo Go) | [Открыть в Expo Go](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json). Публичный HTTPS проверен, запуск на физическом iPhone ещё не проверен |
 | Веб-стенд | [Приложение с демо-аккаунтами](https://mydocgateway-production.up.railway.app/) |
 | Демо-МИС | [Журнал записей и протоколов](https://mydocgateway-production.up.railway.app/demo-mis) |
@@ -15,8 +15,8 @@
 | Описание требований | [Матрица покрытия ТЗ](tz-coverage.md) и [ограничения](limitations.md) |
 
 APK предназначен для Android 7 и новее на ARM64 и подписан тестовым ключом.
-Опубликованный файл скачался без авторизации. Размер 34 464 512 байт.
-SHA-256 `898f8ccdcd9b9f0d0500b9e4ac8aeb8b7c42edb71111721efed46bde53997e00`.
+Опубликованный файл скачался без авторизации. Размер 34 465 364 байт.
+SHA-256 `b1c9e6977bbbd183a80b700ffb2d8af838139a20eeaff6e11c17a60400b1b2e2`.
 
 ## Что проверили
 
