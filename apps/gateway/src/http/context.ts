@@ -85,13 +85,27 @@ export async function membershipOf(
 ): Promise<MembershipRecord> {
   const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
   const membership = memberships.find((m) => m.clinicId === clinicId);
-  if (!membership) throw new AppError("FORBIDDEN", "Нет доступа к данным этой клиники.");
+  if (!membership || !(await deps.registry.allowsAccountAccess(clinicId))) {
+    throw new AppError("FORBIDDEN", "Нет доступа к данным этой клиники.");
+  }
   return membership;
+}
+
+export async function accountMemberships(
+  deps: GatewayDeps,
+  auth: AuthContext,
+): Promise<MembershipRecord[]> {
+  const [memberships, clinics] = await Promise.all([
+    deps.storage.memberships.listByUser(auth.user.id, auth.role),
+    deps.registry.accountClinics(),
+  ]);
+  const allowed = new Set(clinics.map((clinic) => clinic.id));
+  return memberships.filter((membership) => allowed.has(membership.clinicId));
 }
 
 export async function buildMe(deps: GatewayDeps, auth: AuthContext): Promise<Me> {
   const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
-  const clinics = new Map((await deps.registry.list()).map((c) => [c.id, c]));
+  const clinics = new Map((await deps.registry.accountClinics()).map((c) => [c.id, c]));
   return {
     userId: auth.user.id,
     displayName: auth.user.displayName,

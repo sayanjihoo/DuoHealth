@@ -95,6 +95,7 @@ export async function buildGateway(
     app.addHook("onClose", async () => closable.close());
   }
   const registry = new ClinicRegistry({
+    accountSource: config.authProvider === "demo" ? "mock" : "mydoc",
     storage,
     tokenKey: config.clinicTokenKey,
     minTimeMs: config.mydocMinTimeMs,

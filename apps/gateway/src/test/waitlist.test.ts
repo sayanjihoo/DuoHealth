@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   AppointmentResponseSchema,
   InboxResponseSchema,
@@ -231,22 +231,23 @@ describe("waitlist (case, section 6)", () => {
     });
     expect(sub.statusCode).toBe(201);
     expect(sub.json().subscription.appointmentStart).toBe(`${booked.day} ${booked.timeFrom}`);
-    await settle();
-
-    const offer = (await inbox(p1.tokens.accessToken)).items.find(
-      (i) => i.kind === "waitlist.offer" && i.appointmentId === booked.id,
-    );
-    expect(offer).toBeDefined();
-    expect(`${offer!.day} ${offer!.time}` < `${booked.day} ${booked.timeFrom}`).toBe(true);
+    const offer = await vi.waitFor(async () => {
+      const item = (await inbox(p1.tokens.accessToken)).items.find(
+        (i) => i.kind === "waitlist.offer" && i.appointmentId === booked.id,
+      );
+      if (!item?.offerId) throw new Error("Expected an earlier slot offer in the inbox");
+      return item;
+    });
+    expect(`${offer.day} ${offer.time}` < `${booked.day} ${booked.timeFrom}`).toBe(true);
 
     const res = await h.app.inject({
       method: "POST",
-      url: `/v1/patient/waitlist/offers/${offer!.offerId}/accept`,
+      url: `/v1/patient/waitlist/offers/${offer.offerId}/accept`,
       headers: { authorization: `Bearer ${p1.tokens.accessToken}` },
     });
     expect(res.statusCode).toBe(200);
     // the same visit, moved — not a second booking
-    expect(res.json().appointment).toMatchObject({ id: booked.id, timeFrom: offer!.time });
+    expect(res.json().appointment).toMatchObject({ id: booked.id, timeFrom: offer.time });
   });
 
   it("only patients use the waitlist, with a limit of active subscriptions", async () => {

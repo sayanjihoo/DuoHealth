@@ -53,6 +53,7 @@ export function BookingWizard({
   initialBranchId,
   accent,
   hasCard,
+  canLinkCard = true,
   refreshClinics,
   loginPhoneMasked,
   onMine,
@@ -63,6 +64,8 @@ export function BookingWizard({
   accent: string | undefined;
   /** The patient already has a card in this clinic: ordinary booking by the card. */
   hasCard: boolean;
+  /** Account access to this clinic is available through the current sign-in provider. */
+  canLinkCard?: boolean;
   /** Present when the clinic list loaded partially. */
   refreshClinics?: () => void;
   /** Signed-in patient without a card: the login phone is the default WhatsApp number. */
@@ -238,7 +241,7 @@ export function BookingWizard({
           time={time}
           idempotencyKey={key}
           hasCard={hasCard}
-          loginPhoneMasked={loginPhoneMasked}
+          loginPhoneMasked={canLinkCard ? loginPhoneMasked : null}
           onBooked={(res) => {
             setBooked(res);
             setStep("done");
@@ -257,6 +260,7 @@ export function BookingWizard({
           linked={booked.linked}
           firstVisit={!hasCard}
           guest={scope === "guest"}
+          canLinkCard={canLinkCard}
           demo={clinic.source === "mock"}
           onMine={onMine}
           mineTitle={mineTitle}
@@ -543,6 +547,7 @@ function DoneStep({
   linked,
   firstVisit,
   guest,
+  canLinkCard,
   demo,
   onMine,
   mineTitle,
@@ -552,6 +557,7 @@ function DoneStep({
   linked: boolean;
   firstVisit: boolean;
   guest: boolean;
+  canLinkCard: boolean;
   demo: boolean;
   onMine: () => void;
   mineTitle: string;
@@ -593,6 +599,13 @@ function DoneStep({
             "Чтобы видеть записи, переносить их и читать заключения врача, войдите в приложение по номеру телефона.",
           )}
         />
+      ) : !canLinkCard ? (
+        <Notice
+          title={tr("Запись сохранена в клинике")}
+          body={tr(
+            "Эта запись не отображается в демо-кабинете. Для уточнения или переноса позвоните в регистратуру клиники.",
+          )}
+        />
       ) : firstVisit && linked ? (
         <Notice
           tone="success"
@@ -609,8 +622,12 @@ function DoneStep({
           )}
         />
       ) : null}
-      <Button title={tr(mineTitle)} onPress={onMine} />
-      <Button title={tr("Записаться ещё")} variant="secondary" onPress={onAgain} />
+      {canLinkCard ? <Button title={tr(mineTitle)} onPress={onMine} /> : null}
+      <Button
+        title={tr("Записаться ещё")}
+        variant={canLinkCard ? "secondary" : "primary"}
+        onPress={onAgain}
+      />
     </View>
   );
 }

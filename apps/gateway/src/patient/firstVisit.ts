@@ -41,9 +41,8 @@ export function titleCaseName(fullName: string): string {
  * Safety rules:
  * - cl_need_update = 0, always: the app never overwrites a card the clinic already has. Otherwise
  *   anyone who knows someone's IIN could change that person's phone in the clinic.
- * - A signed-in patient gets the card linked only if MyDoc has just created it, or if its phone is
- *   the phone the patient signed in with. Otherwise the visit is booked, but the card stays
- *   unlinked until the registry confirms the number (linked = false).
+ * - A patient can link a card only in a clinic served by their identity provider, and only if
+ *   MyDoc has just created it or the card's phone matches the account phone.
  * - A guest gets the visit only; nothing tells them whether the IIN already had a card.
  */
 export async function bookFirstVisit(
@@ -55,6 +54,7 @@ export async function bookFirstVisit(
   now: Date,
 ): Promise<{ appointment: Appointment; linked: boolean; replayed: boolean }> {
   const auth = booker.kind === "patient" ? booker.auth : null;
+  const account = auth && (await deps.registry.allowsAccountAccess(clinicId)) ? auth : null;
   const userKey = auth ? auth.user.id : GUEST_USER;
 
   const hash = bodyHash(body);
@@ -66,13 +66,13 @@ export async function bookFirstVisit(
     const row = await loadVisit(deps, clinicId, previous.patientId, previous.appointmentId);
     return {
       appointment: await toAppointment(deps, clinicId, row, now),
-      linked: Boolean(auth && previous.linked),
+      linked: Boolean(account && previous.linked),
       replayed: true,
     };
   }
 
-  if (auth) {
-    const mine = await deps.storage.memberships.listByUser(auth.user.id, "patient");
+  if (account) {
+    const mine = await deps.storage.memberships.listByUser(account.user.id, "patient");
     if (mine.some((m) => m.clinicId === clinicId && m.mydocPatientId)) {
       throw new AppError(
         "CONFLICT",
@@ -85,7 +85,7 @@ export async function bookFirstVisit(
     throw new AppError("NO_WINDOW", "Это время уже прошло. Выберите другое.");
   }
   const p = body.patient;
-  const phone = p.phone ? normalizePhone(p.phone) : (auth?.user.phone ?? null);
+  const phone = p.phone ? normalizePhone(p.phone) : (account?.user.phone ?? null);
   if (!phone) throw new AppError("VALIDATION", "Укажите номер телефона полностью, с кодом страны.");
 
   const record = await deps.registry.get(clinicId);
@@ -128,16 +128,16 @@ export async function bookFirstVisit(
   }
 
   let linked = false;
-  if (auth) {
-    linked = isNew || (await cardPhone(deps, clinicId, patientId)) === auth.user.phone;
+  if (account) {
+    linked = isNew || (await cardPhone(deps, clinicId, patientId)) === account.user.phone;
     if (linked) {
-      const others = (await deps.storage.memberships.listByUser(auth.user.id, "patient")).filter(
+      const others = (await deps.storage.memberships.listByUser(account.user.id, "patient")).filter(
         (m) => m.clinicId !== clinicId,
       );
-      await deps.storage.memberships.replaceForRole(auth.user.id, "patient", [
+      await deps.storage.memberships.replaceForRole(account.user.id, "patient", [
         ...others,
         {
-          userId: auth.user.id,
+          userId: account.user.id,
           role: "patient",
           clinicId,
           mydocPatientId: patientId,

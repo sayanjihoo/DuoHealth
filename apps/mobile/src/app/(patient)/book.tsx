@@ -65,6 +65,7 @@ export default function Book() {
         hasCard={Boolean(hasCard)}
         {...(query.data?.unavailableCount ? { refreshClinics: () => void query.refetch() } : {})}
         loginPhoneMasked={phoneMasked}
+        canLinkCard={!(me.data?.demo && clinic.source === "mydoc")}
         onMine={() => router.dismissTo("/appointments")}
       />
     </Screen>

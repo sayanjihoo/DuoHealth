@@ -27,7 +27,7 @@ import {
   VisitResponseSchema,
   VisitsResponseSchema,
 } from "@mydoc/shared";
-import { membershipOf, requireRole, type GatewayDeps } from "../http/context";
+import { accountMemberships, membershipOf, requireRole, type GatewayDeps } from "../http/context";
 import {
   availability,
   cancelAppointment,
@@ -182,9 +182,9 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
         description:
           "Сценарий Б POST /appointments: ФИО, дата рождения, пол, ИИН (или паспорт), телефон WhatsApp и " +
           "согласие. MyDoc находит карточку по ИИН или создаёт её; cl_need_update=0 — данные " +
-          "существующей карточки приложение не меняет. Карточка привязывается к аккаунту, если MyDoc " +
-          "создал её сейчас или её телефон совпадает с телефоном входа (linked=true). Idempotency-Key " +
-          "обязателен.",
+          "существующей карточки приложение не меняет. Для привязки аккаунт должен иметь право на " +
+          "данные клиники, а карточка должна быть новой или с тем же телефоном (linked=true). " +
+          "Idempotency-Key обязателен.",
         security: secured,
         params: ClinicParamsSchema,
         headers: IdempotencyHeadersSchema,
@@ -222,10 +222,9 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
     },
     async (req) => {
       const auth = requireRole(req, "patient");
-      let memberships = await deps.storage.memberships.listByUser(auth.user.id, "patient");
-      if (req.query.clinicId) {
-        memberships = [await membershipOf(deps, auth, req.query.clinicId)];
-      }
+      const memberships = req.query.clinicId
+        ? [await membershipOf(deps, auth, req.query.clinicId)]
+        : await accountMemberships(deps, auth);
       const { appointments, unavailable } = await listAppointments(
         deps,
         memberships,
@@ -412,7 +411,7 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
     },
     async (req) => {
       const auth = requireRole(req, "patient");
-      return profile(deps, await deps.storage.memberships.listByUser(auth.user.id, "patient"));
+      return profile(deps, await accountMemberships(deps, auth));
     },
   );
 }

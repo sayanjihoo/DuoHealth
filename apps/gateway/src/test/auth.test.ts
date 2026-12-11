@@ -1,10 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   ApiErrorSchema,
   AuthResponseSchema,
   ClinicsResponseSchema,
   HealthResponseSchema,
+  InboxResponseSchema,
   MeSchema,
+  PatientProfileResponseSchema,
   type AuthResponse,
 } from "@mydoc/shared";
 import { encryptSecret } from "../lib/crypto";
@@ -446,19 +449,28 @@ describe("admin surface without ADMIN_API_KEY", () => {
 });
 
 describe("live clinic from hosting variables (MYDOC_CLINIC_<ID>_*)", () => {
-  it("registers it at startup, next to the demo clinics, with the token encrypted", async () => {
+  it("offers live booking and keeps demo logins out of the real clinic's records", async () => {
+    const liveRequests: string[] = [];
     const env = await createHarness({
       config: {
         MYDOC_CLINIC_MD_TEST_TOKEN: TEST_TOKENS.alpha,
         MYDOC_CLINIC_MD_TEST_NAME: "Клиника MD (тест MyDoc)",
         MYDOC_CLINIC_MD_TEST_CITY: "Астана",
-        MYDOC_CLINIC_MD_TEST_URL: "http://mock.test/api",
+        MYDOC_CLINIC_MD_TEST_URL: "http://live.test/api",
         MYDOC_CLINIC_MD_TEST_SOURCE_ID: "3",
+      },
+      wrapFetch: (fetch) => async (input, init) => {
+        const url = new URL(String(input));
+        if (url.hostname === "live.test") liveRequests.push(url.pathname);
+        return fetch(input, init);
       },
     });
     try {
       const p2 = await env.login("patient", PHONES.p2);
-      const res = await env.get("/v1/clinics?purpose=booking", p2.tokens.accessToken);
+      const token = p2.tokens.accessToken;
+      expect(liveRequests).not.toContain("/api/patients");
+      expect(p2.me.memberships.map((membership) => membership.clinicId)).toEqual(["alpha"]);
+      const res = await env.get("/v1/clinics?purpose=booking", token);
       expect(clinicIds(res.json()).sort()).toEqual(["alpha", "beta", "md-test"]);
       const live = ClinicsResponseSchema.parse(res.json()).clinics.find((c) => c.id === "md-test")!;
       expect(live).toMatchObject({ name: "Клиника MD (тест MyDoc)", source: "mydoc" });
@@ -467,6 +479,52 @@ describe("live clinic from hosting variables (MYDOC_CLINIC_<ID>_*)", () => {
       const stored = await env.deps.storage.clinics.get("md-test");
       expect(stored?.encryptedToken).not.toContain(TEST_TOKENS.alpha);
       expect(stored?.patientSourceId).toBe(3);
+
+      // A stored link from an older release must not bypass the provider boundary.
+      const [demoMembership] = await env.deps.storage.memberships.listByUser(
+        p2.me.userId,
+        "patient",
+      );
+      await env.deps.storage.memberships.replaceForRole(p2.me.userId, "patient", [
+        demoMembership!,
+        { ...demoMembership!, clinicId: "md-test" },
+      ]);
+      expect(clinicIds((await env.get("/v1/clinics?purpose=records", token)).json())).toEqual([
+        "alpha",
+      ]);
+      const me = MeSchema.parse((await env.get("/v1/me", token)).json());
+      expect(me.memberships.map((membership) => membership.clinicId)).toEqual(["alpha"]);
+      expect((await env.get("/v1/patient/appointments?clinicId=md-test", token)).statusCode).toBe(
+        403,
+      );
+      const profile = PatientProfileResponseSchema.parse(
+        (await env.get("/v1/patient/profile", token)).json(),
+      );
+      expect(profile.cards.map((card) => card.clinicId)).toEqual(["alpha"]);
+
+      const notice = {
+        id: randomUUID(),
+        userId: p2.me.userId,
+        role: "patient" as const,
+        clinicId: "md-test",
+        kind: "visit.results" as const,
+        title: "Результат",
+        body: "Готов результат приёма",
+        appointmentId: 1,
+        offerId: null,
+        day: null,
+        time: null,
+        createdAt: new Date(),
+        readAt: null,
+      };
+      await env.deps.notifications.deliver(notice);
+      expect(await env.deps.storage.inbox.list(p2.me.userId, "patient", 100)).toEqual([]);
+      await env.deps.storage.inbox.add(notice);
+      expect(InboxResponseSchema.parse((await env.get("/v1/inbox", token)).json()).items).toEqual(
+        [],
+      );
+      expect(liveRequests).not.toContain("/api/patients");
+      expect(liveRequests).not.toContain("/api/journal");
     } finally {
       await env.close();
     }

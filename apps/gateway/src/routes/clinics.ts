@@ -20,10 +20,9 @@ export function registerClinicRoutes(app: FastifyInstance, deps: GatewayDeps): v
     },
     async (req) => {
       const auth = authOf(req);
-      const records = await deps.registry.list();
       if (auth.role === "patient" && req.query.purpose === "booking") {
         return deps.registry.publicList(
-          records
+          (await deps.registry.list())
             .filter((record) => record.capabilities.booking !== "unavailable")
             .map((record) => ({ record })),
         );
@@ -32,7 +31,7 @@ export function registerClinicRoutes(app: FastifyInstance, deps: GatewayDeps): v
       const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
       const byClinic = new Map(memberships.map((membership) => [membership.clinicId, membership]));
       return deps.registry.publicList(
-        records.flatMap((record) => {
+        (await deps.registry.accountClinics()).flatMap((record) => {
           const membership = byClinic.get(record.id);
           if (!membership) return [];
           return [{ record, branchIds: auth.role === "doctor" ? membership.branchIds : [] }];

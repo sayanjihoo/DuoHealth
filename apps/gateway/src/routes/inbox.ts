@@ -33,8 +33,12 @@ export function registerInboxRoutes(app: FastifyInstance, deps: GatewayDeps): vo
     },
     async (req) => {
       const auth = authOf(req);
-      const items = await deps.storage.inbox.list(auth.user.id, auth.role, 100);
-      const names = new Map((await deps.registry.list()).map((c) => [c.id, c.name]));
+      const [stored, clinics] = await Promise.all([
+        deps.storage.inbox.list(auth.user.id, auth.role, 100),
+        deps.registry.accountClinics(),
+      ]);
+      const names = new Map(clinics.map((clinic) => [clinic.id, clinic.name]));
+      const items = stored.filter((item) => names.has(item.clinicId));
       return {
         items: items.map((i) => ({
           id: i.id,
@@ -90,7 +94,12 @@ export function registerInboxRoutes(app: FastifyInstance, deps: GatewayDeps): vo
     },
     async (req) => {
       const auth = requireRole(req, "patient");
-      const subs = await deps.storage.waitlist.listByUser(auth.user.id);
+      const [stored, clinics] = await Promise.all([
+        deps.storage.waitlist.listByUser(auth.user.id),
+        deps.registry.accountClinics(),
+      ]);
+      const allowed = new Set(clinics.map((clinic) => clinic.id));
+      const subs = stored.filter((subscription) => allowed.has(subscription.clinicId));
       return { subscriptions: await Promise.all(subs.map((s) => deps.waitlist.toDto(s))) };
     },
   );

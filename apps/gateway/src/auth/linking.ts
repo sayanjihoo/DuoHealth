@@ -22,7 +22,9 @@ export async function linkPatientCards(
   userId: string,
   iin: string,
 ): Promise<LinkResult> {
-  const clinics = (await registry.list()).filter((c) => c.capabilities.records !== "unavailable");
+  const clinics = (await registry.accountClinics()).filter(
+    (clinic) => clinic.capabilities.records !== "unavailable",
+  );
   const previous = await storage.memberships.listByUser(userId, "patient");
   const unreachable: string[] = [];
 
@@ -66,7 +68,7 @@ export async function linkDoctorAccess(
   userId: string,
   identity: AuthIdentity,
 ): Promise<MembershipRecord[]> {
-  const known = new Set((await registry.list()).map((c) => c.id));
+  const known = new Set((await registry.accountClinics()).map((c) => c.id));
   const memberships: MembershipRecord[] = (identity.doctor?.clinics ?? [])
     .filter((c) => known.has(c.clinicId))
     .map((c) => ({

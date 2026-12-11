@@ -12,6 +12,7 @@ import {
   type Branch,
   type CapabilityMap,
   type Clinic,
+  type ClinicSource,
   type ClinicsResponse,
 } from "@mydoc/shared";
 import type { Bottleneck } from "@mydoc/mydoc-client";
@@ -26,6 +27,7 @@ const CLINIC_LIST_TIMEOUT_MS = 5_000;
 
 export interface RegistryOptions {
   storage: Storage;
+  accountSource: ClinicSource;
   tokenKey: Buffer;
   minTimeMs: number;
   timeoutMs: number;
@@ -47,6 +49,15 @@ export class ClinicRegistry {
 
   list(): Promise<ClinicRecord[]> {
     return this.options.storage.clinics.list();
+  }
+
+  /** Clinics whose records can be accessed with the configured identity provider. */
+  async accountClinics(): Promise<ClinicRecord[]> {
+    return (await this.list()).filter((clinic) => clinic.source === this.options.accountSource);
+  }
+
+  async allowsAccountAccess(id: string): Promise<boolean> {
+    return (await this.options.storage.clinics.get(id))?.source === this.options.accountSource;
   }
 
   async get(id: string): Promise<ClinicRecord> {

@@ -136,8 +136,13 @@ export class Waitlist {
 
   async cancel(auth: AuthContext, id: string): Promise<void> {
     const sub = await this.deps.storage.waitlist.get(id);
-    if (!sub || sub.userId !== auth.user.id)
+    if (
+      !sub ||
+      sub.userId !== auth.user.id ||
+      !(await this.deps.registry.allowsAccountAccess(sub.clinicId))
+    ) {
       throw new AppError("NOT_FOUND", "Подписка не найдена.");
+    }
     if (sub.status === "active")
       await this.deps.storage.waitlist.update(id, { status: "cancelled" });
   }
@@ -168,6 +173,7 @@ export class Waitlist {
    * earliest fitting start goes to up to 3 of them, oldest first.
    */
   private async checkGroup(clinicId: string, subs: WaitlistSubscription[]): Promise<void> {
+    if (subs.length === 0 || !(await this.deps.registry.allowsAccountAccess(clinicId))) return;
     const groups = new Map<string, WaitlistSubscription[]>();
     for (const s of subs) {
       const key = `${s.doctorId}:${s.branchId}:${[...s.serviceIds].sort().join(",")}`;

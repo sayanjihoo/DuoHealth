@@ -37,6 +37,7 @@ export class Notifications {
 
   /** The only way an event reaches a person: inbox line first, then push if wanted. */
   async deliver(item: InboxItem): Promise<void> {
+    if (!(await this.deps.registry.allowsAccountAccess(item.clinicId))) return;
     await this.deps.storage.inbox.add(item);
     if (!this.pushEnabled) return;
     try {

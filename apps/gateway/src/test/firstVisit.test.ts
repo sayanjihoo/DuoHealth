@@ -41,7 +41,13 @@ const patient = (over: Record<string, unknown> = {}) => ({
 });
 
 /** services → doctors → a free time in beta, through the public or the patient catalog. */
-async function slotInBeta(base: string, token: string | null, offset = 0, app = h.app) {
+async function slotInBeta(
+  base: string,
+  token: string | null,
+  offset = 0,
+  app = h.app,
+  clinicId = "beta",
+) {
   const get = (url: string) =>
     app.inject({
       method: "GET",
@@ -49,17 +55,17 @@ async function slotInBeta(base: string, token: string | null, offset = 0, app = 
       headers: token ? { authorization: `Bearer ${token}` } : {},
     });
   const services = BookingServicesResponseSchema.parse(
-    (await get("/clinics/beta/services?branchId=201")).json(),
+    (await get(`/clinics/${clinicId}/services?branchId=201`)).json(),
   );
   const service = services.services.find((s) => s.name === "Консультация невролога")!;
   const doctors = BookingDoctorsResponseSchema.parse(
-    (await get(`/clinics/beta/doctors?branchId=201&serviceIds=${service.id}`)).json(),
+    (await get(`/clinics/${clinicId}/doctors?branchId=201&serviceIds=${service.id}`)).json(),
   );
   const doctor = doctors.doctors[0]!;
   const first = AvailabilityResponseSchema.parse(
     (
       await get(
-        `/clinics/beta/availability?branchId=201&serviceIds=${service.id}&doctorId=${doctor.id}`,
+        `/clinics/${clinicId}/availability?branchId=201&serviceIds=${service.id}&doctorId=${doctor.id}`,
       )
     ).json(),
   );
@@ -67,7 +73,7 @@ async function slotInBeta(base: string, token: string | null, offset = 0, app = 
   const avail = AvailabilityResponseSchema.parse(
     (
       await get(
-        `/clinics/beta/availability?branchId=201&serviceIds=${service.id}&doctorId=${doctor.id}&date=${day}`,
+        `/clinics/${clinicId}/availability?branchId=201&serviceIds=${service.id}&doctorId=${doctor.id}&date=${day}`,
       )
     ).json(),
   );
@@ -295,7 +301,7 @@ describe("booking source of a live MyDoc subscriber", () => {
       },
     });
     try {
-      const slot = await slotInBeta("/v1/public", null, 0, live.app);
+      const slot = await slotInBeta("/v1/public", null, 0, live.app, "beta-live");
       const submit = () =>
         live.app.inject({
           method: "POST",
@@ -316,6 +322,39 @@ describe("booking source of a live MyDoc subscriber", () => {
       const response = await submit();
       expect(response.statusCode).toBe(201);
       expect(forwardedSources).toEqual([17]);
+
+      const account = await live.login("patient", PHONES.p2);
+      const next = await slotInBeta("/v1/public", null, 0, live.app, "beta-live");
+      const submitSignedIn = (payload: object, idempotencyKey: string) =>
+        live.app.inject({
+          method: "POST",
+          url: "/v1/patient/clinics/beta-live/first-appointment",
+          headers: {
+            authorization: `Bearer ${account.tokens.accessToken}`,
+            "idempotency-key": idempotencyKey,
+          },
+          payload,
+        });
+      const card = patient({ iin: "000000000782" });
+      const missingPhone = await submitSignedIn(
+        { ...next, patient: { ...card, phone: undefined } },
+        key(),
+      );
+      expect(missingPhone.statusCode).toBe(400);
+      const idempotencyKey = key();
+      const booking = { ...next, patient: card };
+      const signedIn = await submitSignedIn(booking, idempotencyKey);
+      expect(signedIn.statusCode, signedIn.body).toBe(201);
+      expect(FirstAppointmentResponseSchema.parse(signedIn.json()).linked).toBe(false);
+      const replay = await submitSignedIn(booking, idempotencyKey);
+      expect(replay.statusCode).toBe(200);
+      expect(FirstAppointmentResponseSchema.parse(replay.json()).linked).toBe(false);
+      expect(forwardedSources).toEqual([17, 17]);
+      const memberships = await live.deps.storage.memberships.listByUser(
+        account.me.userId,
+        "patient",
+      );
+      expect(memberships.map((membership) => membership.clinicId)).toEqual(["alpha"]);
     } finally {
       await live.close();
     }
