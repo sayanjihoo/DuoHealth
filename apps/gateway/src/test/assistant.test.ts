@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LabExampleResponseSchema } from "@mydoc/shared";
-import { referenceStatus } from "../assistant/examples";
+import { compareLabRow } from "../assistant/examples";
 import { createHarness, PHONES } from "./harness";
 
 describe("patient assistant", () => {
@@ -11,12 +11,18 @@ describe("patient assistant", () => {
       unit: "g/L",
       reference: { min: 120, max: 150, unit: "g/L" },
     };
-    expect(referenceStatus(row)).toBe("within");
-    expect(referenceStatus({ ...row, value: 150 })).toBe("within");
-    expect(referenceStatus({ ...row, value: 151 })).toBe("above");
-    expect(referenceStatus({ ...row, value: 119 })).toBe("below");
-    expect(referenceStatus({ ...row, unit: "g/dL" })).toBe("unavailable");
-    expect(referenceStatus({ ...row, reference: null })).toBe("unavailable");
+    expect(compareLabRow(row)).toEqual({ status: "within", reason: null });
+    expect(compareLabRow({ ...row, value: 150 }).status).toBe("within");
+    expect(compareLabRow({ ...row, value: 151 }).status).toBe("above");
+    expect(compareLabRow({ ...row, value: 119 }).status).toBe("below");
+    expect(compareLabRow({ ...row, unit: "g/dL" })).toEqual({
+      status: "unavailable",
+      reason: "unit-mismatch",
+    });
+    expect(compareLabRow({ ...row, reference: null })).toEqual({
+      status: "unavailable",
+      reason: "missing-reference",
+    });
   });
 
   it("admits only a patient session and only known examples", async () => {
@@ -104,6 +110,83 @@ describe("patient assistant", () => {
         rows: [{ status: "below" }, { status: "within" }],
       });
       expect(bodies[1]).toContain("hemoglobin");
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("uses editorial choices without allowing changed numbers, statuses or recommendations", async () => {
+    const editorial = {
+      explanations: [
+        { marker: "hemoglobin", wording: "short" },
+        { marker: "leukocytes", wording: "context" },
+      ],
+      questions: ["context", "previous"],
+    };
+    const responses = [
+      {
+        specialty: "cardiology",
+        branch: "center",
+        period: "week",
+        after: "18:00",
+        doctor: "not in the catalog",
+      },
+      { specialty: "cardiology", branch: "center", period: "week", after: "18:00" },
+      editorial,
+      { ...editorial, value: 150, status: "within", advice: "fictional unsafe recommendation" },
+      { ...editorial, questions: ["repeat", "previous"] },
+      null,
+    ];
+    let calls = 0;
+    const h = await createHarness({
+      config: { ASSISTANT_OPENAI_API_KEY: "unit-test-key" },
+      assistantFetch: async (_url, init) => {
+        expect(init?.signal).toBeInstanceOf(AbortSignal);
+        const value = responses[calls++];
+        if (value === null) throw new DOMException("Timeout", "TimeoutError");
+        return Response.json({ choices: [{ message: { content: JSON.stringify(value) } }] });
+      },
+    });
+    try {
+      const patient = await h.login("patient", PHONES.p1);
+      const headers = { authorization: `Bearer ${patient.tokens.accessToken}` };
+      const request = (path: string, example: string) =>
+        h.app.inject({
+          method: "POST",
+          url: `/v1/patient/assistant/${path}`,
+          headers,
+          payload: { example, locale: "kk" },
+        });
+      for (let index = 0; index < 2; index++) {
+        const booking = await request("booking-example", "cardiology");
+        expect(booking.json()).toMatchObject({ mode: "local", intent: { after: "09:00" } });
+      }
+      const safe = (await request("lab-example", "blood-count")).json();
+      expect(safe).toMatchObject({
+        mode: "model",
+        questions: ["context", "previous"],
+        rows: [
+          { value: 112, status: "below", wording: "short", reason: null },
+          { status: "within" },
+        ],
+      });
+      const tampered = (await request("lab-example", "blood-count")).json();
+      expect(tampered).toMatchObject({
+        mode: "local",
+        rows: [{ value: 112, status: "below", wording: "context" }, { status: "within" }],
+      });
+      expect(JSON.stringify(tampered)).not.toContain("fictional unsafe recommendation");
+      const mismatch = (await request("lab-example", "unit-check")).json();
+      expect(mismatch).toMatchObject({
+        mode: "local",
+        questions: ["units", "context"],
+        rows: [
+          { status: "unavailable", reason: "unit-mismatch" },
+          { status: "unavailable", reason: "missing-reference" },
+        ],
+      });
+      expect((await request("lab-example", "iron-panel")).json()).toMatchObject({ mode: "local" });
+      expect(calls).toBe(responses.length);
     } finally {
       await h.close();
     }

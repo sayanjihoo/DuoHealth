@@ -25,6 +25,13 @@ export const BookingExampleResponseSchema = z.object({
 export const LabExampleIdSchema = z.enum(["blood-count", "iron-panel", "unit-check"]);
 export type LabExampleId = z.infer<typeof LabExampleIdSchema>;
 export const LabMarkerSchema = z.enum(["hemoglobin", "leukocytes", "ferritin", "iron"]);
+export const LabComparisonReasonSchema = z.enum([
+  "missing-reference",
+  "unit-mismatch",
+  "invalid-reference",
+  "invalid-result",
+]);
+export type LabComparisonReason = z.infer<typeof LabComparisonReasonSchema>;
 export const LabQuestionSchema = z.enum(["context", "repeat", "previous", "units"]);
 
 export const LabExampleRequestSchema = z.strictObject({
@@ -41,6 +48,7 @@ export const LabExampleResponseSchema = z.object({
       unit: z.string(),
       reference: z.object({ min: z.number(), max: z.number(), unit: z.string() }).nullable(),
       status: z.enum(["within", "above", "below", "unavailable"]),
+      reason: LabComparisonReasonSchema.nullable().optional(),
       wording: z.enum(["short", "context"]),
     }),
   ),

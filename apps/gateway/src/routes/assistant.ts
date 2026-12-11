@@ -37,7 +37,7 @@ export function registerAssistantRoutes(
       const intent = await exampleCompletion(
         model,
         BookingExampleIntentSchema,
-        "Return JSON only: specialty cardiology or therapy, branch center, period week, after HH:MM. Parse the booking request.",
+        "Parse this fixed synthetic booking example. Return only JSON with specialty (cardiology or therapy), branch (center), period (week), and after (24-hour HH:MM). Preserve the stated specialty and clock time. Never suggest appointments or add other fields.",
         { request: example[req.body.locale] },
         fetchModel,
       );
@@ -66,10 +66,14 @@ export function registerAssistantRoutes(
     async (req): Promise<z.infer<typeof LabExampleResponseSchema>> => {
       requireRole(req, "patient");
       const rows = checkedLabExample(req.body.example);
+      const differentUnits = rows.some((row) => row.reason === "unit-mismatch");
+      const lacksComparison = rows.some(
+        (row) => row.reason !== null && row.reason !== "unit-mismatch",
+      );
       const editorial = await exampleCompletion(
         model,
         LabEditorialSchema,
-        "Return JSON only. Choose explanations [{marker,wording}] for both synthetic markers, with wording short or context. Choose 2 or 3 distinct question IDs from context, repeat, previous, units. Choose units when comparison is unavailable. Never add clinical advice.",
+        "Use the authoritative comparisons in these synthetic rows. Return only JSON: explanations [{marker,wording}] for both supplied markers exactly once, with wording short or context. Choose 2 or 3 distinct question IDs from context, repeat, previous, units. Include units exactly when a row has reason unit-mismatch. Include context for every other unavailable comparison. Do not return measurements, statuses, medical advice or prose.",
         { locale: req.body.locale, rows },
         fetchModel,
       );
@@ -77,8 +81,8 @@ export function registerAssistantRoutes(
       const valid =
         choices &&
         rows.every((row) => choices.some((choice) => choice.marker === row.marker)) &&
-        (!rows.some((row) => row.status === "unavailable") ||
-          editorial.questions.includes("units"));
+        editorial.questions.includes("units") === differentUnits &&
+        (!lacksComparison || editorial.questions.includes("context"));
       return {
         mode: valid ? ("model" as const) : ("local" as const),
         rows: rows.map((row) => ({
@@ -89,7 +93,7 @@ export function registerAssistantRoutes(
         })),
         questions: valid
           ? editorial.questions
-          : rows.some((row) => row.status === "unavailable")
+          : differentUnits
             ? ["units", "context"]
             : ["context", "previous", "repeat"],
       };

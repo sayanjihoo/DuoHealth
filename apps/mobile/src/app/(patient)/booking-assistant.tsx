@@ -7,12 +7,17 @@ import {
   addDaysToMyDocDate,
   BookingExampleResponseSchema,
   filterAssistantStarts,
+  assistantWaitingRange,
+  bookingDateAllowed,
+  bookingPlaceNames,
+  resolveBookingPlaces,
   myDocDayTimeToDate,
   normalizeCatalogText,
   parseBookingRequest,
   todayInMyDoc,
   type BookingExampleId,
   type BookingFilters,
+  type BookingQuestion,
   type Branch,
   type Clinic,
 } from "@mydoc/shared";
@@ -40,32 +45,8 @@ const EXAMPLE_LABELS = {
 const DAY_BUDGET = 3;
 
 type Place = { clinic: Clinic; branch: Branch };
+type Choice = BookingSelection & { clinic: Clinic };
 type Search = { filters: BookingFilters; places: Place[]; mode: "local" | "model" };
-
-function containsPlace(request: string, name: string) {
-  if (!name) return false;
-  const text = normalizeCatalogText(request).replace(/[^\p{L}\p{N}]+/gu, " ");
-  const term = normalizeCatalogText(name)
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-  return Boolean(term) && ` ${text} `.includes(` ${term} `);
-}
-
-function placeNames(branch: Branch) {
-  // i18n-skip: these aliases match catalog data in both languages.
-  const center = /(?:^|[^\p{L}])(?:центр|орталық)(?!\p{L})/iu.test(branch.shortName ?? branch.name);
-  // i18n-skip: catalog aliases are never rendered.
-  return [
-    branch.name,
-    branch.shortName ?? "",
-    ...(center ? ["Центр", "Центре", "Орталық", "Орталығында"] : []),
-  ];
-}
-
-function clinicNames(clinic: Clinic) {
-  const quoted = clinic.name.match(/[«"]([^»"]+)[»"]/u)?.[1];
-  return quoted ? [clinic.name, quoted] : [clinic.name];
-}
 
 export default function BookingAssistant() {
   const router = useRouter();
@@ -75,12 +56,14 @@ export default function BookingAssistant() {
   const [text, setText] = useState("");
   const [search, setSearch] = useState<Search | null>(null);
   const [revision, setRevision] = useState(0);
+  const [retryNotice, setRetryNotice] = useState<string>();
+  const [unavailable, setUnavailable] = useState<Choice>();
   const start = (next: Search) => {
     setRevision((value) => value + 1);
     setSearch(next);
   };
-  const [question, setQuestion] = useState<"date" | "time" | "place" | null>(null);
-  const [selection, setSelection] = useState<(BookingSelection & { clinic: Clinic }) | null>(null);
+  const [question, setQuestion] = useState<BookingQuestion | "place" | null>(null);
+  const [selection, setSelection] = useState<Choice | null>(null);
   const demo = useMutation({
     mutationFn: (example: BookingExampleId) =>
       api("/v1/patient/assistant/booking-example", {
@@ -95,7 +78,9 @@ export default function BookingAssistant() {
       // i18n-skip: fixed service search terms for the demo catalog.
       const terms = intent.specialty === "cardiology" ? ["кардиолог"] : ["терапевт"];
       // i18n-skip: fixed branch search terms for the demo catalog.
-      const matching = allPlaces.filter((place) => placeNames(place.branch).includes("Центр"));
+      const matching = allPlaces.filter((place) =>
+        bookingPlaceNames(place.branch).includes("Центр"),
+      );
       const today = todayInMyDoc();
       start({
         filters: {
@@ -103,6 +88,7 @@ export default function BookingAssistant() {
           from: today,
           to: addDaysToMyDocDate(today, 6),
           after: intent.after,
+          afterExclusive: true,
         },
         places: matching.some((place) => place.clinic.id === clinic?.id)
           ? matching.filter((place) => place.clinic.id === clinic?.id)
@@ -115,44 +101,20 @@ export default function BookingAssistant() {
   });
 
   const submit = () => {
-    const names = clinics.flatMap((c) => [...clinicNames(c), ...c.branches.flatMap(placeNames)]);
-    const filters = parseBookingRequest(text, names);
+    const location = resolveBookingPlaces(text, clinics, clinic?.id, branch?.id);
+    const filters = parseBookingRequest(text, location.names);
     if (typeof filters === "string") {
       setQuestion(filters);
       return;
     }
-    const explicitClinics = clinics.filter((c) =>
-      clinicNames(c).some((name) => containsPlace(text, name)),
-    );
-    const places = (explicitClinics.length ? explicitClinics : clinics).flatMap((c) =>
-      c.branches.map((b) => ({ clinic: c, branch: b })),
-    );
-    const matched = places.filter((place) =>
-      placeNames(place.branch).some((name) => containsPlace(text, name)),
-    );
-    if (
-      (/(?:филиал|филиалында)/iu.test(text) && !matched.length) ||
-      (/(?:клиник)/iu.test(text) && !explicitClinics.length && !matched.length)
-    ) {
+    if (location.needsClarification) {
       setQuestion("place");
       return;
     }
-    const candidates = matched.length
-      ? matched
-      : explicitClinics.length
-        ? places
-        : places.filter((place) => place.clinic.id === clinic?.id);
-    const preferred = candidates.filter(
-      (place) =>
-        place.clinic.id === clinic?.id &&
-        (!branch || matched.length || place.branch.id === branch.id),
-    );
     setQuestion(null);
-    start({
-      filters,
-      places: explicitClinics.length || !preferred.length ? candidates : preferred,
-      mode: "local",
-    });
+    setRetryNotice(undefined);
+    setUnavailable(undefined);
+    start({ filters, places: location.places, mode: "local" });
   };
   const cardIn = (id: string) =>
     Boolean(me?.memberships.some((m) => m.clinicId === id && m.role === "patient"));
@@ -161,6 +123,8 @@ export default function BookingAssistant() {
     setSelection(null);
     setSearch(null);
     setQuestion(null);
+    setRetryNotice(undefined);
+    setUnavailable(undefined);
   };
 
   if (selection) {
@@ -175,6 +139,11 @@ export default function BookingAssistant() {
           loginPhoneMasked={me?.phoneMasked ?? null}
           canLinkCard={!(me?.demo && selection.clinic.source === "mydoc")}
           onMine={() => router.dismissTo("/appointments")}
+          onSelectionUnavailable={(message) => {
+            setRetryNotice(message);
+            setUnavailable(selection);
+            setSelection(null);
+          }}
         />
         <Button
           variant="quiet"
@@ -218,13 +187,32 @@ export default function BookingAssistant() {
               ? tr("Какую дату проверить? Укажите её в формате ГГГГ-ММ-ДД.")
               : question === "time"
                 ? tr("Какое время вам подходит? Укажите его в формате ЧЧ:ММ.")
-                : tr("Уточните название клиники или филиала.")
+                : question === "service"
+                  ? tr("К какому специалисту или на какую услугу хотите записаться?")
+                  : question === "restriction"
+                    ? tr(
+                        "Какой вариант вам подходит? Укажите услугу, филиал или дни, которые можно проверить.",
+                      )
+                    : tr("Уточните название клиники или филиала.")
           }
+        />
+      ) : null}
+      {retryNotice ? (
+        <Notice
+          tone="warning"
+          title={retryNotice}
+          body={tr("Поиск повторяется по вашим условиям.")}
         />
       ) : null}
       {demo.error ? <ErrorState error={demo.error} /> : null}
       {search ? (
-        <SearchResults key={revision} search={search} hasCard={cardIn} onPick={setSelection} />
+        <SearchResults
+          key={revision}
+          search={search}
+          unavailable={unavailable}
+          hasCard={cardIn}
+          onPick={setSelection}
+        />
       ) : (
         <View style={styles.group}>
           <AppText variant="caption" tone="muted">
@@ -253,17 +241,20 @@ export default function BookingAssistant() {
 
 function SearchResults({
   search,
+  unavailable,
   hasCard,
   onPick,
 }: {
   search: Search;
+  unavailable: Choice | undefined;
   hasCard: (id: string) => boolean;
-  onPick: (selection: BookingSelection & { clinic: Clinic }) => void;
+  onPick: (selection: Choice) => void;
 }) {
   const { filters, places } = search;
-  const [pickedPlace, setPickedPlace] = useState<Place>();
-  const [serviceId, setServiceId] = useState<number>();
-  const [doctorId, setDoctorId] = useState<number>();
+  const waitingRange = assistantWaitingRange(filters);
+  const [pickedPlace, setPickedPlace] = useState<Place | undefined>(unavailable);
+  const [serviceId, setServiceId] = useState(unavailable?.service.id);
+  const [doctorId, setDoctorId] = useState(unavailable?.doctor.id);
   const place = pickedPlace ?? (places.length === 1 ? places[0] : undefined);
   const services = useBookingServices(place?.clinic.id ?? null, place?.branch.id ?? null);
   const all = services.data?.services ?? [];
@@ -298,13 +289,16 @@ function SearchResults({
       filters.to,
       filters.after,
       filters.before,
+      filters.afterExclusive,
+      filters.beforeExclusive,
+      filters.excludedWeekdays,
     ],
     queryFn: async () => {
       const read = (date: string) => loadAvailability("/v1/patient", true, { ...params, date });
-      const first = await read(filters.from);
+      const first = await read(waitingRange?.from ?? filters.from);
       const results = filterAssistantStarts(first, filters);
       const days = [...new Set(first.availableDates)]
-        .filter((day) => day >= filters.from && day <= filters.to && day !== first.date)
+        .filter((day) => bookingDateAllowed(day, filters) && day !== first.date)
         .sort();
       for (const day of days.slice(0, DAY_BUDGET - 1)) {
         if (results.length >= 4) break;
@@ -319,6 +313,15 @@ function SearchResults({
     retry: false,
     staleTime: 0,
   });
+  const rejectSameSlot =
+    unavailable &&
+    place?.clinic.id === unavailable.clinic.id &&
+    place.branch.id === unavailable.branch.id &&
+    service?.id === unavailable.service.id &&
+    doctor?.id === unavailable.doctor.id;
+  const options = (slots.data ?? []).filter(
+    ({ day, time }) => !rejectSameSlot || day !== unavailable.day || time !== unavailable.time,
+  );
   const error = services.error ?? doctors.error ?? slots.error;
 
   return (
@@ -359,7 +362,7 @@ function SearchResults({
       ) : null}
       {(place && awaitingData(services)) ||
       (service && awaitingData(doctors)) ||
-      (doctor && awaitingData(slots)) ? (
+      (doctor && (awaitingData(slots) || slots.isFetching)) ? (
         <LoadingState />
       ) : null}
       {place && services.isSuccess && !service ? (
@@ -395,13 +398,13 @@ function SearchResults({
           ))}
         </>
       ) : null}
-      {place && service && doctor && slots.isSuccess && !error ? (
+      {place && service && doctor && slots.isSuccess && !slots.isFetching && !error ? (
         <>
           <AppText variant="bodyStrong">
             {service.name} · {doctor.name}
           </AppText>
-          {slots.data.length ? (
-            slots.data.map(({ day, time }) => (
+          {options.length ? (
+            options.map(({ day, time }) => (
               <Button
                 key={`${day}:${time}`}
                 variant="secondary"
@@ -417,17 +420,19 @@ function SearchResults({
                 title={tr("Среди проверенных дат нет подходящего времени")}
                 body={tr("Можно изменить запрос или посмотреть другие даты в обычной записи.")}
               />
-              {hasCard(place.clinic.id) ? (
+              {hasCard(place.clinic.id) && waitingRange ? (
                 <>
                   <AppText variant="caption" tone="muted">
-                    {tr("Лист ожидания учитывает даты, время предложения может отличаться.")}
+                    {tr(
+                      "Лист ожидания учитывает филиал, врача, услугу и указанный под кнопкой диапазон дат. Время предложения может отличаться.",
+                    )}
                   </AppText>
                   <WaitlistJoin
                     clinicId={place.clinic.id}
                     branchId={place.branch.id}
                     doctorId={doctor.id}
                     serviceIds={[service.id]}
-                    dateRange={{ from: filters.from, to: filters.to }}
+                    dateRange={waitingRange}
                   />
                 </>
               ) : null}

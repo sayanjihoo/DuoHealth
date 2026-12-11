@@ -1,7 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { LabExampleResponseSchema, type LabExampleId } from "@mydoc/shared";
+import {
+  LabExampleResponseSchema,
+  type LabComparisonReason,
+  type LabExampleId,
+} from "@mydoc/shared";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Card, Notice, StatusChip } from "@/components/Pieces";
@@ -52,6 +56,12 @@ const STATUS = {
   above: { label: N_("Выше интервала бланка"), tone: "warning" },
   unavailable: { label: N_("Сравнение недоступно"), tone: "neutral" },
 } as const;
+const COMPARISON_REASON: Record<LabComparisonReason, string> = {
+  "missing-reference": N_("В бланке нет референсного интервала."),
+  "unit-mismatch": N_("Единицы результата и интервала различаются."),
+  "invalid-reference": N_("Границы интервала в бланке указаны некорректно."),
+  "invalid-result": N_("В бланке нет числового результата для сравнения."),
+};
 const QUESTIONS = {
   context: N_("Какие другие показатели нужно рассмотреть вместе с этим результатом?"),
   previous: N_("Что изменилось по сравнению с предыдущими результатами?"),
@@ -129,12 +139,16 @@ export default function LabAssistant() {
                   ? tr("Интервал бланка: {{range}}", {
                       range: `${count(row.reference.min)}–${count(row.reference.max)} ${unit(row.reference.unit)}`,
                     })
-                  : tr("В бланке нет референсного интервала.")}
+                  : null}
               </AppText>
               <StatusChip label={tr(STATUS[row.status].label)} tone={STATUS[row.status].tone} />
-              {row.reference && row.unit !== row.reference.unit ? (
+              {row.status === "unavailable" ? (
                 <AppText variant="caption" tone="muted">
-                  {tr("Единицы результата и интервала различаются.")}
+                  {tr(
+                    COMPARISON_REASON[
+                      row.reason ?? (row.reference ? "unit-mismatch" : "missing-reference")
+                    ],
+                  )}
                 </AppText>
               ) : null}
               <AppText>{tr(MARKERS[row.marker][row.wording])}</AppText>

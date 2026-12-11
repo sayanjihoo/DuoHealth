@@ -83,6 +83,7 @@ with sync_playwright() as p:
     button(page, "Найти свободное время").click()
     expect(slot.or_(shown(page, "К какому врачу вы хотите попасть?")).first).to_be_visible(timeout=12000)
     pick_doctor(page)
+    rejected_label = slot.inner_text()
     slot.click()
     expect(shown(page, "Проверьте запись")).to_be_visible()
     page.route(
@@ -93,9 +94,9 @@ with sync_playwright() as p:
     )
     button(page, "Записаться").click()
     expect(shown(page, "Это время уже заняли.")).to_be_visible()
-    expect(shown(page, "Выберите дату и время")).to_be_visible()
+    expect(shown(page, "Поиск повторяется по вашим условиям.")).to_be_visible()
+    expect(button(page, rejected_label)).to_have_count(0)
     page.unroute("**/appointments")
-    button(page, "Вернуться к подбору").click()
 
     search.fill("Кардиолог завтра после 09:00, филиал Центр")
     page.route("**/availability?*", lambda route: route.abort("internetdisconnected"))

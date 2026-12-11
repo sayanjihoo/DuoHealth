@@ -7,6 +7,7 @@ import {
   demoBloodCount,
   type BookingExampleId,
   type LabExampleId,
+  type LabComparisonReason,
 } from "@mydoc/shared";
 
 type BookingIntent = z.infer<typeof BookingExampleIntentSchema>;
@@ -46,19 +47,27 @@ const labExamples: Record<LabExampleId, LabRow[]> = {
   ],
 };
 
-export function referenceStatus({
-  value,
-  unit,
-  reference,
-}: LabRow): LabResponse["rows"][number]["status"] {
-  if (!reference || reference.unit !== unit || reference.min > reference.max) return "unavailable";
-  if (value < reference.min) return "below";
-  if (value > reference.max) return "above";
-  return "within";
+export function compareLabRow({ value, unit, reference }: LabRow): {
+  status: LabResponse["rows"][number]["status"];
+  reason: LabComparisonReason | null;
+} {
+  if (!Number.isFinite(value)) return { status: "unavailable", reason: "invalid-result" };
+  if (!reference) return { status: "unavailable", reason: "missing-reference" };
+  if (!unit || unit !== reference.unit) return { status: "unavailable", reason: "unit-mismatch" };
+  if (
+    !Number.isFinite(reference.min) ||
+    !Number.isFinite(reference.max) ||
+    reference.min > reference.max
+  ) {
+    return { status: "unavailable", reason: "invalid-reference" };
+  }
+  if (value < reference.min) return { status: "below", reason: null };
+  if (value > reference.max) return { status: "above", reason: null };
+  return { status: "within", reason: null };
 }
 
 export function checkedLabExample(example: LabExampleId) {
-  return labExamples[example].map((row) => ({ ...row, status: referenceStatus(row) }));
+  return labExamples[example].map((row) => ({ ...row, ...compareLabRow(row) }));
 }
 
 /** The model selects trusted wording and question IDs. Numbers, statuses and prose are fixed. */

@@ -30,6 +30,10 @@ export function WaitlistJoin(props: {
       s.status === "active" &&
       s.clinicId === props.clinicId &&
       s.doctor.id === props.doctorId &&
+      (!props.dateRange ||
+        (s.branchId === props.branchId &&
+          s.dateFrom === props.dateRange.from &&
+          s.dateTo === props.dateRange.to)) &&
       (props.appointmentId ? s.appointmentId === props.appointmentId : s.appointmentId === null),
   );
 

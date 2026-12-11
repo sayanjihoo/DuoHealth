@@ -67,6 +67,7 @@ export function BookingWizard({
   refreshClinics,
   loginPhoneMasked,
   onMine,
+  onSelectionUnavailable,
   mineTitle = N_("Мои записи"),
 }: {
   clinic: Clinic;
@@ -82,6 +83,7 @@ export function BookingWizard({
   /** Signed-in patient without a card: the login phone is the default WhatsApp number. */
   loginPhoneMasked: string | null;
   onMine: () => void;
+  onSelectionUnavailable?: (message: string) => void;
   mineTitle?: string;
 }) {
   const scope = useContext(BookingScope);
@@ -262,6 +264,10 @@ export function BookingWizard({
             setStep("done");
           }}
           onSlotGone={(message) => {
+            if (onSelectionUnavailable) {
+              onSelectionUnavailable(message);
+              return;
+            }
             setNotice(message);
             setTime(null);
             setStep("time");

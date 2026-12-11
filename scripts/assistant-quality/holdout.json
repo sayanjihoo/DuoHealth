@@ -1,0 +1,187 @@
+{
+  "today": "2026-12-11",
+  "placeNames": [
+    "Центр",
+    "Центре",
+    "Орталық",
+    "Орталығында",
+    "Орталықта",
+    "Северный",
+    "Северном",
+    "Бета",
+    "Бете"
+  ],
+  "booking": [
+    [
+      "mixed",
+      "В Северном педиатр, тек дүйсенбі емес, после 14:00",
+      {
+        "serviceTerms": ["педиатр"],
+        "to": "2026-12-17",
+        "after": "14:00",
+        "afterExclusive": true,
+        "excludedWeekdays": [1],
+        "from": "2026-12-11"
+      }
+    ],
+    [
+      "kk",
+      "Орталықта бүрсігүні невролог 16:30-ға дейін",
+      {
+        "serviceTerms": ["невролог"],
+        "to": "2026-12-13",
+        "before": "16:30",
+        "beforeExclusive": true,
+        "from": "2026-12-13"
+      }
+    ],
+    [
+      "ru",
+      "На вторник к теропевту в Центре не раньше 09:30",
+      {
+        "serviceTerms": ["терапевт"],
+        "to": "2026-12-15",
+        "after": "09:30",
+        "from": "2026-12-15"
+      }
+    ],
+    [
+      "ru",
+      "Кардиолог не в субботу и не в воскресенье",
+      {
+        "serviceTerms": ["кардиолог"],
+        "to": "2026-12-17",
+        "excludedWeekdays": [0, 6],
+        "from": "2026-12-11"
+      }
+    ],
+    [
+      "mixed",
+      "Ертең ЭКГ, только не раньше 11:00 в Центре",
+      {
+        "serviceTerms": ["экг"],
+        "to": "2026-12-12",
+        "after": "11:00",
+        "from": "2026-12-12"
+      }
+    ],
+    [
+      "ru",
+      "Кардиолог завтра в 11:30",
+      {
+        "serviceTerms": ["кардиолог"],
+        "to": "2026-12-12",
+        "after": "11:30",
+        "before": "11:30",
+        "from": "2026-12-12"
+      }
+    ],
+    [
+      "ru",
+      "УЗИ в Бете в пять утра",
+      {
+        "serviceTerms": ["узи"],
+        "to": "2026-12-17",
+        "after": "05:00",
+        "before": "05:00",
+        "from": "2026-12-11"
+      }
+    ],
+    ["ru", "Нужна консультация после пяти", "service"],
+    [
+      "ru",
+      "Педиатр не позже 13:00, на пятницу",
+      {
+        "serviceTerms": ["педиатр"],
+        "to": "2026-12-11",
+        "before": "13:00",
+        "from": "2026-12-11"
+      }
+    ],
+    [
+      "ru",
+      "Кардиолог между 10:00 и 12:30",
+      {
+        "serviceTerms": ["кардиолог"],
+        "to": "2026-12-17",
+        "after": "10:00",
+        "before": "12:30",
+        "from": "2026-12-11"
+      }
+    ],
+    [
+      "kk",
+      "Кардиолог келесі апта",
+      {
+        "serviceTerms": ["кардиолог"],
+        "to": "2026-12-20",
+        "from": "2026-12-14"
+      }
+    ],
+    ["ru", "Терапевт до 25:00", "time"]
+  ],
+  "lab": [
+    {
+      "value": 15,
+      "unit": "µg/L",
+      "reference": {
+        "min": 15,
+        "max": 150,
+        "unit": "µg/L"
+      },
+      "status": "within",
+      "reason": null
+    },
+    {
+      "value": 7.9,
+      "unit": "g/L",
+      "reference": {
+        "min": 8,
+        "max": 30,
+        "unit": "g/L"
+      },
+      "status": "below",
+      "reason": null
+    },
+    {
+      "value": 30.01,
+      "unit": "g/L",
+      "reference": {
+        "min": 8,
+        "max": 30,
+        "unit": "g/L"
+      },
+      "status": "above",
+      "reason": null
+    },
+    {
+      "value": 7.5,
+      "unit": "10⁹/L",
+      "reference": {
+        "min": 120,
+        "max": 150,
+        "unit": "g/L"
+      },
+      "status": "unavailable",
+      "reason": "unit-mismatch"
+    },
+    {
+      "value": 0,
+      "unit": "g/L",
+      "reference": null,
+      "status": "unavailable",
+      "reason": "missing-reference"
+    },
+    {
+      "value": 2,
+      "unit": "g/L",
+      "reference": {
+        "min": 2,
+        "max": 1,
+        "unit": "g/L"
+      },
+      "status": "unavailable",
+      "reason": "invalid-reference"
+    }
+  ]
+}
