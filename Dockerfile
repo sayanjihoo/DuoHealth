@@ -74,7 +74,7 @@ RUN apk add --no-cache curl \
     && curl -fsSL --retry 3 https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/raw/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE -o /opt/lab-preview/LICENSE.qwen
 
 FROM lab-weights AS lab-compact-weights
-RUN apk add --no-cache py3-numpy
+RUN apk add --no-cache py3-numpy py3-yaml
 COPY --from=lab-quantizer /tmp/build/bin/llama-quantize /usr/local/bin/llama-quantize
 COPY --from=lab-quantizer /tmp/llama/gguf-py/gguf /tmp/gguf-py/gguf
 COPY scripts/compact-lab-weights.py /tmp/
