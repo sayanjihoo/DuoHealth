@@ -112,7 +112,7 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
 3. **«Сегодня» без времени:** MyDoc отдаёт сегодня в `available_dates`, даже если все старты ближе
    30 мин к «сейчас». `availability()` выкидывает такой день из любого ответа (тест есть).
 4. **Черновики протоколов:** мок пишет и черновик в `/patientseeing` (status 0) — пациенту
-   показываем только `status != 0` (`isPublished`, `TODO(verify)` на живом API).
+   показываем только `status = 1` по ответу заказчика от 11 дек (`docs/questions.md`).
 5. **Ошибки сети ≠ ошибки полей:** `ApiError.fields` — только для `VALIDATION`; причина сети — в
    `Error.cause`.
 6. **Web не помнит вход** после перезагрузки страницы (токены только в памяти) — в e2e переходи
@@ -171,7 +171,7 @@ documents, labResults, media, bonuses: demo`. Добавил ключ `visitStat
 - [x] **PostgreSQL на Railway** — подключён 10 дек (`/health` → `"storage":"postgres"`), запись
       пережила Restart и редеплой.
 - [ ] **APK** `eas build -p android --profile preview` (`docs/release.md`).
-- [ ] **iOS:** решение команды (Apple Developer или Xcode-сборка 14 дек + видео).
+- [ ] **iOS:** поднять Expo Go через Metro-туннель, проверить ссылку с iPhone вне Wi-Fi команды и оставить туннель активным на модерации (`docs/release.md`).
 - [ ] **GitHub Pages** (`main`, `/docs`) + заполнить `LINKS` в `docs/demo/index.html`.
 - [ ] **Презентация** (обязательна, п. 3.5) — можно собрать по `docs/demo-script.md` и `README.md`.
 - [ ] Видео-страховка сценария на телефоне.

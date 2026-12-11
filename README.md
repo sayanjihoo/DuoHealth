@@ -62,7 +62,7 @@ pnpm test         # 172 теста: утилиты, клиент MyDoc, мок, 
 
 ```bash
 cp apps/mobile/.env.example apps/mobile/.env   # EXPO_PUBLIC_API_URL=http://<IP вашего компьютера>:8080
-pnpm dev:mobile                                 # QR-код для Expo Go (телефон в той же Wi-Fi сети)
+pnpm dev:mobile --go                            # QR-код для Expo Go (телефон в той же Wi-Fi сети)
 ```
 
 Также работает `pnpm --filter @mydoc/mobile web` — web-версия для быстрой проверки (в `.env` шлюза добавьте `CORS_ORIGINS=http://localhost:8081`).

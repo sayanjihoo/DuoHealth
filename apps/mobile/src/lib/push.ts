@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from "expo";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
@@ -34,6 +35,7 @@ const ANDROID_CHANNEL_ID = "default";
 const NO_PROJECT = N_(
   "Сборка без идентификатора проекта EAS — push недоступны. Входящие в приложении работают.",
 );
+const EXPO_GO = N_("В Expo Go push недоступны. Входящие в приложении работают.");
 
 function easProjectId(): string | null {
   const extra = Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined;
@@ -42,6 +44,7 @@ function easProjectId(): string | null {
 
 /** Called once at start: a push that arrives while the app is open shows as a banner. */
 export function configurePush(): void {
+  if (isRunningInExpoGo()) return;
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -53,6 +56,7 @@ export function configurePush(): void {
 }
 
 export async function pushPermission(): Promise<PushPermission> {
+  if (isRunningInExpoGo()) return { kind: "unsupported", reason: EXPO_GO };
   if (!easProjectId()) return { kind: "unsupported", reason: NO_PROJECT };
   const { status } = await Notifications.getPermissionsAsync();
   if (status === "granted") return { kind: "granted" };
@@ -64,6 +68,7 @@ export async function pushPermission(): Promise<PushPermission> {
  * tapped «Включить push», never on its own.
  */
 export async function obtainPushToken(ask: boolean): Promise<PushToken | PushPermission> {
+  if (isRunningInExpoGo()) return { kind: "unsupported", reason: EXPO_GO };
   const projectId = easProjectId();
   if (!projectId) return { kind: "unsupported", reason: NO_PROJECT };
   if (Platform.OS === "android") {

@@ -77,13 +77,11 @@ async function toVisitSummary(
   };
 }
 
-/**
- * The patient sees only finished protocols (ТЗ 6: «опубликованное для него»); a doctor's draft
- * has status 0 in the demo MIS. Status values of /patientseeing are not documented —
- * TODO(verify) with the live API.
- */
-function isPublished(s: MyDocPatientSeeing): boolean {
-  return String(s.status) !== "0";
+// MyDoc confirmed that only status 1 is visible to the patient (docs/questions.md).
+const PUBLISHED_STATUS = 1;
+
+function isPublished({ status }: MyDocPatientSeeing): boolean {
+  return status === PUBLISHED_STATUS || status === String(PUBLISHED_STATUS);
 }
 
 function requirePatient(m: MembershipRecord): number {
@@ -99,7 +97,7 @@ export async function listVisits(
   const patientId = requirePatient(membership);
   const client = await deps.registry.client(membership.clinicId);
   const res = await client.patientSeeing(
-    { patient_id: patientId, limit: 100 },
+    { patient_id: patientId, status: PUBLISHED_STATUS, limit: 100 },
     { maxPages: 5, priority: PRIORITY.normal },
   );
   const own = res.items.filter((s) => s.patient_id === patientId && isPublished(s));
@@ -115,7 +113,7 @@ export async function getVisit(
   const patientId = requirePatient(membership);
   const client = await deps.registry.client(membership.clinicId);
   const res = await client.patientSeeing(
-    { id, limit: 5 },
+    { id, status: PUBLISHED_STATUS, limit: 5 },
     { maxPages: 1, priority: PRIORITY.interactive },
   );
   const seeing = res.items.find((s) => s.id === id && s.patient_id === patientId && isPublished(s));

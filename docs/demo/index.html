@@ -363,12 +363,13 @@
         <h2 id="try">Попробовать</h2>
         <div class="actions">
           <a class="action" data-link="apk" style="--c: var(--alpha)" href="#">
-            <strong>Android</strong
+            <strong>Android (APK)</strong
             ><small>APK по прямой ссылке. При установке разрешите «неизвестные источники».</small
             ><span class="go">Скачать APK →</span>
           </a>
           <a class="action" data-link="ios" style="--c: var(--beta)" href="#">
-            <strong>iPhone</strong><small>TestFlight или видео сценария на iPhone.</small
+            <strong>iOS (Expo Go)</strong
+            ><small>Откройте ссылку на iPhone с установленным Expo Go.</small
             ><span class="go">Открыть →</span>
           </a>
           <a class="action" data-link="web" style="--c: var(--amber)" href="#">
@@ -536,7 +537,7 @@
       // ← Команда: вставьте ссылки перед сдачей. Пустая ссылка показывается как «скоро».
       const LINKS = {
         apk: "", // ссылка на APK (EAS или GitHub Releases)
-        ios: "", // TestFlight или видео сценария на iPhone
+        ios: "", // exp://… из npx expo start --go --tunnel
         web: "", // https://<адрес шлюза>/
         mis: "", // https://<адрес шлюза>/demo-mis
         presentation: "", // ссылка на презентацию

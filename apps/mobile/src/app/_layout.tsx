@@ -7,6 +7,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/golos-text";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { isRunningInExpoGo } from "expo";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -117,7 +118,7 @@ export default function RootLayout() {
           </Stack>
         </Fragment>
         <SessionExpiredModal />
-        <PushBridge />
+        {isRunningInExpoGo() ? null : <PushBridge />}
       </QueryClientProvider>
     </SafeAreaProvider>
   );

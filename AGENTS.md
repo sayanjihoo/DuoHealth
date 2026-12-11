@@ -30,7 +30,7 @@
 | Монорепозиторий | pnpm workspaces |
 | Тесты | Vitest; интеграционные тесты шлюза через `fastify.inject` против мока |
 | CI | GitHub Actions: install → lint → typecheck → test |
-| Сборки | EAS Build: Android APK (preview), iOS → TestFlight (production) |
+| Мобильное демо | Android APK из EAS Build (preview), iOS через живой Metro-туннель и Expo Go |
 | Деплой шлюза для демо | Любой Docker-хостинг с HTTPS, который не «засыпает» (VPS или минимальный платный тариф); для пилота — хостинг в РК (см. §9.6) |
 
 Если люди в стартовом сообщении указали другой стек (например, FastAPI вместо Fastify) — сохраняй архитектуру этого документа и меняй только технологию.
@@ -60,7 +60,7 @@
 7. Краткое описание разработанного решения
 8. Данные для доступа к прототипу (логины, пароли, коды)
 
-Отдельных полей для презентации и инструкции нет. Поэтому в поле 5 даём **страницу демо** (GitHub Pages, `docs/demo/index.html`): ссылки на APK, TestFlight, веб-версию, тестовые аккаунты, README и видео-страховку. Прототип должен открываться и работать по ссылке без участия команды.
+Отдельных полей для презентации и инструкции нет. Поэтому в поле 5 даём **страницу демо** (GitHub Pages, `docs/demo/index.html`): ссылки на APK, iOS через Expo Go, веб-версию, тестовые аккаунты, README и видео. Прототип должен открываться и работать по ссылке без участия команды.
 
 ### 2.3. Критерии оценки (Положение п. 6.2 и кейс, раздел 5 — веса совпадают)
 
@@ -167,7 +167,7 @@ MyDoc — медицинская информационная система (М
 | 5 | `GET /patientsources` | offset | id, name | id, name — источник пациента (нужен для `source` при записи) |
 | 6 | `GET /services` | offset | id, cat_id, branch_id, name (подстрока), status (1/0) | id, branch_id, cat_id, is_set, name, is_action, cost, solary_cost, duration, isonline, onlinename, description, iflimittime, period_from, period_to, daysaccess, time_aval_from, time_aval_to, show_onsite, show_mydoc, use_in_analitycs, agree_id, send_notice, status |
 | 7 | `GET /servicecategories` | offset | id, branch_id, name | id, branch_id, name |
-| 8 | `GET /patient-seeing` | cursor | id, patient_id, user_id (врач), branch_id, status, create_date (≥), last_update_time (≥) | Осмотры: id, patient_id, user_id, create_date (unix), status, token, branch_id, last_update_time, `details[]`: detail_id, group_num, group_name, data. **Формат `data` и значения `status` не описаны** — единственный источник содержимого протоколов «на чтение» |
+| 8 | `GET /patient-seeing` | cursor | id, patient_id, user_id (врач), branch_id, status, create_date (≥), last_update_time (≥) | Осмотры: id, patient_id, user_id, create_date (unix), status, token, branch_id, last_update_time, `details[]`: detail_id, group_num, group_name, data. **Формат `data` не описан**, а для пациента заказчик подтвердил `status=1` — единственный источник содержимого протоколов «на чтение» |
 | 9 | `GET /journal` | cursor (по last_update_time \| id) | id, patient_id, branch_id, master_id, status, rec_status, day (timestamp или `YYYY-MM-DD`), reg_from, dateadd, last_update_time, cursor | Записи: id, patient_id, dateadd, day, timefrom, timeto, send_notice, comment, master_id, status, rec_status, token, branch_id, reg_from (в примере ключ с пробелом `"reg_from "`), last_update_time, `details[]`: detail_id, service_id, cost, serv_cost, sal_value, duration (сек), detail_status. **status:** 1 ожидание, 2 пришёл, 3 не пришёл, 4 подтвердил, 5 есть предоплата. **rec_status:** 1 активна, 0 удалена. В примере day/timefrom/timeto — unix. `sal_value` (вычет для зарплаты) пациенту не показывать |
 | 10 | `GET /journaldatalog` | cursor (по id) | id, branch_id, jr_id, author_id, operation_type (**14 создание, 15 изменение, 16 удаление**), operation_date, operation_date_from, operation_date_to, id_from, cursor | id, jr_id (id записи), author_id, operation_type, operation_date (unix), branch_id, `data[]` v1–v12: v1 пациент, v2 день (unix), v3 начало (сек от полуночи), v4 конец, v5 длительность, v6 комментарий, v7 цвет, v8 врач, v9 статус, v10 SMS, v11 законный представитель, v12 источник. **Наш поток событий** |
 | 11 | `GET /journalpayments` | cursor (по last_update_time \| id) | id, branch_id, parent_id, operation_type (income/expense/refund), record_id, stock_movement_id, is_product, shift_id, cash_id, master_id, client_id, user_id, cbitem_type, status, date, date_from, date_to, comment, check_id, last_update_time | id, parent_id, operation_type, record_id, stock_movement_id, is_product (0 услуга/1 товар), shift_id, cash_id, master_id, client_id, user_id, cbitem_type, money, comment, status (0 удалён/1 норм.), date, date_added, branch_id, check_id, last_update_time |
@@ -441,7 +441,7 @@ docker-compose.yml   .env.example   THIRD_PARTY.md   README.md   AGENTS.md   CLA
 - **README.md:** что это и для кого (3 предложения) · ссылки на демо и **таблица тестовых аккаунтов** · что работает (кратко + ссылка на матрицу) · быстрый старт (`docker compose up`, `pnpm i`, `pnpm dev`, запуск на телефоне) · архитектура (Mermaid) · модель данных (Mermaid ER) · использованные методы API MyDoc (таблица) · безопасность · несколько клиник и подключение новой (`clinic:add`) · ограничения и вопросы к заказчику · план пилота · команда и роли · сторонние компоненты.
 - `docs/tz-coverage.md`: каждый пункт ТЗ (2.1–11.5) → статус **Готово (live) / Готово (demo) / Нет** → где (экран, эндпоинт) → примечание; итоговый процент вверху.
 - `docs/api-usage.md` (методы по экранам, бюджет лимита, кэш) · `docs/api-gap-proposal.md` + `docs/openapi-proposed.yaml` · `docs/limitations.md` · `docs/security.md` (матрица прав, допущения) · `docs/pilot-plan.md` (подключение клиники за 1 день; данные остаются в MyDoc — переносить нечего, сопоставление пациентов по ИИН; новые данные вносят врачи и регистратура в MyDoc, пациенты — через запись; хостинг в РК; мониторинг; 4 недели пилота; метрики: записи через приложение, заполненные из листа ожидания слоты, доля неявок) · `docs/demo-script.md` · `docs/judge-qa.md` (почему шлюз; почему демо-методы; лимит API; безопасность; масштабирование; пилот; что дальше) · `docs/questions.md` (вопросы к людям и заказчику по ходу работы).
-- `docs/demo/index.html` — страница демо: ссылки на APK, TestFlight, web, README, видео; тестовые аккаунты; что live, что demo.
+- `docs/demo/index.html` — страница демо: ссылки на APK, iOS через Expo Go, web, README, видео; тестовые аккаунты; что live, что demo.
 
 ### 13.3. Сценарий демо в финале (3 минуты, `docs/demo-script.md`)
 
@@ -456,8 +456,8 @@ docker-compose.yml   .env.example   THIRD_PARTY.md   README.md   AGENTS.md   CLA
 ## 14. Сборки и раздача (часть шагов делают только люди)
 
 - `eas.json`: `development` (dev client), `preview` (Android APK, internal), `production` (iOS → TestFlight). `EXPO_PUBLIC_API_URL` — адрес задеплоенного шлюза (не localhost).
-- **Expo Go не годится для раздачи жюри**: с 12 мая 2026 он открывает проекты EAS Update только их владельцам и членам их организации.
-- iOS для жюри — TestFlight с публичной ссылкой: нужен платный Apple Developer account; первая сборка проходит Beta App Review — отправить **11 декабря**; в данных для ревью указать демо-логин. Запасной вариант на модерацию — web-сборка + видео с честной пометкой. Для финала iPhone команды готовится заранее.
+- По объявлению организаторов от 11 декабря, к модерации 14 декабря нужны проверенные мобильные ссылки на обе платформы. Для iOS рекомендуют Expo Go через активный Metro-туннель (`npx expo start --go --tunnel`). Инструкция и подписи ссылок — в `docs/release.md`.
+- Веб-версия, видео и скриншоты могут дополнять материалы. На финале обе мобильные версии показывают на смартфонах.
 - Android — APK по прямой ссылке (EAS или GitHub Releases) + инструкция «разрешить установку из неизвестных источников».
 - **Только люди:** Apple Developer account, `eas login`, запуск облачных сборок, App Store Connect, деплой шлюза (аккаунт хостинга), получение токенов MyDoc, публикация репозитория, заполнение формы. Агент готовит конфиги, скрипты и пошаговые инструкции в `docs/release.md`.
 
@@ -471,7 +471,7 @@ docker-compose.yml   .env.example   THIRD_PARTY.md   README.md   AGENTS.md   CLA
 | 2 | Есть ли методы входа пациента/врача, шаблонов и сохранения протоколов, документов, бонусов, онлайн-оплаты в другой версии API? Можно ли показать их на заглушке? | Да → `MyDocAuthProvider` / `LiveProtocolProvider`; нет → остаётся demo + предложение контракта |
 | 3 | Согласен ли заказчик на тонкий шлюз без медицинской базы (хранит токены и проверяет права)? | Нет → предложить размещение шлюза на инфраструктуре MyDoc как части их API; архитектуру не ломать |
 | 4 | Как считается процент выполнения кейса? Сценарий п. 11 — это 100%? | Пересчитать приоритеты в матрице |
-| 5 | Что принимается как демо для iOS на модерации: TestFlight, web, видео? | Порядок ссылок на странице демо |
+| 5 | Как предоставить iOS на модерации? | Организаторы рекомендуют Expo Go через живой туннель, см. `docs/release.md` |
 | 6 | Нужен ли казахский язык интерфейса? | Довести `kk` до полного перевода |
 
 Ответы люди вставят в чат или в `docs/questions.md`. До ответа работаем в demo с готовностью переключиться.

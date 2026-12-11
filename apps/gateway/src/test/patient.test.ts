@@ -178,6 +178,32 @@ describe("scenario 11.1 — patient books and sees the visit (ТЗ 4.2, 4.3)", (
     expect(visit.doctor.name).not.toMatch(/^Врач №/);
   });
 
+  it("lists and opens only protocols with status 1", async () => {
+    const token = p1.tokens.accessToken;
+    const endpoint = "/v1/patient/clinics/alpha/visits";
+    const existing = VisitsResponseSchema.parse((await h.get(endpoint, token)).json()).visits[0]!;
+    const subscriber = h.mock.store.subscribers.find((sub) => sub.key === "alpha")!;
+    const protocol = subscriber.seeing.find((row) => row.id === existing.id)!;
+    const cases = [0, 2, "1", "unknown"].map((status, index) => ({
+      ...protocol,
+      id: 9900 + index,
+      status,
+    }));
+    subscriber.seeing.push(...cases);
+    try {
+      const visits = VisitsResponseSchema.parse((await h.get(endpoint, token)).json()).visits;
+      const added = visits.filter((visit) => cases.some((row) => row.id === visit.id));
+      expect(added.map((visit) => visit.id)).toEqual([9902]);
+
+      for (const { id, status } of cases) {
+        const result = await h.get(`${endpoint}/${id}`, token);
+        expect(result.statusCode).toBe(status === "1" ? 200 : 404);
+      }
+    } finally {
+      subscriber.seeing.splice(-cases.length);
+    }
+  });
+
   it("shows payments and receipts separately per clinic (ТЗ 4.10)", async () => {
     const token = p1.tokens.accessToken;
     const alpha = PaymentsResponseSchema.parse(

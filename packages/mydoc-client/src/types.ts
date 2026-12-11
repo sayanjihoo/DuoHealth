@@ -199,7 +199,7 @@ export interface MyDocPatientSeeing {
   user_id: Int;
   /** unix seconds */
   create_date: Int;
-  /** Values not documented. TODO(verify) */
+  /** MyDoc confirmed that only 1 is visible to patients. */
   status: Int | string;
   token: string | null;
   branch_id: Int;
