@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Appointment, BookingDoctor, BookingService, Branch, Clinic } from "@mydoc/shared";
@@ -12,9 +12,10 @@ import {
 } from "@/api/patient";
 import { isApiError } from "@/lib/api";
 import { formatDayLong, formatDuration, formatMoney, formatPriceRange } from "@/lib/format";
-import { colors, space } from "@/theme/tokens";
+import { colors, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { Button } from "./Button";
+import { Field } from "./Field";
 import { ListGroup } from "./ListRow";
 import {
   EMPTY_PATIENT,
@@ -172,6 +173,7 @@ export function BookingWizard({
 
       {step === "service" && branch ? (
         <ServiceStep
+          key={`${clinic.id}:${branch.id}`}
           clinicId={clinic.id}
           branchId={branch.id}
           onPick={(s) => {
@@ -186,6 +188,7 @@ export function BookingWizard({
 
       {step === "doctor" && branch && service ? (
         <DoctorStep
+          key={`${clinic.id}:${branch.id}:${service.id}`}
           clinicId={clinic.id}
           branchId={branch.id}
           serviceId={service.id}
@@ -298,6 +301,53 @@ function BranchStep({ branches, onPick }: { branches: Branch[]; onPick: (b: Bran
   );
 }
 
+function searchText(value: string): string {
+  // i18n-skip: patients often type Cyrillic yo without the diaeresis.
+  return value.normalize("NFC").toLowerCase().replaceAll("ё", "е");
+}
+
+function catalogSearch(query: string): (label: string) => boolean {
+  const terms = searchText(query).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return (label) => {
+    if (!terms.length) return true;
+    const normalized = searchText(label);
+    return terms.every((term) => normalized.includes(term));
+  };
+}
+
+function SearchField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (text: string) => void;
+}) {
+  return (
+    <Field
+      label={label}
+      value={value}
+      onChangeText={onChange}
+      autoCorrect={false}
+      autoCapitalize="none"
+      returnKeyType="search"
+      trailing={
+        value ? (
+          <Pressable
+            onPress={() => onChange("")}
+            accessibilityRole="button"
+            accessibilityLabel={tr("Очистить поиск")}
+            style={styles.clearSearch}
+          >
+            <Ionicons name="close-circle-outline" size={22} color={colors.primary} />
+          </Pressable>
+        ) : null
+      }
+    />
+  );
+}
+
 function ServiceStep({
   clinicId,
   branchId,
@@ -309,11 +359,8 @@ function ServiceStep({
 }) {
   const query = useBookingServices(clinicId, branchId);
   const [category, setCategory] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
   const data = query.data;
-  const services = useMemo(
-    () => (data?.services ?? []).filter((s) => category === null || s.categoryId === category),
-    [data, category],
-  );
 
   if (awaitingData(query)) return <LoadingState label={tr("Загружаем услуги клиники…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
@@ -328,44 +375,65 @@ function ServiceStep({
     );
   }
 
+  const matches = catalogSearch(search);
+  const activeCategory = data.categories.some((item) => item.id === category) ? category : null;
+  const services = data.services.filter(
+    (service) =>
+      (activeCategory === null || service.categoryId === activeCategory) && matches(service.name),
+  );
+
   return (
     <View style={styles.list}>
+      <SearchField label={tr("Поиск услуг")} value={search} onChange={setSearch} />
       {data.categories.length > 1 ? (
         <View style={styles.chips}>
-          <Chip label={tr("Все")} selected={category === null} onPress={() => setCategory(null)} />
+          <Chip
+            label={tr("Все")}
+            selected={activeCategory === null}
+            onPress={() => setCategory(null)}
+          />
           {data.categories.map((c) => (
             <Chip
               key={c.id}
               label={c.name}
-              selected={category === c.id}
+              selected={activeCategory === c.id}
               onPress={() => setCategory(c.id)}
             />
           ))}
         </View>
       ) : null}
-      <ListGroup>
-        {services.map((s) => (
-          <Pressable
-            key={s.id}
-            onPress={() => onPick(s)}
-            accessibilityRole="button"
-            accessibilityLabel={`${s.name}, ${formatPriceRange(s.minCost, s.maxCost)}, ${formatDuration(s.durationMin)}`}
-            style={({ pressed }) => [
-              styles.row,
-              pressed && { backgroundColor: colors.primarySoft },
-            ]}
-          >
-            <View style={styles.rowMain}>
-              <AppText variant="bodyStrong">{s.name}</AppText>
-              <AppText variant="caption" tone="muted">
-                {formatDuration(s.durationMin)}
-              </AppText>
-            </View>
-            <AppText variant="bodyStrong">{formatPriceRange(s.minCost, s.maxCost)}</AppText>
-            <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
-          </Pressable>
-        ))}
-      </ListGroup>
+      {services.length ? (
+        <ListGroup>
+          {services.map((s) => (
+            <Pressable
+              key={s.id}
+              onPress={() => onPick(s)}
+              accessibilityRole="button"
+              accessibilityLabel={`${s.name}, ${formatPriceRange(s.minCost, s.maxCost)}, ${formatDuration(s.durationMin)}`}
+              style={({ pressed }) => [
+                styles.row,
+                pressed && { backgroundColor: colors.primarySoft },
+              ]}
+            >
+              <View style={styles.rowMain}>
+                <AppText variant="bodyStrong">{s.name}</AppText>
+                <AppText variant="caption" tone="muted">
+                  {formatDuration(s.durationMin)}
+                </AppText>
+              </View>
+              <AppText variant="bodyStrong">{formatPriceRange(s.minCost, s.maxCost)}</AppText>
+              <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
+            </Pressable>
+          ))}
+        </ListGroup>
+      ) : (
+        <View accessibilityLiveRegion="polite">
+          <EmptyState
+            title={tr("Услуги не найдены")}
+            body={tr("Измените запрос или выберите другую категорию.")}
+          />
+        </View>
+      )}
     </View>
   );
 }
@@ -382,6 +450,7 @@ function DoctorStep({
   onPick: (d: BookingDoctor) => void;
 }) {
   const query = useBookingDoctors(clinicId, branchId, [serviceId]);
+  const [search, setSearch] = useState("");
   if (awaitingData(query)) return <LoadingState label={tr("Загружаем врачей…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const doctors = query.data?.doctors ?? [];
@@ -390,32 +459,50 @@ function DoctorStep({
       <EmptyState title={tr("Нет врачей с онлайн-записью")} body={tr("Выберите другую услугу.")} />
     );
   }
+  const matches = catalogSearch(search);
+  const matchingDoctors = doctors.filter((doctor) =>
+    matches(`${doctor.name} ${doctor.position ?? ""}`),
+  );
+
   return (
     <View style={styles.list}>
-      {doctors.map((d) => (
-        <Card
-          key={d.id}
-          onPress={() => onPick(d)}
-          accessibilityLabel={`${d.name}, ${d.position ?? ""}, ${formatMoney(d.cost)}`}
-        >
-          <View style={styles.doctorTop}>
-            <View style={styles.avatar}>
-              <AppText variant="bodyStrong" tone="primary">
-                {initials(d.name)}
-              </AppText>
+      {doctors.length > 1 || search ? (
+        <SearchField
+          label={tr("Имя или специальность врача")}
+          value={search}
+          onChange={setSearch}
+        />
+      ) : null}
+      {matchingDoctors.length ? (
+        matchingDoctors.map((d) => (
+          <Card
+            key={d.id}
+            onPress={() => onPick(d)}
+            accessibilityLabel={`${d.name}, ${d.position ?? ""}, ${formatMoney(d.cost)}`}
+          >
+            <View style={styles.doctorTop}>
+              <View style={styles.avatar}>
+                <AppText variant="bodyStrong" tone="primary">
+                  {initials(d.name)}
+                </AppText>
+              </View>
+              <View style={styles.rowMain}>
+                <AppText variant="bodyStrong">{d.name}</AppText>
+                <AppText variant="caption" tone="muted">
+                  {[d.position, d.rating ? `★ ${d.rating.toFixed(1)} (${d.reviewsCount})` : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </AppText>
+              </View>
+              <AppText variant="bodyStrong">{formatMoney(d.cost)}</AppText>
             </View>
-            <View style={styles.rowMain}>
-              <AppText variant="bodyStrong">{d.name}</AppText>
-              <AppText variant="caption" tone="muted">
-                {[d.position, d.rating ? `★ ${d.rating.toFixed(1)} (${d.reviewsCount})` : null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </AppText>
-            </View>
-            <AppText variant="bodyStrong">{formatMoney(d.cost)}</AppText>
-          </View>
-        </Card>
-      ))}
+          </Card>
+        ))
+      ) : (
+        <View accessibilityLiveRegion="polite">
+          <EmptyState title={tr("Врачи не найдены")} body={tr("Измените запрос.")} />
+        </View>
+      )}
     </View>
   );
 }
@@ -642,6 +729,12 @@ const styles = StyleSheet.create({
     minHeight: 36,
   },
   list: { gap: space.md },
+  clearSearch: {
+    minWidth: touch,
+    minHeight: touch,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   row: {
     flexDirection: "row",

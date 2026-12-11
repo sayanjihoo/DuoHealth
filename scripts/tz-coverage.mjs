@@ -31,7 +31,7 @@ const date = new Date().toLocaleString("ru-RU", { timeZone: "Asia/Almaty" });
 
 const summary = [
   "<!-- coverage:start -->",
-  `**Реализовано: ${implemented}%** · с действующим API MyDoc: ${live}% · пунктов в расчёте: ${counted}`,
+  `**Покрытие по оценке команды: ${implemented}%** · статус live: ${live}% · пунктов в расчёте: ${counted}`,
   "",
   `✅ live: ${counts.live} · 🟡 demo: ${counts.demo} · 🟠 частично: ${counts.partial} · ⬜ нет: ${counts.todo} · ➖ не требуется: ${counts.excluded} · пересчитано ${date} (Алматы)`,
   "<!-- coverage:end -->",

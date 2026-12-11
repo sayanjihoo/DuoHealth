@@ -2,11 +2,11 @@
 
 Единое мобильное приложение MyDoc для iOS и Android. Пациенты и врачи нескольких клиник работают с действующей МИС MyDoc через её существующий API, а новая клиника подключается без выпуска приложения. Проект команды **DuoTech** (Саян Нурланов, Адиль Курманбек) для MedTech Hackathon 2026.
 
-> 🚧 Идёт разработка, сдача — 13 декабря. **Покрытие ТЗ — 91%** ([матрица](docs/tz-coverage.md)), из них на действующем API MyDoc — 49%; остальное — на демо-провайдере там, где в API нет метода ([предложение методов](docs/api-gap-proposal.md)).
+> 🚧 Идёт разработка, сдача — 13 декабря. **Покрытие ТЗ — 91%** ([матрица](docs/tz-coverage.md)), 49% пунктов имеют статус live в матрице. Публичный стенд использует демо-данные ([предложение методов](docs/api-gap-proposal.md)).
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-**Сборка для проверки.** [Android (GitHub)](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-e25a081) · [Веб-стенд](https://mydocgateway-production.up.railway.app/) · [Отчёт](docs/moderation-report.md) · [Презентация](docs/demo/presentation.pdf). Открытый стенд использует демо-данные. Публичная ссылка Expo Go для iPhone ещё не подтверждена.
+**Сборка для проверки.** [Android (GitHub)](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-search) · [Веб-стенд](https://mydocgateway-production.up.railway.app/) · [Отчёт](docs/moderation-report.md) · [Презентация](docs/demo/presentation.pdf). Открытый стенд использует демо-данные. Публичная ссылка Expo Go для iPhone ещё не подтверждена.
 
 ## Что умеет
 

@@ -7,7 +7,7 @@ import os
 LAUNCH = {"args": ["--no-sandbox"], **({"executable_path": os.environ["CHROME_PATH"]} if os.environ.get("CHROME_PATH") else {})}
 """Walks the patient scenario in the web build and saves a screenshot per step."""
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 OUT = sys.argv[1]
 BASE = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8081"
@@ -25,6 +25,14 @@ def shot(page, name):
 
 def tap(page, text, exact=True, nth=0):
     page.get_by_text(text, exact=exact).locator("visible=true").nth(nth).click()
+
+
+def add_second_doctor(route):
+    response = route.fetch()
+    payload = response.json()
+    original = payload["doctors"][0]
+    payload["doctors"].append({**original, "id": 999999, "name": "Әлиева Дана", "position": "Кардиолог"})
+    route.fulfill(response=response, json=payload)
 
 
 with sync_playwright() as p:
@@ -53,7 +61,35 @@ with sync_playwright() as p:
         tap(page, "Центр")
         page.wait_for_timeout(2500)
         shot(page, "book-service")
-    page.locator("[role=button]:visible").filter(has_text="Консультация терапевта").first.click()
+    service_search = page.get_by_role("textbox", name="Поиск услуг")
+    therapist = page.get_by_role("button", name="Консультация терапевта", exact=False)
+    cardiology = page.get_by_role("button", name="Консультация кардиолога", exact=False)
+    expect(cardiology).to_be_visible()
+    service_search.fill("  ТЕРАПЕВТА, консультация  ")
+    expect(therapist).to_be_visible()
+    expect(cardiology).to_have_count(0)
+    tap(page, "Диагностика")
+    expect(page.get_by_text("Услуги не найдены", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Очистить поиск").click()
+    expect(page.get_by_role("button", name="УЗИ органов брюшной полости", exact=False)).to_be_visible()
+    tap(page, "Все")
+    expect(cardiology).to_be_visible()
+
+    doctors_route = "**/v1/patient/clinics/*/doctors?*"
+    page.route(doctors_route, add_second_doctor)
+    therapist.click()
+    doctor_search = page.get_by_role("textbox", name="Имя или специальность врача")
+    original_doctor = page.get_by_role("button", name="Ахметова Айгерим", exact=False)
+    second_doctor = page.get_by_role("button", name="Әлиева Дана", exact=False)
+    expect(second_doctor).to_be_visible()
+    doctor_search.fill("КАРДИОЛОГ әлиева")
+    expect(second_doctor).to_be_visible()
+    expect(original_doctor).to_have_count(0)
+    doctor_search.fill("неизвестный специалист")
+    expect(page.get_by_text("Врачи не найдены", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Очистить поиск").click()
+    expect(original_doctor).to_be_visible()
+    page.unroute(doctors_route, add_second_doctor)
     page.wait_for_timeout(2500)
     shot(page, "book-doctor")
     page.locator("[role=button]:visible").filter(has_text="Ахметова Айгерим").first.click()
@@ -93,7 +129,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(3000)
     shot(page, "visit")
 
-    page.get_by_text("Ещё", exact=True).last.click()
+    page.go_back()
+    page.get_by_text("Ещё", exact=True).locator("visible=true").last.click()
     page.wait_for_timeout(1500)
     page.get_by_text("Платежи и чеки", exact=True).last.click()
     page.wait_for_timeout(4000)
