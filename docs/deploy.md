@@ -254,8 +254,7 @@ cd ../gateway && WEB_DIST_DIR=../../.web-dist PUBLIC_URL=http://localhost:8080 p
 В описании решения продублируйте ссылки с подписями «Android (GitHub)» и «iOS (Expo Go)».
 На странице также доступны веб-демо, «Демо-МИС», аккаунты и документы.
 
-1. GitHub → репозиторий → Settings → Pages → Source: **Deploy from a branch**, Branch: `main`,
-   папка `/docs` → Save.
-2. Через минуту страница доступна: `https://sayanjihoo.github.io/DuoHealth/demo/`.
-3. Ссылки заполняются в одном месте — объект `LINKS` в конце `docs/demo/index.html` (APK, iPhone,
-   web, Демо-МИС, презентация). Пустая ссылка показывается как «Ссылка появится перед сдачей».
+Страница и PDF лежат в `docs/demo/`. В `index.html` уже указаны проверенные ссылки на GitHub
+и открытый стенд. После проверки Expo Go на iPhone замените карточку со статусом iOS на ссылку.
+При публикации в GitHub Pages укажите ветку с актуальными материалами и папку `/docs`.
+Адрес страницы после включения Pages — `https://sayanjihoo.github.io/DuoHealth/demo/`.

@@ -345,14 +345,13 @@
         <div class="eyebrow">MedTech Hackathon 2026 · кейс MyDoc · команда DuoTech</div>
         <h1>MyDoc Mobile</h1>
         <p class="lead">
-          Одно приложение для iOS и Android — для пациентов и врачей всех клиник MyDoc. Работает
-          поверх существующего API MyDoc; новая клиника подключается без выпуска приложения.
+          Мобильное приложение для пациентов и врачей нескольких клиник. Запись, расписание и
+          результат приёма можно проверить на открытом стенде DuoTech.
         </p>
         <div class="stat">
           <b id="coverage">91%</b
           ><span
-            >пунктов ТЗ реализовано · 49% — на действующем API, остальное — на демо-провайдере, где
-            в API нет метода</span
+            >пунктов ТЗ покрыто по матрице команды. Открытый стенд использует две демо-клиники.</span
           >
         </div>
       </div>
@@ -362,26 +361,36 @@
       <section aria-labelledby="try">
         <h2 id="try">Попробовать</h2>
         <div class="actions">
-          <a class="action" data-link="apk" style="--c: var(--alpha)" href="#">
-            <strong>Android (APK)</strong
-            ><small>APK по прямой ссылке. При установке разрешите «неизвестные источники».</small
-            ><span class="go">Скачать APK →</span>
+          <a
+            class="action"
+            style="--c: var(--alpha)"
+            href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-4f1d68f/DuoHealth-Android-0.1.0-4f1d68f-arm64.apk"
+          >
+            <strong>Android (GitHub)</strong
+            ><small>Установочный APK для Android 7 и новее, ARM64.</small
+            ><span class="go">Скачать APK</span>
           </a>
-          <a class="action" data-link="ios" style="--c: var(--beta)" href="#">
+          <div class="action" data-empty style="--c: var(--beta)">
             <strong>iOS (Expo Go)</strong
-            ><small>Откройте ссылку на iPhone с установленным Expo Go.</small
-            ><span class="go">Открыть →</span>
-          </a>
-          <a class="action" data-link="web" style="--c: var(--amber)" href="#">
+            ><small>Ожидает запуска публичного туннеля и проверки на iPhone.</small>
+          </div>
+          <a
+            class="action"
+            style="--c: var(--amber)"
+            href="https://mydocgateway-production.up.railway.app/"
+          >
             <strong>Web-версия</strong
-            ><small>Быстрая проверка в браузере — тот же код и тот же сервер.</small
-            ><span class="go">Открыть →</span>
+            ><small>Сценарии пациента и врача в браузере на демо-данных.</small
+            ><span class="go">Открыть</span>
           </a>
-          <a class="action" data-link="mis" style="--c: var(--blue)" href="#">
+          <a
+            class="action"
+            style="--c: var(--blue)"
+            href="https://mydocgateway-production.up.railway.app/demo-mis"
+          >
             <strong>Демо-МИС</strong
-            ><small
-              >Журнал записей и протоколов: видно, что изменения из приложения дошли до МИС.</small
-            ><span class="go">Открыть →</span>
+            ><small>Журнал записей и протоколов на демо-стенде.</small
+            ><span class="go">Открыть</span>
           </a>
         </div>
       </section>
@@ -466,13 +475,14 @@
       </section>
 
       <section aria-labelledby="what">
-        <h2 id="what">Что на настоящем API, а что — демо</h2>
+        <h2 id="what">Интеграция MyDoc и открытый стенд</h2>
         <div class="split">
           <div class="panel">
-            <h3><span class="dot" style="background: var(--ok)"></span>Действующий API MyDoc</h3>
+            <h3><span class="dot" style="background: var(--ok)"></span>Адаптер API MyDoc</h3>
+            <p>На открытом стенде эти сценарии используют демо-клиники.</p>
             <ul>
               <li>клиники и филиалы, поиск карточки по ИИН</li>
-              <li>услуги, врачи, свободное время, запись, перенос, отмена — без дублей</li>
+              <li>услуги, врачи, свободное время, запись, перенос и отмена</li>
               <li>мои записи, приёмы и протоколы, платежи и чеки по клиникам</li>
               <li>расписание врача, карточка и история пациента</li>
               <li>лента изменений → уведомления и <b>лист ожидания</b></li>
@@ -480,7 +490,7 @@
           </div>
           <div class="panel">
             <h3>
-              <span class="dot" style="background: var(--warn)"></span>Демо — в API нет метода
+              <span class="dot" style="background: var(--warn)"></span>Сценарии на демо-данных
             </h3>
             <ul>
               <li>вход пациента и врача (пароль, код в WhatsApp)</li>
@@ -489,8 +499,8 @@
               <li>онлайн-оплата Kaspi / WebKassa — не подключена</li>
             </ul>
             <p style="margin: 12px 0 0">
-              <a href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/api-gap-proposal.md"
-                >Контракт недостающих методов →</a
+              <a href="https://github.com/sayanjihoo/DuoHealth/blob/4f1d68f/docs/api-gap-proposal.md"
+                >Предложение по методам API</a
               >
             </p>
           </div>
@@ -500,32 +510,38 @@
       <section aria-labelledby="docs">
         <h2 id="docs">Код и документы</h2>
         <div class="actions">
-          <a class="action" href="https://github.com/sayanjihoo/DuoHealth"
-            ><strong>Репозиторий</strong><small>README: запуск, архитектура, аккаунты.</small
-            ><span class="go">GitHub →</span></a
+          <a class="action" href="https://github.com/sayanjihoo/DuoHealth/tree/4f1d68f"
+            ><strong>Исходный код APK</strong><small>Запуск, архитектура и аккаунты.</small
+            ><span class="go">GitHub</span></a
           >
           <a
             class="action"
-            href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/tz-coverage.md"
-            ><strong>Покрытие ТЗ</strong><small>Каждый пункт ТЗ: статус, где реализовано.</small
-            ><span class="go">Открыть →</span></a
+            href="https://github.com/sayanjihoo/DuoHealth/blob/4f1d68f/docs/tz-coverage.md"
+            ><strong>Покрытие ТЗ</strong><small>Статусы и ссылки на реализацию.</small
+            ><span class="go">Открыть</span></a
           >
           <a
             class="action"
-            href="https://github.com/sayanjihoo/DuoHealth/blob/main/docs/limitations.md"
-            ><strong>Ограничения</strong><small>Что упрощено, что согласовать с заказчиком.</small
-            ><span class="go">Открыть →</span></a
+            href="https://github.com/sayanjihoo/DuoHealth/blob/4f1d68f/docs/limitations.md"
+            ><strong>Ограничения</strong><small>Состояние интеграции и условия пилота.</small
+            ><span class="go">Открыть</span></a
           >
-          <a class="action" data-link="presentation" href="#"
+          <a class="action" href="presentation.pdf"
             ><strong>Презентация</strong><small>Решение, архитектура, план пилота.</small
-            ><span class="go">Открыть →</span></a
+            ><span class="go">Открыть PDF</span></a
+          >
+          <a
+            class="action"
+            href="https://github.com/sayanjihoo/DuoHealth/blob/codex/mobile-notification-compat/docs/moderation-report.md"
+            ><strong>Отчёт о готовности</strong><small>Пройденные проверки и статус стендов.</small
+            ><span class="go">Открыть</span></a
           >
         </div>
       </section>
 
       <p class="note">
-        Демо-сервер хранит данные в памяти. Если что-то не открывается — напишите команде в
-        Telegram, ссылки проверены перед сдачей.
+        В демонстрационных сценариях используйте вымышленные данные. Для самостоятельной проверки
+        на iPhone потребуется отдельная ссылка Expo Go.
       </p>
     </main>
 
@@ -534,26 +550,6 @@
     </footer>
 
     <script>
-      // ← Команда: вставьте ссылки перед сдачей. Пустая ссылка показывается как «скоро».
-      const LINKS = {
-        apk: "", // ссылка на APK (EAS или GitHub Releases)
-        ios: "", // ссылка Expo Go из npx expo start --go --tunnel
-        web: "", // https://<адрес шлюза>/
-        mis: "", // https://<адрес шлюза>/demo-mis
-        presentation: "", // ссылка на презентацию
-      };
-      for (const el of document.querySelectorAll("[data-link]")) {
-        const url = LINKS[el.dataset.link];
-        if (url) {
-          el.href = url;
-          el.target = "_blank";
-          el.rel = "noopener";
-        } else {
-          el.setAttribute("data-empty", "");
-          el.removeAttribute("href");
-          el.querySelector(".go").textContent = "Ссылка появится перед сдачей";
-        }
-      }
       for (const b of document.querySelectorAll("button.copy")) {
         b.addEventListener("click", async () => {
           try {
