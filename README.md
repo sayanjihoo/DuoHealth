@@ -6,7 +6,7 @@
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-**Сборка для проверки.** [Android (GitHub)](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-record-labs) · [iOS (Expo Go)](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json) · [Веб-стенд](https://mydocgateway-production.up.railway.app/) · [Отчёт](docs/moderation-report.md) · [Презентация](docs/demo/presentation.pdf). Открытый стенд использует демо-данные. Манифест и все ресурсы Expo Go проверены по публичному HTTPS. Запуск на физическом iPhone ещё не проверен.
+**Сборка для проверки.** [Android (GitHub)](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-assistant-quality) · [iOS (Expo Go)](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json) · [Веб-стенд](https://mydocgateway-production.up.railway.app/) · [Отчёт](docs/moderation-report.md) · [Презентация](docs/demo/presentation.pdf). Открытый стенд использует демо-данные. Манифест и все ресурсы Expo Go проверены по публичному HTTPS. Запуск на физическом iPhone ещё не проверен.
 
 ## Что умеет
 
