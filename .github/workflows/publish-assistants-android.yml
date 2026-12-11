@@ -15,7 +15,7 @@ jobs:
       RELEASE_TAG: android-preview-0.1.0-assistant
       APK: DuoHealth-Android-0.1.0-assistant-arm64.apk
       SHA256: 898f8ccdcd9b9f0d0500b9e4ac8aeb8b7c42edb71111721efed46bde53997e00
-      APK_BLOBS: |
+      APK_BLOBS: |-
         99bf12d2d3771c5090b795c290943edad165f7d5
         dc07724a84c0a87cab73615b3c1719e3901cd358
         9234afa055ec07b28e64463b297e6042d4784240
