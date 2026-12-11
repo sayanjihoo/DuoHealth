@@ -1,0 +1,303 @@
+import { useRef, useState, type ComponentRef } from "react";
+import { StyleSheet, View, type ScrollView } from "react-native";
+import { useRouter } from "expo-router";
+import {
+  LAB_CHAT_MAX_CONTEXT,
+  LAB_CHAT_MAX_INPUT,
+  LabChatResponseSchema,
+  groundLabChat,
+  parseLabChat,
+  type LabChatRequest,
+  type LabChatResponse,
+  type LabExampleId,
+  type LabFact,
+} from "@mydoc/shared";
+import { N_, tr } from "@/i18n/tr";
+import { api } from "@/lib/api";
+import { useOffline } from "@/lib/network";
+import { colors, radius, space } from "@/theme/tokens";
+import { AppText } from "./AppText";
+import { Button } from "./Button";
+import { Field } from "./Field";
+import { Card, StatusChip } from "./Pieces";
+import { Screen } from "./Screen";
+import { EXAMPLES, LabFactCard, MARKERS, QUESTIONS } from "./labContent";
+
+const STARTERS = [
+  N_("Что в моём бланке ниже интервала?"),
+  N_("Почему сравнение недоступно?"),
+  N_("Что спросить у врача по этому бланку?"),
+];
+
+type Turn = {
+  id: number;
+  text: string;
+  request: LabChatRequest;
+  reply?: LabChatResponse;
+};
+
+type Props = {
+  example: LabExampleId;
+  locale: LabChatRequest["locale"];
+  facts: readonly LabFact[];
+  onClose: () => void;
+};
+
+export function LabChat({ example, locale, facts, onClose }: Props) {
+  const router = useRouter();
+  const offline = useOffline();
+  const [draft, setDraft] = useState("");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [pending, setPending] = useState(false);
+  const locked = useRef(false);
+  const nextId = useRef(0);
+  const historyView = useRef<ComponentRef<typeof ScrollView>>(null);
+  const followEnd = useRef(true);
+
+  function writeReply(id: number, reply: LabChatResponse) {
+    setTurns((existing) => existing.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
+  }
+
+  async function answer(turn: Turn) {
+    if (locked.current) return;
+    const local = groundLabChat(turn.request, facts);
+    const { topic } = local.intent;
+    if (topic === "clinical" || topic === "clarify") {
+      writeReply(turn.id, local);
+      return;
+    }
+    if (offline) {
+      writeReply(turn.id, { ...local, provider: "fallback" });
+      return;
+    }
+
+    locked.current = true;
+    setPending(true);
+    try {
+      const reply = await api("/v1/patient/assistant/lab-chat", {
+        method: "POST",
+        body: turn.request,
+        schema: LabChatResponseSchema,
+      });
+      writeReply(turn.id, reply);
+    } catch {
+      writeReply(turn.id, { ...local, provider: "fallback" });
+    } finally {
+      locked.current = false;
+      setPending(false);
+    }
+  }
+
+  function send(text: string) {
+    const message = text.trim().slice(0, LAB_CHAT_MAX_INPUT);
+    if (locked.current || !message) return;
+    const history = turns
+      .flatMap(({ reply }) => (reply ? [reply.intent] : []))
+      .slice(-LAB_CHAT_MAX_CONTEXT);
+    const turn = {
+      id: nextId.current++,
+      text: message,
+      request: { example, locale, current: parseLabChat(message), history },
+    };
+    followEnd.current = true;
+    setDraft("");
+    setTurns((existing) => [...existing, turn]);
+    void answer(turn);
+  }
+
+  return (
+    <Screen
+      topInset={false}
+      scrollRef={historyView}
+      scrollEvents={{
+        scrollEventThrottle: 32,
+        onScroll: ({ nativeEvent }) => {
+          const { contentSize, contentOffset, layoutMeasurement } = nativeEvent;
+          followEnd.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 64;
+        },
+        onContentSizeChange: () => {
+          if (followEnd.current) historyView.current?.scrollToEnd({ animated: false });
+        },
+      }}
+      footer={
+        <View style={styles.composer}>
+          <Field
+            label={tr("Ваш вопрос")}
+            placeholder={tr("Спросите о показателе")}
+            multiline
+            maxLength={LAB_CHAT_MAX_INPUT}
+            value={draft}
+            onChangeText={setDraft}
+            autoComplete="off"
+            style={styles.input}
+          />
+          <Button
+            title={tr("Отправить")}
+            loading={pending}
+            disabled={!draft.trim()}
+            onPress={() => send(draft)}
+          />
+        </View>
+      }
+    >
+      <View style={styles.heading}>
+        <Button variant="quiet" title={tr("К учебному бланку")} onPress={onClose} />
+        <StatusChip label={tr("Учебный пример · вымышленные данные")} tone="info" />
+        <AppText variant="title2">{tr(EXAMPLES[example])}</AppText>
+      </View>
+      {turns.length === 0 ? (
+        <View style={styles.heading}>
+          <AppText tone="muted">
+            {tr("Задайте вопрос об учебном бланке. Можно уточнять ответ в следующем сообщении.")}
+          </AppText>
+          {STARTERS.map((starter) => (
+            <Button
+              key={starter}
+              title={tr(starter)}
+              variant="secondary"
+              onPress={() => send(tr(starter))}
+            />
+          ))}
+        </View>
+      ) : null}
+      {turns.map((turn, index) => (
+        <View key={turn.id} style={styles.thread}>
+          <View style={styles.user}>
+            <AppText variant="caption" tone="primary">
+              {tr("Вы")}
+            </AppText>
+            <AppText>{turn.text}</AppText>
+          </View>
+          {turn.reply ? (
+            <ChatReply
+              reply={turn.reply}
+              retry={
+                index === turns.length - 1 && !pending && turn.reply.provider === "fallback"
+                  ? () => void answer(turn)
+                  : undefined
+              }
+              book={() => router.push("/book")}
+            />
+          ) : (
+            <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
+              {tr("Готовится ответ…")}
+            </AppText>
+          )}
+        </View>
+      ))}
+    </Screen>
+  );
+}
+
+function describeReply(reply: LabChatResponse): string {
+  const { intent, rows } = reply;
+  const marker = intent.marker ? MARKERS[intent.marker] : null;
+  switch (intent.topic) {
+    case "clarify":
+      return tr(
+        "Что хотите уточнить: название показателя, сравнение с интервалом или вопросы врачу?",
+      );
+    case "clinical":
+      return tr(
+        "Диагноз и решение о лечении требуют оценки врача. Можно подготовить вопросы и выбрать время приёма.",
+      );
+    case "iron-cause":
+      return tr(
+        "По одному показателю нельзя установить причину изменения. Спросите врача, какие другие результаты помогут разобраться.",
+      );
+    case "visit":
+      return tr(
+        "Возьмите этот бланк и прошлые результаты, если они есть. Вот что можно обсудить с врачом.",
+      );
+    case "compare":
+      return marker && !rows.length
+        ? tr("В этом учебном бланке нет показателя «{{marker}}».", { marker: tr(marker.name) })
+        : tr(
+            "Сравнение использует единицы и интервал именно этого бланка. Если сравнение невозможно, под показателем указана причина.",
+          );
+    case "presence":
+    case "explain":
+      if (!marker) return tr("Уточните, пожалуйста, название показателя.");
+      if (!rows.length) {
+        return tr("В этом учебном бланке нет показателя «{{marker}}».", {
+          marker: tr(marker.name),
+        });
+      }
+      return tr(intent.detail || intent.topic === "presence" ? marker.context : marker.short);
+    case "results":
+      if (rows.length) return tr("Вот подходящие показатели из учебного бланка.");
+      if (marker) {
+        return tr(
+          "Для показателя «{{marker}}» в этом бланке нет результата, подходящего под запрос.",
+          {
+            marker: tr(marker.name),
+          },
+        );
+      }
+      return tr("В этом учебном бланке нет показателей, подходящих под запрос.");
+  }
+}
+
+function ChatReply({
+  reply,
+  retry,
+  book,
+}: {
+  reply: LabChatResponse;
+  retry: (() => void) | undefined;
+  book: () => void;
+}) {
+  const generated = reply.mode === "model" && reply.provider === "used" && reply.guidance;
+  const showVisit = reply.intent.topic === "visit";
+  return (
+    <>
+      <Card>
+        <StatusChip
+          tone="info"
+          label={generated ? tr("С использованием ИИ") : tr("Локальный режим")}
+        />
+        <AppText accessibilityLiveRegion="polite">{describeReply(reply)}</AppText>
+        {generated ? <AppText variant="bodyStrong">{generated}</AppText> : null}
+        {showVisit ? (
+          <>
+            <AppText>{tr(QUESTIONS.context)}</AppText>
+            <AppText>{tr(QUESTIONS.repeat)}</AppText>
+          </>
+        ) : null}
+        {reply.provider === "fallback" ? (
+          <AppText variant="caption" tone="muted">
+            {tr("Сейчас доступно готовое пояснение.")}
+          </AppText>
+        ) : null}
+        {retry ? <Button variant="secondary" title={tr("Повторить")} onPress={retry} /> : null}
+        {showVisit || reply.intent.topic === "clinical" ? (
+          <Button title={tr("Подобрать время")} onPress={book} />
+        ) : null}
+      </Card>
+      {reply.rows.map((row) => (
+        <LabFactCard key={row.marker} row={row} />
+      ))}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { gap: space.sm },
+  thread: { gap: space.sm },
+  user: {
+    alignSelf: "flex-end",
+    maxWidth: "90%",
+    backgroundColor: colors.primarySoft,
+    padding: space.md,
+    borderRadius: radius.lg,
+    gap: space.xs,
+  },
+  composer: {
+    backgroundColor: colors.paper,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+    padding: space.md,
+    gap: space.sm,
+  },
+  input: { maxHeight: 120, textAlignVertical: "top" },
+});

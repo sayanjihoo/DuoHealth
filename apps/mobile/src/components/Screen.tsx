@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
   RefreshControl,
   ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   View,
 } from "react-native";
@@ -15,6 +16,10 @@ interface ScreenProps {
   children: ReactNode;
   /** Rendered above the scroll area, edge to edge (e.g. the clinic ribbon). */
   header?: ReactNode;
+  /** Stays above the keyboard and outside the scroll area. */
+  footer?: ReactNode;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  scrollEvents?: Pick<ScrollViewProps, "onContentSizeChange" | "onScroll" | "scrollEventThrottle">;
   scroll?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -25,6 +30,9 @@ interface ScreenProps {
 export function Screen({
   children,
   header,
+  footer,
+  scrollRef,
+  scrollEvents,
   scroll = true,
   refreshing,
   onRefresh,
@@ -42,8 +50,10 @@ export function Screen({
       >
         {scroll ? (
           <ScrollView
+            ref={scrollRef}
+            {...scrollEvents}
             style={styles.flex}
-            contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
+            contentContainerStyle={{ paddingBottom: footer ? space.lg : insets.bottom + space.xl }}
             keyboardShouldPersistTaps="handled"
             refreshControl={
               onRefresh ? (
@@ -60,6 +70,7 @@ export function Screen({
         ) : (
           content
         )}
+        {footer ? <View style={{ paddingBottom: insets.bottom }}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </View>
   );

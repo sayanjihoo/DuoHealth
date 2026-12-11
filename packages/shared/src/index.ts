@@ -10,6 +10,7 @@ export * from "./api/assistant";
 export * from "./bookingAssistant";
 export * from "./bookingAssistantPlaces";
 export * from "./demoLabExamples";
+export * from "./labChat";
 export * from "./api/me";
 export * from "./api/clinics";
 export * from "./api/meta";

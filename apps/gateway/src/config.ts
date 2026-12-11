@@ -19,6 +19,7 @@ const EnvSchema = z.object({
 
   ASSISTANT_OPENAI_API_KEY: z.string().optional(),
   ASSISTANT_OPENAI_MODEL: z.string().default("gpt-4o-mini"),
+  ASSISTANT_LAB_CHAT_ENABLED: bool,
   AUTH_PROVIDER: z.enum(["demo", "mydoc"]).default("demo"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).default(900),
@@ -83,6 +84,7 @@ export interface GatewayConfig {
   logLevel: Env["LOG_LEVEL"];
   corsOrigins: string[];
   assistantModel?: AssistantModelConfig;
+  labChatEnabled: boolean;
   authProvider: Env["AUTH_PROVIDER"];
   jwtSecret: string;
   accessTokenTtlSec: number;
@@ -148,6 +150,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
           },
         }
       : {}),
+    labChatEnabled: env.ASSISTANT_LAB_CHAT_ENABLED && env.AUTH_PROVIDER === "demo",
     authProvider: env.AUTH_PROVIDER,
     jwtSecret: env.JWT_SECRET,
     accessTokenTtlSec: env.ACCESS_TOKEN_TTL_SEC,

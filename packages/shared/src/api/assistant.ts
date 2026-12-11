@@ -25,6 +25,8 @@ export const BookingExampleResponseSchema = z.object({
 export const LabExampleIdSchema = z.enum(["blood-count", "iron-panel", "unit-check"]);
 export type LabExampleId = z.infer<typeof LabExampleIdSchema>;
 export const LabMarkerSchema = z.enum(["hemoglobin", "leukocytes", "ferritin", "iron"]);
+export type LabMarker = z.infer<typeof LabMarkerSchema>;
+export const LabStatusSchema = z.enum(["within", "above", "below", "unavailable"]);
 export const LabComparisonReasonSchema = z.enum([
   "missing-reference",
   "unit-mismatch",
@@ -39,18 +41,57 @@ export const LabExampleRequestSchema = z.strictObject({
   locale: AssistantLocaleSchema,
 });
 
+export const LabFactSchema = z.object({
+  marker: LabMarkerSchema,
+  value: z.number(),
+  unit: z.string(),
+  reference: z.object({ min: z.number(), max: z.number(), unit: z.string() }).nullable(),
+  status: LabStatusSchema,
+  reason: LabComparisonReasonSchema.nullable().optional(),
+});
+export type LabFact = z.infer<typeof LabFactSchema>;
+
 export const LabExampleResponseSchema = z.object({
   mode: ModeSchema,
-  rows: z.array(
-    z.object({
-      marker: LabMarkerSchema,
-      value: z.number(),
-      unit: z.string(),
-      reference: z.object({ min: z.number(), max: z.number(), unit: z.string() }).nullable(),
-      status: z.enum(["within", "above", "below", "unavailable"]),
-      reason: LabComparisonReasonSchema.nullable().optional(),
-      wording: z.enum(["short", "context"]),
-    }),
-  ),
+  chatAvailable: z.literal(true).optional(),
+  rows: z.array(LabFactSchema.extend({ wording: z.enum(["short", "context"]) })),
   questions: z.array(LabQuestionSchema).min(2).max(3),
 });
+
+export const LAB_CHAT_MAX_INPUT = 360;
+export const LAB_CHAT_MAX_CONTEXT = 4;
+
+// No free-text field can cross the model boundary, including in previous turns.
+export const LabChatIntentSchema = z.strictObject({
+  topic: z.enum([
+    "results",
+    "explain",
+    "presence",
+    "iron-cause",
+    "compare",
+    "visit",
+    "clinical",
+    "clarify",
+  ]),
+  marker: LabMarkerSchema.nullable(),
+  filter: LabStatusSchema.nullable(),
+  detail: z.boolean(),
+});
+export type LabChatIntent = z.infer<typeof LabChatIntentSchema>;
+
+export const LabChatRequestSchema = z.strictObject({
+  example: LabExampleIdSchema,
+  locale: AssistantLocaleSchema,
+  current: LabChatIntentSchema,
+  history: z.array(LabChatIntentSchema).max(LAB_CHAT_MAX_CONTEXT),
+});
+export type LabChatRequest = z.infer<typeof LabChatRequestSchema>;
+
+export const LabChatResponseSchema = z.object({
+  mode: ModeSchema,
+  provider: z.enum(["used", "unconfigured", "fallback", "skipped"]),
+  intent: LabChatIntentSchema,
+  rows: z.array(LabFactSchema).max(4),
+  guidance: z.string().max(200).nullable(),
+});
+export type LabChatResponse = z.infer<typeof LabChatResponseSchema>;

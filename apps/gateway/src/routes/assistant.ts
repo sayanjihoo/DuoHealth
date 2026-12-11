@@ -2,18 +2,23 @@ import type { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import {
+  AppError,
   BookingExampleIntentSchema,
   BookingExampleRequestSchema,
   BookingExampleResponseSchema,
+  LabChatRequestSchema,
+  LabChatResponseSchema,
   LabExampleRequestSchema,
   LabExampleResponseSchema,
 } from "@mydoc/shared";
 import { bookingExamples, checkedLabExample, LabEditorialSchema } from "../assistant/examples";
+import { labChat } from "../assistant/labChat";
 import { exampleCompletion, type AssistantModelConfig } from "../assistant/model";
 import { requireRole } from "../http/context";
 
 export function registerAssistantRoutes(
   app: FastifyInstance,
+  labChatEnabled: boolean,
   model: AssistantModelConfig | undefined,
   fetchModel?: typeof fetch,
 ): void {
@@ -85,6 +90,7 @@ export function registerAssistantRoutes(
         (!lacksComparison || editorial.questions.includes("context"));
       return {
         mode: valid ? ("model" as const) : ("local" as const),
+        ...(labChatEnabled ? { chatAvailable: true as const } : {}),
         rows: rows.map((row) => ({
           ...row,
           wording:
@@ -97,6 +103,30 @@ export function registerAssistantRoutes(
             ? ["units", "context"]
             : ["context", "previous", "repeat"],
       };
+    },
+  );
+
+  r.post(
+    "/v1/patient/assistant/lab-chat",
+    {
+      bodyLimit: 2048,
+      config: {
+        rateLimit: {
+          max: 8,
+          timeWindow: "1 minute",
+          keyGenerator: (req) => req.auth?.user.id ?? req.ip,
+        },
+      },
+      schema: {
+        security,
+        body: LabChatRequestSchema,
+        response: { 200: LabChatResponseSchema },
+      },
+    },
+    async (req) => {
+      requireRole(req, "patient");
+      if (!labChatEnabled) throw new AppError("NOT_FOUND");
+      return labChat(req.body, model, fetchModel);
     },
   );
 }

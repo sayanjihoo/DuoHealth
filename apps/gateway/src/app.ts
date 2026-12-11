@@ -197,7 +197,12 @@ export async function buildGateway(
     registerMeRoutes(secured, deps);
     registerClinicRoutes(secured, deps);
     registerPatientRoutes(secured, deps);
-    registerAssistantRoutes(secured, config.assistantModel, options.assistantFetch);
+    registerAssistantRoutes(
+      secured,
+      config.labChatEnabled,
+      config.assistantModel,
+      options.assistantFetch,
+    );
     registerDoctorRoutes(secured, deps);
     registerInboxRoutes(secured, deps);
     registerNotificationRoutes(secured, deps);
