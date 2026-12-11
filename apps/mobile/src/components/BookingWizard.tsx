@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Appointment, BookingDoctor, BookingService, Branch, Clinic } from "@mydoc/shared";
@@ -30,6 +30,14 @@ import { WaitlistJoin } from "./WaitlistJoin";
 import { N_, tr } from "@/i18n/tr";
 import { awaitingData } from "@/lib/queryState";
 
+export type BookingSelection = {
+  branch: Branch;
+  service: BookingService;
+  doctor: BookingDoctor;
+  day: string;
+  time: string;
+};
+
 type Step = "branch" | "service" | "doctor" | "time" | "confirm" | "done";
 const ORDER: Step[] = ["branch", "service", "doctor", "time", "confirm"];
 const TITLES: Record<Step, string> = {
@@ -52,6 +60,7 @@ const BACK_TO_TIME = new Set(["SLOT_TAKEN", "NO_WINDOW"]);
 export function BookingWizard({
   clinic,
   initialBranchId,
+  selection,
   accent,
   hasCard,
   canLinkCard = true,
@@ -62,6 +71,7 @@ export function BookingWizard({
 }: {
   clinic: Clinic;
   initialBranchId: number | null;
+  selection?: BookingSelection;
   accent: string | undefined;
   /** The patient already has a card in this clinic: ordinary booking by the card. */
   hasCard: boolean;
@@ -75,12 +85,12 @@ export function BookingWizard({
   mineTitle?: string;
 }) {
   const scope = useContext(BookingScope);
-  const [branch, setBranch] = useState<Branch | null>(null);
-  const [service, setService] = useState<BookingService | null>(null);
-  const [doctor, setDoctor] = useState<BookingDoctor | null>(null);
-  const [day, setDay] = useState<string | null>(null);
-  const [time, setTime] = useState<string | null>(null);
-  const [step, setStep] = useState<Step>("service");
+  const [branch, setBranch] = useState<Branch | null>(selection?.branch ?? null);
+  const [service, setService] = useState<BookingService | null>(selection?.service ?? null);
+  const [doctor, setDoctor] = useState<BookingDoctor | null>(selection?.doctor ?? null);
+  const [day, setDay] = useState<string | null>(selection?.day ?? null);
+  const [time, setTime] = useState<string | null>(selection?.time ?? null);
+  const [step, setStep] = useState<Step>(selection ? "confirm" : "service");
   const [notice, setNotice] = useState<string | null>(null);
   const [key, setKey] = useState(newIdempotencyKey);
   const [booked, setBooked] = useState<{ appointment: Appointment; linked: boolean } | null>(null);
@@ -103,7 +113,9 @@ export function BookingWizard({
   }, [clinicId, initialBranchId]);
 
   // A new clinic or branch starts the wizard over: data of clinics never mix.
-  useEffect(reset, [reset]);
+  useEffect(() => {
+    if (!selection) reset();
+  }, [reset, selection]);
 
   const back = () => {
     setNotice(null);
@@ -532,6 +544,10 @@ function ConfirmStep(props: {
   const first = useFirstAppointment(clinicId, props.idempotencyKey);
   const mutation = hasCard ? byCard : first;
   const error = mutation.error;
+  const submitting = useRef(false);
+  const onSettled = () => {
+    submitting.current = false;
+  };
   const [draft, setDraft] = useState<NewPatientDraft>(EMPTY_PATIENT);
   const [errors, setErrors] = useState<Partial<Record<keyof NewPatientDraft, string>>>({});
 
@@ -541,10 +557,13 @@ function ConfirmStep(props: {
   };
 
   const submit = () => {
+    if (submitting.current) return;
     if (hasCard) {
+      submitting.current = true;
       byCard.mutate(visit, {
         onSuccess: (res) => props.onBooked({ appointment: res.appointment, linked: true }),
         onError,
+        onSettled,
       });
       return;
     }
@@ -554,7 +573,11 @@ function ConfirmStep(props: {
       return;
     }
     setErrors({});
-    first.mutate({ ...visit, patient: checked.patient }, { onSuccess: props.onBooked, onError });
+    submitting.current = true;
+    first.mutate(
+      { ...visit, patient: checked.patient },
+      { onSuccess: props.onBooked, onError, onSettled },
+    );
   };
 
   return (

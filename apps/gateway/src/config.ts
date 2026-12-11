@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import type { AssistantModelConfig } from "./assistant/model";
 import { clinicsFromEnv } from "./clinics/env";
 import type { NewClinic } from "./clinics/onboarding";
 
@@ -16,6 +17,8 @@ const EnvSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   CORS_ORIGINS: z.string().default(""),
 
+  ASSISTANT_OPENAI_API_KEY: z.string().optional(),
+  ASSISTANT_OPENAI_MODEL: z.string().default("gpt-4o-mini"),
   AUTH_PROVIDER: z.enum(["demo", "mydoc"]).default("demo"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).default(900),
@@ -79,6 +82,7 @@ export interface GatewayConfig {
   port: number;
   logLevel: Env["LOG_LEVEL"];
   corsOrigins: string[];
+  assistantModel?: AssistantModelConfig;
   authProvider: Env["AUTH_PROVIDER"];
   jwtSecret: string;
   accessTokenTtlSec: number;
@@ -136,6 +140,14 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     corsOrigins: env.CORS_ORIGINS.split(",")
       .map((s) => s.trim())
       .filter(Boolean),
+    ...(env.ASSISTANT_OPENAI_API_KEY
+      ? {
+          assistantModel: {
+            apiKey: env.ASSISTANT_OPENAI_API_KEY,
+            model: env.ASSISTANT_OPENAI_MODEL,
+          },
+        }
+      : {}),
     authProvider: env.AUTH_PROVIDER,
     jwtSecret: env.JWT_SECRET,
     accessTokenTtlSec: env.ACCESS_TOKEN_TTL_SEC,

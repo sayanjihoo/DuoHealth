@@ -113,6 +113,25 @@ export function useBookingDoctors(
   });
 }
 
+export function loadAvailability(
+  base: string,
+  auth: boolean,
+  params: {
+    clinicId: string | null;
+    branchId: number | null;
+    serviceIds: number[];
+    doctorId: number | null;
+    date: string | null;
+  },
+) {
+  const { clinicId, branchId, doctorId, date } = params;
+  const csv = params.serviceIds.join(",");
+  return api(
+    `${base}/clinics/${clinicId}/availability?branchId=${branchId}&serviceIds=${csv}&doctorId=${doctorId}${date ? `&date=${date}` : ""}`,
+    { auth, schema: AvailabilityResponseSchema },
+  );
+}
+
 export function useAvailability(params: {
   clinicId: string | null;
   branchId: number | null;
@@ -126,11 +145,7 @@ export function useAvailability(params: {
   const csv = params.serviceIds.join(",");
   return useQuery({
     queryKey: patientKeys.availability(u, clinicId ?? "-", branchId ?? 0, csv, doctorId ?? 0, date),
-    queryFn: () =>
-      api(
-        `${base}/clinics/${clinicId}/availability?branchId=${branchId}&serviceIds=${csv}&doctorId=${doctorId}${date ? `&date=${date}` : ""}`,
-        { auth, schema: AvailabilityResponseSchema },
-      ),
+    queryFn: () => loadAvailability(base, auth, params),
     enabled: Boolean(clinicId && branchId && csv && doctorId),
     // Free time changes fast: always ask again when the screen comes back.
     staleTime: 15_000,

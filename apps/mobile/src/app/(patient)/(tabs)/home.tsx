@@ -96,6 +96,11 @@ export default function PatientHome() {
           />
         ) : null}
         <Button title={t("patient.book")} onPress={() => router.push("/book")} />
+        <Button
+          variant="secondary"
+          title={tr("Подобрать время")}
+          onPress={() => router.push("/booking-assistant")}
+        />
       </View>
 
       <ListGroup>
@@ -114,6 +119,11 @@ export default function PatientHome() {
           title={t("patient.tabs.records")}
           detail={tr("Приёмы и заключения врачей")}
           onPress={() => router.push("/records")}
+        />
+        <ListRow
+          title={tr("Пояснить анализ")}
+          detail={tr("Учебные примеры без медицинских данных")}
+          onPress={() => router.push("/lab-assistant")}
         />
         <ListRow
           title={t("profile.payments")}

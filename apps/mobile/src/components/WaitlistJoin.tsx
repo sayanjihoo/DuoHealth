@@ -21,6 +21,7 @@ export function WaitlistJoin(props: {
   appointmentId?: number;
   /** day of the visit to move — the end of the waiting period */
   appointmentDay?: string;
+  dateRange?: { from: string; to: string };
 }) {
   const join = useJoinWaitlist();
   const list = useWaitlist();
@@ -73,7 +74,12 @@ export function WaitlistJoin(props: {
         hint={
           props.appointmentId
             ? tr("Сообщим, если у врача освободится более раннее время")
-            : tr("Сообщим, если освободится время в ближайшие {{WAIT_DAYS}} дней", { WAIT_DAYS })
+            : props.dateRange
+              ? tr("Сообщим, если освободится время с {{from}} по {{to}}", {
+                  from: formatDay(props.dateRange.from),
+                  to: formatDay(props.dateRange.to),
+                })
+              : tr("Сообщим, если освободится время в ближайшие {{WAIT_DAYS}} дней", { WAIT_DAYS })
         }
         variant="secondary"
         loading={join.isPending}
@@ -83,8 +89,9 @@ export function WaitlistJoin(props: {
             branchId: props.branchId,
             doctorId: props.doctorId,
             serviceIds: props.serviceIds,
-            dateFrom: today,
-            dateTo: props.appointmentDay ?? addDaysToMyDocDate(today, WAIT_DAYS),
+            dateFrom: props.dateRange?.from ?? today,
+            dateTo:
+              props.appointmentDay ?? props.dateRange?.to ?? addDaysToMyDocDate(today, WAIT_DAYS),
             ...(props.appointmentId ? { appointmentId: props.appointmentId } : {}),
           })
         }

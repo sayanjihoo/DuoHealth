@@ -57,6 +57,7 @@ export function testConfig(overrides: Record<string, string> = {}) {
 export async function createHarness(
   options: {
     wrapFetch?: (f: typeof fetch) => typeof fetch;
+    assistantFetch?: typeof fetch;
     config?: Record<string, string>;
     /** Gateway clock (the mock keeps the real one) */
     now?: () => number;
@@ -74,6 +75,7 @@ export async function createHarness(
     ...(pgStorage ? { storage: pgStorage } : {}),
     config,
     mydocFetch,
+    ...(options.assistantFetch ? { assistantFetch: options.assistantFetch } : {}),
     pushSender: push,
     logger: false,
     ...(options.now ? { now: options.now } : {}),

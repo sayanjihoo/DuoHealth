@@ -20,6 +20,8 @@ export default function PatientStack() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="book" options={{ title: tr("Запись к врачу") }} />
+      <Stack.Screen name="booking-assistant" options={{ title: tr("Подобрать время") }} />
+      <Stack.Screen name="lab-assistant" options={{ title: tr("Пояснить анализ") }} />
       <Stack.Screen name="appointment/[clinicId]/[id]" options={{ title: tr("Запись") }} />
       <Stack.Screen name="reschedule/[clinicId]/[id]" options={{ title: tr("Перенос записи") }} />
       <Stack.Screen name="visit/[clinicId]/[id]" options={{ title: tr("Приём") }} />
