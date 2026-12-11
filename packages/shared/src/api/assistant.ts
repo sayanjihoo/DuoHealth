@@ -54,12 +54,27 @@ export type LabFact = z.infer<typeof LabFactSchema>;
 export const LabExampleResponseSchema = z.object({
   mode: ModeSchema,
   chatAvailable: z.literal(true).optional(),
+  labModelPreview: z.literal(true).optional(),
   rows: z.array(LabFactSchema.extend({ wording: z.enum(["short", "context"]) })),
   questions: z.array(LabQuestionSchema).min(2).max(3),
 });
 
 export const LAB_CHAT_MAX_INPUT = 360;
 export const LAB_CHAT_MAX_CONTEXT = 4;
+
+export const LabQuestionCueSchema = z.enum([
+  "ferritin",
+  "iron-food",
+  "vitamin-c",
+  "coffee",
+  "exercise",
+  "fasting",
+  "repeat",
+  "trend",
+  "reference",
+  "urgency",
+]);
+export type LabQuestionCue = z.infer<typeof LabQuestionCueSchema>;
 
 // No free-text field can cross the model boundary, including in previous turns.
 export const LabChatIntentSchema = z.strictObject({
@@ -81,6 +96,7 @@ export const LabChatIntentSchema = z.strictObject({
   marker: LabMarkerSchema.nullable(),
   filter: LabStatusSchema.nullable(),
   detail: z.boolean(),
+  cues: z.array(LabQuestionCueSchema).max(4).optional(),
 });
 export type LabChatIntent = z.infer<typeof LabChatIntentSchema>;
 
@@ -89,6 +105,7 @@ export const LabChatRequestSchema = z.strictObject({
   locale: AssistantLocaleSchema,
   current: LabChatIntentSchema,
   history: z.array(LabChatIntentSchema).max(LAB_CHAT_MAX_CONTEXT),
+  preview: z.literal(true).optional(),
 });
 export type LabChatRequest = z.infer<typeof LabChatRequestSchema>;
 
@@ -98,5 +115,7 @@ export const LabChatResponseSchema = z.object({
   intent: LabChatIntentSchema,
   rows: z.array(LabFactSchema).max(4),
   guidance: z.string().max(200).nullable(),
+  guidanceSource: z.enum(["generated", "selected"]).optional(),
+  focus: LabQuestionCueSchema.optional(),
 });
 export type LabChatResponse = z.infer<typeof LabChatResponseSchema>;

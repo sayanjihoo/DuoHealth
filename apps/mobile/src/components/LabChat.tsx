@@ -42,10 +42,11 @@ type Props = {
   locale: LabChatRequest["locale"];
   facts: readonly LabFact[];
   onClose: () => void;
+  preview?: boolean;
   localOnly?: boolean;
 };
 
-export function LabChat({ example, locale, facts, onClose, localOnly }: Props) {
+export function LabChat({ example, locale, facts, onClose, preview, localOnly }: Props) {
   const router = useRouter();
   const offline = useOffline();
   const [draft, setDraft] = useState("");
@@ -100,7 +101,13 @@ export function LabChat({ example, locale, facts, onClose, localOnly }: Props) {
     const turn = {
       id: nextId.current++,
       text: message,
-      request: { example, locale, current: parseLabChat(message), history },
+      request: {
+        example,
+        locale,
+        current: parseLabChat(message),
+        history,
+        ...(preview ? { preview: true as const } : {}),
+      },
     };
     followEnd.current = true;
     draftInput.current = "";
@@ -209,6 +216,26 @@ function describeReply(reply: LabChatResponse): string {
   const { intent, rows } = reply;
   const marker = intent.marker ? MARKERS[intent.marker] : null;
   const fact = rows[0];
+  if (intent.topic === "recheck" && (reply.focus === "coffee" || reply.focus === "fasting")) {
+    return tr(
+      "Если анализ назначен натощак, обычно разрешена только простая вода. Уточни правила именно этого анализа в лаборатории. Если уже выпил кофе, скажи об этом перед сдачей.",
+    );
+  }
+  if (intent.topic === "recheck" && reply.focus === "exercise") {
+    return tr(
+      "Перед некоторыми анализами лаборатория просит избегать интенсивной нагрузки. Уточни условия для своего исследования. Если уже тренировался, скажи об этом перед сдачей.",
+    );
+  }
+  if (intent.topic === "food" && reply.focus === "vitamin-c") {
+    return tr(
+      "Витамин C помогает усваивать железо из растительной пищи. Это общая информация о питании. Если показатель изменился, обсуди с врачом причину изменения и нужны ли дополнительные анализы.",
+    );
+  }
+  if (intent.topic === "compare" && reply.focus === "trend") {
+    return tr(
+      "Для сравнения с прошлым разом нужны предыдущий результат, дата и единицы измерения. Сохрани оба бланка и сравнивай одинаковые показатели с учётом лабораторных интервалов.",
+    );
+  }
   switch (intent.topic) {
     case "improve":
       if (!marker) {

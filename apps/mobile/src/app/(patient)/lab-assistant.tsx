@@ -20,7 +20,9 @@ export default function LabAssistant() {
   const { i18n } = useTranslation();
   const locale = i18n.language === "kk" ? "kk" : "ru";
   const [chatOpen, setChatOpen] = useState(false);
-  const preview = Constants.expoConfig?.extra?.labChatPreview === true;
+  const preview =
+    Constants.expoConfig?.extra?.labChatPreview === true ||
+    process.env.EXPO_PUBLIC_LAB_CHAT_PREVIEW === "1";
   const example = useMutation({
     mutationFn: (id: LabExampleId) =>
       api("/v1/patient/assistant/lab-example", {
@@ -39,7 +41,8 @@ export default function LabAssistant() {
         example={example.variables}
         facts={example.data.rows}
         locale={locale}
-        localOnly={preview}
+        preview={preview}
+        localOnly={preview && !example.data.labModelPreview}
         onClose={() => setChatOpen(false)}
       />
     );

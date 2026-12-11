@@ -20,6 +20,7 @@ import type { GatewayDeps } from "./http/context";
 import { registerErrorHandling } from "./http/errors";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerAssistantRoutes } from "./routes/assistant";
+import type { AssistantModelConfig } from "./assistant/model";
 import { registerAuthRoutes, registerLogoutRoute } from "./routes/auth";
 import { registerClinicRoutes } from "./routes/clinics";
 import { registerDoctorRoutes } from "./routes/doctor";
@@ -44,6 +45,7 @@ export interface BuildOptions {
   mydocFetch?: typeof fetch;
   now?: () => number;
   assistantFetch?: typeof fetch;
+  labPreviewModel?: AssistantModelConfig;
   logger?: boolean;
   /** Push transport; by default from PUSH_PROVIDER (tests pass MemoryPushSender). */
   pushSender?: PushSender;
@@ -197,12 +199,12 @@ export async function buildGateway(
     registerMeRoutes(secured, deps);
     registerClinicRoutes(secured, deps);
     registerPatientRoutes(secured, deps);
-    registerAssistantRoutes(
-      secured,
-      config.labChatEnabled,
-      config.assistantModel,
-      options.assistantFetch,
-    );
+    registerAssistantRoutes(secured, {
+      labChatEnabled: config.labChatEnabled,
+      model: config.assistantModel,
+      previewModel: config.authProvider === "demo" ? options.labPreviewModel : undefined,
+      fetchModel: options.assistantFetch,
+    });
     registerDoctorRoutes(secured, deps);
     registerInboxRoutes(secured, deps);
     registerNotificationRoutes(secured, deps);

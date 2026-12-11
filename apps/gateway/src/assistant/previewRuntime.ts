@@ -1,0 +1,95 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
+import { availableMemory } from "node:process";
+import { setTimeout as pause } from "node:timers/promises";
+import type { AssistantModelConfig } from "./model";
+
+const origin = "http://127.0.0.1:44971";
+const fallback = () => new Response(null, { status: 503 });
+const requiredFreeBytes = 850 * 1024 ** 2;
+const idleMs = 2 * 60_000;
+
+export function createPreviewRuntime(binary: string | undefined, weights: string | undefined) {
+  if (!binary || !weights || !existsSync(binary) || !existsSync(weights)) return undefined;
+  const executable = binary;
+  const modelPath = weights;
+
+  let child: ChildProcess | undefined;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  let busy = false;
+
+  function stop() {
+    if (idle) clearTimeout(idle);
+    child?.kill();
+  }
+
+  async function prepare(signal: AbortSignal) {
+    if (!child) {
+      // Jury traffic wins if the instance has insufficient headroom to load the model.
+      if (availableMemory() < requiredFreeBytes) return false;
+      const worker = spawn(
+        executable,
+        [
+          "--model",
+          modelPath,
+          "--alias",
+          "duohealth-preview",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "44971",
+          "--parallel",
+          "1",
+          "--threads",
+          "2",
+          "--threads-batch",
+          "2",
+          "--ctx-size",
+          "1536",
+          "--n-gpu-layers",
+          "0",
+        ],
+        // Inference runs with fixed educational facts. Avoid dumping prompts in server logs.
+        { stdio: "ignore" },
+      );
+      child = worker;
+      const clearWorker = () => {
+        if (child === worker) child = undefined;
+      };
+      worker.once("error", clearWorker);
+      worker.once("exit", clearWorker);
+    }
+    while (child && !signal.aborted) {
+      const attempt = AbortSignal.any([signal, AbortSignal.timeout(700)]);
+      const health = await fetch(`${origin}/health`, { signal: attempt }).catch(() => null);
+      if (health?.ok) return true;
+      await pause(200, undefined, { signal });
+    }
+    return false;
+  }
+
+  const transport: typeof fetch = async (_url, init) => {
+    if (busy || !init?.signal || !init.body || typeof init.body !== "string") return fallback();
+    if (idle) clearTimeout(idle);
+    busy = true;
+    try {
+      if (!(await prepare(init.signal))) return fallback();
+      const response = await fetch(`${origin}/v1/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: init.signal,
+        body: init.body,
+      });
+      return response.ok ? new Response(await response.text()) : fallback();
+    } catch {
+      return fallback();
+    } finally {
+      busy = false;
+      idle = setTimeout(stop, idleMs);
+      idle.unref();
+    }
+  };
+
+  const model: AssistantModelConfig = { model: "duohealth-preview", transport, timeoutMs: 16_000 };
+  return { model, stop };
+}

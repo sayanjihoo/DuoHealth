@@ -44,6 +44,10 @@ describe("local lab chat understanding", () => {
     ["Темір ішсем бола ма?", { topic: "clinical" }],
     ["Қандай жағдайлар осы нәтижеге ықпал етеді?", { topic: "causes" }],
     ["Какие витамины нужны, чтобы повысить гемоглобин?", { topic: "clinical" }],
+    ["Кофе перед анализом можно?", { topic: "recheck", cues: ["coffee"] }],
+    ["Спорт перед сдачей крови влияет?", { topic: "recheck", cues: ["exercise"] }],
+    ["Чем гемоглобин отличается от предыдущего анализа?", { topic: "compare", cues: ["trend"] }],
+    ["С дәрумені темірге көмектесе ме?", { topic: "food", cues: ["vitamin-c"] }],
   ];
 
   it.each(samples)("understands %s", (phrase, expected) => {

@@ -11,6 +11,80 @@ function ask(phrase: string, history: LabChatIntent[] = [], locale: "ru" | "kk" 
 }
 
 describe("synthetic lab conversation", () => {
+  it("isolates preview inference and validates the question produced by the model", async () => {
+    const seen: object[] = [];
+    const h = await createHarness({
+      labPreviewModel: {
+        model: "preview-test",
+        transport: async (_url, init) => {
+          const request = JSON.parse(String(init?.body));
+          const data = JSON.parse(request.messages[1].content);
+          seen.push(data);
+          const question =
+            seen.length === 1
+              ? "Какие условия сдачи анализа уточнить у лаборатории?"
+              : "Принимайте препарат по 30 мг.";
+          const content = JSON.stringify({ choice: "A", question });
+          return Response.json({ choices: [{ message: { content } }] });
+        },
+      },
+    });
+    try {
+      const p = await h.login("patient", PHONES.p1);
+      const headers = { authorization: `Bearer ${p.tokens.accessToken}` };
+      const example = await h.app.inject({
+        method: "POST",
+        url: "/v1/patient/assistant/lab-example",
+        headers,
+        payload: { example: "blood-count", locale: "ru" },
+      });
+      expect(example.json()).toMatchObject({ labModelPreview: true });
+      expect(example.json().chatAvailable).toBeUndefined();
+
+      const payload = ask("Можно ли кофе перед анализом? TEST_NO_RAW");
+      const stable = await h.app.inject({ method: "POST", url: path, headers, payload });
+      expect(stable.statusCode).toBe(404);
+      const preview = async (body: object) =>
+        h.app.inject({
+          method: "POST",
+          url: path,
+          headers,
+          payload: { ...body, preview: true },
+        });
+      const first = LabChatResponseSchema.parse((await preview(payload)).json());
+      expect(first).toMatchObject({
+        mode: "model",
+        guidanceSource: "generated",
+        focus: "coffee",
+        intent: { topic: "recheck" },
+      });
+      expect(seen[0]).toMatchObject({ hint: "кофе перед анализом" });
+      expect(JSON.stringify(seen)).not.toContain("TEST_NO_RAW");
+      expect(JSON.stringify(seen)).not.toContain(p.tokens.accessToken);
+
+      const second = LabChatResponseSchema.parse(
+        (
+          await preview(ask("А почему?", [parseLabChat("Что значит гемоглобин?"), first.intent]))
+        ).json(),
+      );
+      expect(second).toMatchObject({
+        mode: "model",
+        guidanceSource: "selected",
+        focus: "coffee",
+        guidance: "Что уточнить в лаборатории перед сдачей анализа?",
+      });
+      expect(seen[1]).toMatchObject({ hint: "кофе перед анализом" });
+
+      const medicine = LabChatResponseSchema.parse(
+        (await preview(ask("Какую дозировку железа принимать?"))).json(),
+      );
+      expect(medicine).toMatchObject({ provider: "skipped", intent: { topic: "clinical" } });
+      expect(seen).toHaveLength(2);
+    } finally {
+      await h.close();
+    }
+  });
+
   it("keeps the jury route disabled by default and advertises it only in the enabled preview", async () => {
     for (const config of [{}, flags]) {
       const h = await createHarness({ config });

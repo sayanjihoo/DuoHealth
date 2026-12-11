@@ -41,7 +41,7 @@ export async function serveExpoGoIos(
   font-weight:700;padding:.8rem 1rem;text-decoration:none}
 </style>
 <main><h1>Обсудить анализ на iPhone</h1>
-<p>Предпросмотр DuoHealth. Чат работает на учебных бланках в локальном режиме.</p>
+<p>Предпросмотр DuoHealth. Чат разбирает учебные бланки и показывает, когда в ответе участвовала модель.</p>
 <p><a href="exps://${host}/expo-go-ios/${preview}">Открыть в Expo Go</a></p>
 <p>Войдите как «Серикова Динара». Откройте «Медкарта → Анализы → Пояснить анализ», выберите «Общий анализ крови» и нажмите «Обсудить анализ».</p>
 </main></html>`),

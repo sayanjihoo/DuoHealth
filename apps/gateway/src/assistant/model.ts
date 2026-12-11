@@ -4,7 +4,13 @@ const completionSchema = z.object({
   choices: z.tuple([z.object({ message: z.object({ content: z.string().max(4096) }) })]),
 });
 
-export type AssistantModelConfig = { apiKey: string; model: string };
+export type AssistantModelConfig = {
+  model: string;
+  apiKey?: string;
+  transport?: typeof fetch;
+  timeoutMs?: number;
+  maxTokens?: number;
+};
 export const ASSISTANT_TIMEOUT_MS = 4500;
 
 /** The caller passes only server-owned examples. The model has no tools. */
@@ -17,20 +23,33 @@ export async function exampleCompletion<T>(
 ): Promise<T | null> {
   if (!config) return null;
   try {
-    const response = await fetchModel("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-      signal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS),
-      body: JSON.stringify({
-        model: config.model,
-        response_format: { type: "json_object" },
-        max_completion_tokens: 400,
-        messages: [
-          { role: "system", content: instruction },
-          { role: "user", content: JSON.stringify(example) },
-        ],
-      }),
-    });
+    const response = await (config.transport ?? fetchModel)(
+      "https://api.openai.com/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
+        },
+        signal: AbortSignal.timeout(config.timeoutMs ?? ASSISTANT_TIMEOUT_MS),
+        body: JSON.stringify({
+          model: config.model,
+          response_format: config.transport
+            ? {
+                type: "json_schema",
+                json_schema: { name: "teaching_reply", schema: z.toJSONSchema(schema) },
+              }
+            : { type: "json_object" },
+          ...(config.transport
+            ? { max_tokens: config.maxTokens ?? 96, temperature: 0, stream: false }
+            : { max_completion_tokens: 400 }),
+          messages: [
+            { role: "system", content: instruction },
+            { role: "user", content: JSON.stringify(example) },
+          ],
+        }),
+      },
+    );
     if (!response.ok) return null;
     const parsed = completionSchema.safeParse(await response.json());
     if (!parsed.success) return null;

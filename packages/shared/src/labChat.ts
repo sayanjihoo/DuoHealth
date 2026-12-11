@@ -5,6 +5,7 @@ import {
   type LabChatResponse,
   type LabFact,
   type LabMarker,
+  type LabQuestionCue,
 } from "./api/assistant";
 import { recognizeLabTopic } from "./labChatIntentModel";
 
@@ -42,10 +43,27 @@ const concern =
 const causes =
   /из.?за\s+чего|что\s+(?:могло\s+)?повлия\p{L}*|в\s+ч[её]м\s+причина|отчего|себеб\p{L}*|не\s+әсер|ықпал\s+ет/iu;
 
+const cuePatterns: ReadonlyArray<readonly [LabQuestionCue, RegExp]> = [
+  ["ferritin", /фер(?:р)?итин|ferritin/iu],
+  ["iron-food", /мяс[оае]|бобов|греч|желез\p{L}*\s+в\s+ед|темір\p{L}*\s+бай|етте|бұршақ/iu],
+  ["vitamin-c", /витамин\p{L}*\s+[cс](?!\p{L})|[cс]\s+дәрумен|аскорбин/iu],
+  ["coffee", /кофе|кофеин|кофені|coffee/iu],
+  ["exercise", /спорт|трениров|пробеж|бегал|жүгір|жаттығ/iu],
+  ["fasting", /натощак|ашқарын|аш\s+қарын|завтрак|таңғы\s+ас/iu],
+  ["repeat", /пересда|повтор\p{L}*\s+анализ|қайта\s+тапсыр|талдау\p{L}*\s+қайтал/iu],
+  ["trend", /прошл\p{L}*|предыдущ\p{L}*|динамик\p{L}*|алдыңғ\p{L}*|бұрынғ\p{L}*/iu],
+  ["reference", /референс|интервал|бланк\p{L}*\s+шек|аралық/iu],
+  ["urgency", concern],
+];
+
 /** Compact intent vocabulary that works without a model on the user's device. */
 export function parseLabChat(text: string): LabChatIntent {
   const query = text.slice(0, LAB_CHAT_MAX_INPUT).normalize("NFKC").toLowerCase();
   const matches = markers.filter(([, pattern]) => pattern.test(query));
+  const cues = cuePatterns
+    .filter(([, pattern]) => pattern.test(query))
+    .map(([cue]) => cue)
+    .slice(0, 4);
   const marker = matches.length === 1 ? matches[0]![0] : null;
   const detail = /подроб|толығырақ|неге|почему/iu.test(query);
   const intent = (topic: LabChatIntent["topic"], filter: LabChatIntent["filter"] = null) => ({
@@ -53,11 +71,16 @@ export function parseLabChat(text: string): LabChatIntent {
     marker,
     filter,
     detail,
+    ...(cues.length ? { cues } : {}),
   });
   if (clinical.test(query)) return intent("clinical");
   if (ironCause.test(query)) return intent("iron-cause");
+  if (cues.includes("trend") && /сравни|отлич|измен|динамик|салыстыр|өзгер/iu.test(query))
+    return intent("compare");
+  if (cues.includes("coffee") || cues.includes("exercise")) return intent("recheck");
   if (recheck.test(query)) return intent("recheck");
-  if (food.test(query)) return intent("food");
+  if (food.test(query) || cues.includes("iron-food") || cues.includes("vitamin-c"))
+    return intent("food");
   if (raise.test(query)) return intent("improve", "below");
   if (lower.test(query)) return intent("improve", "above");
   if (improve.test(query)) return intent("improve");
@@ -94,6 +117,7 @@ export function parseLabChat(text: string): LabChatIntent {
 /** Resolve references against the same example's facts. History contains only committed intents. */
 export function groundLabChat(request: LabChatRequest, facts: readonly LabFact[]): LabChatResponse {
   const { current, history } = request;
+  const last = history.at(-1);
   const previous =
     history
       .slice()
@@ -101,6 +125,16 @@ export function groundLabChat(request: LabChatRequest, facts: readonly LabFact[]
       .find((turn) => turn.marker !== null)?.marker ?? null;
   const focused = current.marker ?? previous;
   const intent = { ...current };
+  if (
+    intent.topic === "explain" &&
+    !current.marker &&
+    !intent.cues &&
+    last?.topic === "recheck" &&
+    last.cues?.length
+  ) {
+    intent.topic = "recheck";
+    intent.cues = last.cues;
+  }
   let rows: LabFact[] = [];
 
   if (intent.topic === "results") {
@@ -130,5 +164,13 @@ export function groundLabChat(request: LabChatRequest, facts: readonly LabFact[]
     else if (intent.topic === "compare") rows = [...facts];
     else if (intent.topic === "explain" || intent.topic === "presence") intent.topic = "clarify";
   }
-  return { mode: "local", provider: "skipped", intent, rows, guidance: null };
+  const focus = intent.cues?.find((cue) => cue !== "reference");
+  return {
+    mode: "local",
+    provider: "skipped",
+    intent,
+    rows,
+    guidance: null,
+    ...(focus && intent.topic !== "clinical" && intent.topic !== "clarify" ? { focus } : {}),
+  };
 }

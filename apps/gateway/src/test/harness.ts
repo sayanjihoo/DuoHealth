@@ -2,6 +2,7 @@ import { buildMockApp } from "@mydoc/mock-mydoc";
 import { createInjectFetch } from "@mydoc/mock-mydoc/testing";
 import type { AuthResponse } from "@mydoc/shared";
 import { buildGateway } from "../app";
+import type { AssistantModelConfig } from "../assistant/model";
 import { loadConfig } from "../config";
 import { MemoryPushSender } from "../notifications/push";
 import { createPostgresStorage, type PostgresStorage } from "../storage/postgres";
@@ -58,6 +59,7 @@ export async function createHarness(
   options: {
     wrapFetch?: (f: typeof fetch) => typeof fetch;
     assistantFetch?: typeof fetch;
+    labPreviewModel?: AssistantModelConfig;
     config?: Record<string, string>;
     /** Gateway clock (the mock keeps the real one) */
     now?: () => number;
@@ -76,6 +78,7 @@ export async function createHarness(
     config,
     mydocFetch,
     ...(options.assistantFetch ? { assistantFetch: options.assistantFetch } : {}),
+    ...(options.labPreviewModel ? { labPreviewModel: options.labPreviewModel } : {}),
     pushSender: push,
     logger: false,
     ...(options.now ? { now: options.now } : {}),

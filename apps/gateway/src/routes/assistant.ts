@@ -18,9 +18,17 @@ import { requireRole } from "../http/context";
 
 export function registerAssistantRoutes(
   app: FastifyInstance,
-  labChatEnabled: boolean,
-  model: AssistantModelConfig | undefined,
-  fetchModel?: typeof fetch,
+  {
+    labChatEnabled,
+    model,
+    previewModel,
+    fetchModel,
+  }: {
+    labChatEnabled: boolean;
+    model: AssistantModelConfig | undefined;
+    previewModel: AssistantModelConfig | undefined;
+    fetchModel: typeof fetch | undefined;
+  },
 ): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const rateLimit = { max: 12, timeWindow: "1 minute" };
@@ -91,6 +99,7 @@ export function registerAssistantRoutes(
       return {
         mode: valid ? ("model" as const) : ("local" as const),
         ...(labChatEnabled ? { chatAvailable: true as const } : {}),
+        ...(previewModel ? { labModelPreview: true as const } : {}),
         rows: rows.map((row) => ({
           ...row,
           wording:
@@ -125,8 +134,8 @@ export function registerAssistantRoutes(
     },
     async (req) => {
       requireRole(req, "patient");
-      if (!labChatEnabled) throw new AppError("NOT_FOUND");
-      return labChat(req.body, model, fetchModel);
+      if (req.body.preview ? !previewModel : !labChatEnabled) throw new AppError("NOT_FOUND");
+      return labChat(req.body, req.body.preview ? previewModel : model, fetchModel);
     },
   );
 }

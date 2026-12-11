@@ -58,3 +58,5 @@
 | zustand | 5.1.0 | MIT | runtime | @mydoc/mobile |
 
 Шрифт Golos Text (Paratype) — SIL Open Font License 1.1, подключён через `@expo-google-fonts/golos-text`.
+
+Демо-образ шлюза также включает [Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) (Apache-2.0) и [llama.cpp b7437](https://github.com/ggml-org/llama.cpp/tree/b7437) (MIT). Версии и контрольные суммы закреплены в `Dockerfile`. Тексты лицензий поставляются вместе с компонентами.

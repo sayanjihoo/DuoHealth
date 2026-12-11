@@ -22,6 +22,7 @@ import { buildGateway } from "./app";
 import { loadConfig } from "./config";
 import { serveExpoGoIos } from "./demo/expoGoIos";
 import { attachDemoMisState } from "./demo/misState";
+import { createPreviewRuntime } from "./assistant/previewRuntime";
 
 const MOCK_ORIGIN = "http://mock.internal";
 
@@ -53,7 +54,16 @@ const config = {
   demoSeedClinics: true,
   mock: { ...base.mock, url: `${MOCK_ORIGIN}/api` },
 };
-const { app, deps } = await buildGateway({ config, mydocFetch });
+const labRuntime = createPreviewRuntime(
+  process.env.LAB_PREVIEW_BINARY,
+  process.env.LAB_PREVIEW_WEIGHTS,
+);
+const { app, deps } = await buildGateway({
+  config,
+  mydocFetch,
+  ...(labRuntime ? { labPreviewModel: labRuntime.model } : {}),
+});
+if (labRuntime) app.addHook("onClose", async () => labRuntime.stop());
 
 // With PostgreSQL the demo MIS survives redeploys (src/demo/misState.ts).
 const misState = await attachDemoMisState({

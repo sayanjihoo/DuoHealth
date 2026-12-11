@@ -50,14 +50,37 @@ RUN EXPO_PUBLIC_API_URL="$EXPO_IOS_API_URL" npx expo export --platform ios --no-
     && node /app/scripts/expo-go-ios-manifest.mjs /app/expo-go-ios /tmp/expo-config.json "$EXPO_IOS_API_URL/expo-go-ios/" --lab-chat-preview > /app/expo-go-ios/lab-chat-preview.json \
     && rm /app/expo-go-ios/metadata.json /tmp/expo-config.json
 
+# On-demand CPU inference for the synthetic lab preview. Only the demo image includes it.
+FROM node:22-alpine AS lab-runtime
+RUN apk add --no-cache cmake curl g++ linux-headers ninja \
+    && curl -fsSL --retry 3 https://codeload.github.com/ggml-org/llama.cpp/tar.gz/refs/tags/b7437 -o /tmp/llama.tar.gz \
+    && echo '13fc729656c94b3b44e9c0cf9531087094e550a826243a953e76d62cfecefac2  /tmp/llama.tar.gz' | sha256sum -c - \
+    && mkdir -p /tmp/llama /opt/lab-preview \
+    && tar -xzf /tmp/llama.tar.gz -C /tmp/llama --strip-components=1 \
+    && cmake -G Ninja -S /tmp/llama -B /tmp/build -DCMAKE_BUILD_TYPE=Release \
+       -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+       -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+    && cmake --build /tmp/build --target llama-server --parallel 2 \
+    && cp /tmp/build/bin/llama-server /tmp/llama/LICENSE /opt/lab-preview/
+
+FROM node:22-alpine AS lab-weights
+RUN apk add --no-cache curl \
+    && mkdir -p /opt/lab-preview \
+    && curl -fsSL --retry 3 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true' -o /opt/lab-preview/weights.gguf \
+    && echo '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /opt/lab-preview/weights.gguf' | sha256sum -c - \
+    && curl -fsSL --retry 3 https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/raw/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE -o /opt/lab-preview/LICENSE.qwen
+
 # DEMO: app, API, Swagger, Демо-МИС and the iOS Expo Go export on one port.
 # Required env: JWT_SECRET, CLINIC_TOKEN_ENC_KEY, PUBLIC_URL (https://your-host). PORT is honoured.
 FROM base AS demo
 COPY --from=web --chown=node:node /app/web /app/web
 COPY --from=web --chown=node:node /app/expo-go-ios /app/expo-go-ios
+COPY --from=lab-runtime /opt/lab-preview /opt/lab-preview
+COPY --from=lab-weights /opt/lab-preview /opt/lab-preview
 COPY --chown=node:node docs/demo /app/jury
 WORKDIR /app/apps/gateway
 ENV WEB_DIST_DIR=/app/web EXPO_GO_IOS_DIR=/app/expo-go-ios JURY_DIST_DIR=/app/jury AUTH_PROVIDER=demo DEMO_SEED_CLINICS=true
+ENV LAB_PREVIEW_BINARY=/opt/lab-preview/llama-server LAB_PREVIEW_WEIGHTS=/opt/lab-preview/weights.gguf
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:${PORT:-8080}/health || exit 1
 CMD ["node", "--import", "tsx", "src/demo-server.ts"]

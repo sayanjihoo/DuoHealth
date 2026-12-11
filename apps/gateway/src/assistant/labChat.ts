@@ -1,6 +1,7 @@
 import {
   LabChatIntentSchema,
   LabMarkerSchema,
+  LabQuestionCueSchema,
   groundLabChat,
   type LabChatRequest,
   type LabChatResponse,
@@ -8,11 +9,13 @@ import {
 import { z } from "zod";
 import { checkedLabExample } from "./examples";
 import { exampleCompletion, type AssistantModelConfig } from "./model";
+import { previewGuidance } from "./previewGuidance";
 
 const ModelReplySchema = z.strictObject({
   topic: LabChatIntentSchema.shape.topic,
   markers: z.array(LabMarkerSchema).max(4),
   guidance: z.string().trim().min(12).max(200),
+  focus: LabQuestionCueSchema.optional(),
 });
 
 // The model writes conversational guidance. Clinical explanations, claims about what is on
@@ -49,6 +52,7 @@ export async function labChat(
   const { intent } = local;
   if (intent.topic === "clinical" || intent.topic === "clarify") return local;
   if (!model) return { ...local, provider: "unconfigured" };
+  if (request.preview) return previewGuidance(request, local, model);
 
   const language = wording[request.locale];
   const allowed = new Set(language.words);
@@ -59,9 +63,9 @@ export async function labChat(
     [
       "You are contributing a brief conversational reply to a synthetic lab teaching chat.",
       "The app renders verified facts and explanations independently. Do not repeat facts or make clinical claims.",
-      "Use the resolved intent and conversation history. Compose a neutral preparation sentence, a follow-up question the patient could discuss with a doctor, or both. Make it specific to the current context without naming a marker.",
-      "Answer in the requested locale Use only the supplied words. Use a full stop for a statement and a question mark for a question. Maximum two sentences.",
-      "Return JSON fields topic, markers, guidance. Copy topic and the exact relevantMarkers array from the input.",
+      "Use the resolved intent, educational cues and conversation history. Compose a neutral preparation sentence or a question the patient could ask a doctor about the current topic. Keep the reply useful for that precise topic.",
+      "Answer in the requested locale using only the supplied words. Use a full stop for a statement and a question mark for a question. Maximum two sentences.",
+      "Return JSON fields topic, markers and guidance. Copy topic and the exact relevantMarkers array from the input. If helpful, include focus with one of the input intent cues except reference.",
       "Start a question with что, какие, какой, как, можно ли, стоит ли, нужно ли, когда (RU) or қандай, қалай, нені, не, қашан, қай, қайсысын (KK). Start a statement with на приёме, с врачом, можно, полезно, сначала, для сравнения (RU) or қабылдауда, дәрігермен, алдымен, салыстыру үшін, дәрігерге (KK).",
     ].join(" "),
     {
@@ -79,7 +83,8 @@ export async function labChat(
   if (
     !reply ||
     reply.topic !== intent.topic ||
-    [...reply.markers].sort().join(",") !== expected.join(",")
+    [...reply.markers].sort().join(",") !== expected.join(",") ||
+    (reply.focus && (reply.focus === "reference" || !intent.cues?.includes(reply.focus)))
   ) {
     return { ...local, provider: "fallback" };
   }
@@ -101,5 +106,11 @@ export async function labChat(
       );
     });
   if (!safe) return { ...local, provider: "fallback" };
-  return { ...local, mode: "model", provider: "used", guidance: reply.guidance };
+  return {
+    ...local,
+    mode: "model",
+    provider: "used",
+    guidance: reply.guidance,
+    ...(reply.focus ? { focus: reply.focus } : {}),
+  };
 }
