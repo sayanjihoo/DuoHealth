@@ -6,7 +6,7 @@ Metro-туннель. Обе версии используют HTTPS-шлюз, �
 
 ## Android — APK по прямой ссылке
 
-Опубликованный APK скачан без входа и проверен подписью и SHA-256. [Актуальный релиз Android](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-f26ac33) · [резервный релиз](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-jury).
+Пилотный APK `27d9211` скачан без входа и проверен подписью и SHA-256. Проверка на физическом Android в ожидании. [Актуальный релиз Android](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-27d9211) · [резервный релиз f26ac33](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-f26ac33) · [предыдущий релиз для жюри](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-jury).
 
 ```bash
 npm i -g eas-cli
