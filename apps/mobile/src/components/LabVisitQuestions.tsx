@@ -22,12 +22,14 @@ type Question = { id: number; text: string; selected: boolean };
 export function LabVisitQuestions({
   example,
   owner,
+  visit,
   suggested,
   onClose,
   onBook,
 }: {
   example: LabExampleId;
   owner: string;
+  visit?: string;
   suggested: string[];
   onClose: () => void;
   onBook: () => void;
@@ -42,7 +44,7 @@ export function LabVisitQuestions({
 
   useEffect(() => {
     let active = true;
-    void readVisitQuestions(example, owner).then(
+    void readVisitQuestions(example, owner, visit).then(
       (previous) => {
         if (!active) return;
         const texts = [...new Set([...previous, ...suggested])].slice(0, VISIT_QUESTION_LIMIT);
@@ -61,7 +63,7 @@ export function LabVisitQuestions({
     return () => {
       active = false;
     };
-  }, [example, owner, suggested, loadAttempt]);
+  }, [example, owner, visit, suggested, loadAttempt]);
 
   function update(id: number, change: Partial<Pick<Question, "text" | "selected">>) {
     setItems(
@@ -91,7 +93,7 @@ export function LabVisitQuestions({
       ),
     ];
     try {
-      await writeVisitQuestions(example, owner, chosen);
+      await writeVisitQuestions(example, owner, chosen, visit);
       setItems(chosen.map((text, id) => ({ id, text, selected: true })));
       setSaved(true);
     } catch {

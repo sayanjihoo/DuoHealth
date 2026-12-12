@@ -21,9 +21,10 @@ export function AfterVisit({ appointment }: { appointment: Appointment }) {
     (clinic) => clinic.id === appointment.place.clinicId,
   );
   const [saved, setSaved] = useState<
-    { owner: string; example: LabExampleId; questions: string[] }[]
+    { owner: string; visit: string; example: LabExampleId; questions: string[] }[]
   >([]);
   const teaching = appointment.place.source === "mock";
+  const visit = `${appointment.place.clinicId}.${appointment.id}`;
 
   useFocusEffect(
     useCallback(() => {
@@ -32,8 +33,9 @@ export function AfterVisit({ appointment }: { appointment: Appointment }) {
       void Promise.all(
         LabExampleIdSchema.options.map(async (example) => ({
           owner,
+          visit,
           example,
-          questions: await readVisitQuestions(example, owner).catch(() => []),
+          questions: await readVisitQuestions(example, owner, visit).catch(() => []),
         })),
       ).then((groups) => {
         if (active) setSaved(groups.filter((group) => group.questions.length > 0));
@@ -41,7 +43,7 @@ export function AfterVisit({ appointment }: { appointment: Appointment }) {
       return () => {
         active = false;
       };
-    }, [owner, teaching]),
+    }, [owner, teaching, visit]),
   );
 
   return (
@@ -53,7 +55,7 @@ export function AfterVisit({ appointment }: { appointment: Appointment }) {
       <AppointmentPreparation appointment={appointment} followUp />
       {teaching
         ? saved
-            .filter((group) => group.owner === owner)
+            .filter((group) => group.owner === owner && group.visit === visit)
             .map((group) => (
               <Card key={group.example}>
                 <AppText variant="bodyStrong">{tr("Сохранённые вопросы · учебный бланк")}</AppText>
@@ -72,7 +74,7 @@ export function AfterVisit({ appointment }: { appointment: Appointment }) {
         <Button
           title={tr("Открыть учебные анализы")}
           variant="secondary"
-          onPress={() => router.push("/lab-assistant")}
+          onPress={() => router.push({ pathname: "/lab-assistant", params: { visit } })}
         />
       ) : null}
       <Button

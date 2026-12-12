@@ -169,4 +169,16 @@ with sync_playwright() as playwright:
     button(patient_page, "Записаться на повторный приём").click()
     expect(patient_page).to_have_url(re.compile(r"/book(?:\?.*)?$"))
     print(f"Pilot journey passed in {monotonic() - start:.1f} s after sign-in.")
+    patient_page.go_back()
+    expect(text(patient_page, "Что дальше после приёма")).to_be_visible()
+    patient_page.go_back()
+    if patient_page.url.endswith("/notifications"):
+        button(patient_page, "Назад").click()
+    button(patient_page, re.compile(r"^Пояснить анализ")).click()
+    button(patient_page, "Общий анализ крови").click()
+    button(patient_page, "Вопросы к приёму").click()
+    expect(patient_page.get_by_role("dialog").get_by_text(
+        "В списке пока нет вопросов. Их можно собрать в чате этого бланка."
+    )).to_be_visible()
+    print("The appointment questions did not appear in the unlinked report.")
     browser.close()

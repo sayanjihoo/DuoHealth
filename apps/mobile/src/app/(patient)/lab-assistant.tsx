@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { LabExampleResponseSchema, type LabExampleId } from "@mydoc/shared";
@@ -20,6 +20,9 @@ import { space } from "@/theme/tokens";
 
 export default function LabAssistant() {
   const router = useRouter();
+  const { visit: param } = useLocalSearchParams<{ visit?: string }>();
+  const visit =
+    typeof param === "string" && /^[a-z0-9-]{1,64}\.[1-9]\d{0,15}$/.test(param) ? param : undefined;
   const owner = useSession((session) => session.me?.userId);
   const { i18n } = useTranslation();
   const locale = i18n.language === "kk" ? "kk" : "ru";
@@ -37,13 +40,17 @@ export default function LabAssistant() {
       }),
   });
 
-  const showChat = preview || example.data?.chatAvailable;
+  const showVisitQuestions = preview || visit !== undefined;
+  const usePreviewModel =
+    preview || (visit !== undefined && example.data?.labModelPreview === true);
+  const showChat = showVisitQuestions || example.data?.chatAvailable;
   const visitQuestions =
-    preview && owner && example.variables && visitDraft ? (
+    showVisitQuestions && owner && example.variables && visitDraft ? (
       <LabVisitQuestions
-        key={example.variables}
+        key={`${example.variables}:${visit ?? "general"}`}
         example={example.variables}
         owner={owner}
+        visit={visit}
         suggested={visitDraft}
         onClose={() => setVisitDraft(null)}
         onBook={() => {
@@ -61,9 +68,9 @@ export default function LabAssistant() {
           example={example.variables}
           facts={example.data.rows}
           locale={locale}
-          preview={preview}
-          localOnly={preview && !example.data.labModelPreview}
-          onVisitQuestions={preview && owner ? setVisitDraft : undefined}
+          preview={usePreviewModel}
+          localOnly={usePreviewModel ? !example.data.labModelPreview : !example.data.chatAvailable}
+          onVisitQuestions={showVisitQuestions && owner ? setVisitDraft : undefined}
           onClose={() => setChatOpen(false)}
         />
         {visitQuestions}
@@ -112,7 +119,7 @@ export default function LabAssistant() {
             {showChat ? (
               <Button title={tr("Обсудить анализ")} onPress={() => setChatOpen(true)} />
             ) : null}
-            {preview && owner ? (
+            {showVisitQuestions && owner ? (
               <Button
                 title={tr("Вопросы к приёму")}
                 variant="secondary"
