@@ -115,7 +115,7 @@ export const LabChatResponseSchema = z.object({
   intent: LabChatIntentSchema,
   rows: z.array(LabFactSchema).max(4),
   guidance: z.string().max(200).nullable(),
-  guidanceSource: z.enum(["generated", "selected"]).optional(),
+  answer: z.string().min(16).max(280).optional(),
   focus: LabQuestionCueSchema.optional(),
 });
 export type LabChatResponse = z.infer<typeof LabChatResponseSchema>;

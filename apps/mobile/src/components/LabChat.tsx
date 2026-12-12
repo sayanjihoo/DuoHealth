@@ -217,6 +217,11 @@ function describeReply(reply: LabChatResponse): string {
   const marker = intent.marker ? MARKERS[intent.marker] : null;
   const fact = rows[0];
   if (intent.topic === "recheck" && (reply.focus === "coffee" || reply.focus === "fasting")) {
+    if (intent.detail) {
+      return tr(
+        "Еда и напитки могут влиять на некоторые результаты. Поэтому лаборатория уточняет условия сдачи. Правила зависят от конкретного анализа.",
+      );
+    }
     return tr(
       "Если анализ назначен натощак, обычно разрешена только простая вода. Уточни правила именно этого анализа в лаборатории. Если уже выпил кофе, скажи об этом перед сдачей.",
     );
@@ -364,7 +369,9 @@ function ChatReply({
   retry: (() => void) | undefined;
   book: () => void;
 }) {
-  const generated = reply.mode === "model" && reply.provider === "used" && reply.guidance;
+  const modelUsed = reply.mode === "model" && reply.provider === "used";
+  const modelAnswer = modelUsed ? reply.answer : undefined;
+  const guidance = modelUsed ? reply.guidance : null;
   const showVisit = reply.intent.topic === "visit";
   const showBooking =
     showVisit ||
@@ -376,10 +383,10 @@ function ChatReply({
       <Card>
         <StatusChip
           tone="info"
-          label={generated ? tr("С использованием ИИ") : tr("Локальный режим")}
+          label={modelAnswer || guidance ? tr("С использованием ИИ") : tr("Локальный режим")}
         />
-        <AppText accessibilityLiveRegion="polite">{describeReply(reply)}</AppText>
-        {generated ? <AppText variant="bodyStrong">{generated}</AppText> : null}
+        <AppText accessibilityLiveRegion="polite">{modelAnswer ?? describeReply(reply)}</AppText>
+        {guidance ? <AppText variant="bodyStrong">{guidance}</AppText> : null}
         {showVisit ? (
           <>
             <AppText>{tr(QUESTIONS.context)}</AppText>

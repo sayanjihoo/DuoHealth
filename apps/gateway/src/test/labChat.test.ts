@@ -11,21 +11,22 @@ function ask(phrase: string, history: LabChatIntent[] = [], locale: "ru" | "kk" 
 }
 
 describe("synthetic lab conversation", () => {
-  it("isolates preview inference and validates the question produced by the model", async () => {
-    const seen: object[] = [];
+  it("isolates preview inference and rejects unsafe main answers", async () => {
+    const seen: string[] = [];
     const h = await createHarness({
       labPreviewModel: {
         model: "preview-test",
         previewState: () => "ready",
         transport: async (_url, init) => {
           const request = JSON.parse(String(init?.body));
-          const data = JSON.parse(request.messages[1].content);
-          seen.push(data);
-          const question =
-            seen.length === 1
-              ? "Какие условия сдачи анализа уточнить у лаборатории?"
-              : "Принимайте препарат по 30 мг.";
-          const content = JSON.stringify({ choice: "A", question });
+          seen.push(request.messages[1].content);
+          const answers = [
+            "Если анализ сдаётся натощак, уточните правила в лаборатории.",
+            "Принимайте препарат по 30 мг.",
+            "По одному показателю можно определить запасы железа.",
+          ];
+          const text = answers[seen.length - 1];
+          const content = JSON.stringify({ text });
           return Response.json({ choices: [{ message: { content } }] });
         },
       },
@@ -57,11 +58,12 @@ describe("synthetic lab conversation", () => {
       const first = LabChatResponseSchema.parse(response.json());
       expect(first).toMatchObject({
         mode: "model",
-        guidanceSource: "generated",
+        answer: "Если анализ сдаётся натощак, уточните правила в лаборатории.",
+        guidance: null,
         focus: "coffee",
         intent: { topic: "recheck" },
       });
-      expect(seen[0]).toMatchObject({ hint: "кофе перед анализом" });
+      expect(seen[0]).toContain("Я уже выпил кофе перед анализом.");
       expect(JSON.stringify(seen)).not.toContain("TEST_NO_RAW");
       expect(JSON.stringify(seen)).not.toContain(p.tokens.accessToken);
 
@@ -71,18 +73,24 @@ describe("synthetic lab conversation", () => {
         ).json(),
       );
       expect(second).toMatchObject({
-        mode: "model",
-        guidanceSource: "selected",
+        mode: "local",
+        provider: "fallback",
         focus: "coffee",
-        guidance: "Что уточнить в лаборатории перед сдачей анализа?",
       });
-      expect(seen[1]).toMatchObject({ hint: "кофе перед анализом" });
+      expect(second.answer).toBeUndefined();
+      expect(seen[1]).toContain("Зачем лаборатория уточняет");
+
+      const misleading = LabChatResponseSchema.parse(
+        (await preview(ask("Это доказывает нехватку железа?"))).json(),
+      );
+      expect(misleading).toMatchObject({ mode: "local", provider: "fallback" });
+      expect(misleading.answer).toBeUndefined();
 
       const medicine = LabChatResponseSchema.parse(
-        (await preview(ask("Какую дозировку железа принимать?"))).json(),
+        (await preview(ask("Сколько мг железа надо?"))).json(),
       );
       expect(medicine).toMatchObject({ provider: "skipped", intent: { topic: "clinical" } });
-      expect(seen).toHaveLength(2);
+      expect(seen).toHaveLength(3);
     } finally {
       await h.close();
     }

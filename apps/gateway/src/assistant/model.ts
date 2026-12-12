@@ -19,7 +19,7 @@ export async function exampleCompletion<T>(
   config: AssistantModelConfig | undefined,
   schema: z.ZodType<T>,
   instruction: string,
-  example: object,
+  example: object | string,
   fetchModel: typeof fetch = fetch,
 ): Promise<T | null> {
   if (!config) return null;
@@ -46,7 +46,10 @@ export async function exampleCompletion<T>(
             : { max_completion_tokens: 400 }),
           messages: [
             { role: "system", content: instruction },
-            { role: "user", content: JSON.stringify(example) },
+            {
+              role: "user",
+              content: typeof example === "string" ? example : JSON.stringify(example),
+            },
           ],
         }),
       },
