@@ -349,11 +349,7 @@
           результат приёма можно проверить на открытом стенде DuoTech.
         </p>
         <div class="stat">
-          <b id="coverage">92%</b
-          ><span
-            >пунктов ТЗ покрыто по матрице команды. Открытый стенд использует две
-            демо-клиники.</span
-          >
+          <b>2</b><span>демо-клиники с отдельными каталогами и расписаниями.</span>
         </div>
       </div>
     </header>
@@ -365,10 +361,10 @@
           <a
             class="action"
             style="--c: var(--alpha)"
-            href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-jury/DuoHealth-Android-0.1.0-jury-arm64.apk"
+            href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-f26ac33/DuoHealth-Android-0.1.0-f26ac33-arm64.apk"
           >
             <strong>Android (GitHub)</strong
-            ><small>Подписанная сборка для Android 7 и новее, ARM64.</small
+            ><small>Подписанная сборка f26ac33 для Android 7 и новее, ARM64.</small
             ><span class="go">Скачать APK</span>
           </a>
           <a
@@ -546,7 +542,7 @@
 
       <section aria-labelledby="assistants">
         <h2 id="assistants">Подбор времени и пояснение анализов</h2>
-        <p>Оба помощника доступны в веб-демо и в новой мобильной сборке.</p>
+        <p>Подбор времени и пояснение учебных бланков доступны в веб-демо и мобильных сборках.</p>
         <ol>
           <li>
             Войдите как пациент и откройте «Подобрать время». Введите «Нужен кардиолог после 09:00,
@@ -560,8 +556,12 @@
           </li>
         </ol>
         <p>
-          Свободный запрос обрабатывается на устройстве. Для учебных примеров есть готовые пояснения
-          и режим с моделью при серверной настройке.
+          Свободный запрос разбирается на устройстве. В Android f26ac33 и в
+          <a href="https://mydocgateway-production.up.railway.app/expo-go-ios/lab-chat-preview"
+            >предпросмотре Expo Go</a
+          >
+          можно дополнительно обсудить учебный бланк и сохранить вопросы врачу. Qwen формулирует
+          ответ на основе проверенных учебных фактов. При сбое доступны готовые пояснения.
         </p>
         <a href="https://github.com/sayanjihoo/DuoHealth/tree/codex/mobile-notification-compat"
           >Рабочая ветка DuoHealth</a
@@ -578,8 +578,9 @@
         <div class="actions">
           <a
             class="action"
-            href="https://github.com/sayanjihoo/DuoHealth/tree/android-preview-0.1.0-jury"
-            ><strong>Исходный код APK</strong><small>Запуск, архитектура и аккаунты.</small
+            href="https://github.com/sayanjihoo/DuoHealth/tree/codex/mobile-notification-compat"
+            ><strong>Исходный код проекта</strong
+            ><small>Актуальная ветка, запуск, архитектура и аккаунты.</small
             ><span class="go">GitHub</span></a
           >
           <a
@@ -608,8 +609,11 @@
       </section>
 
       <p class="note">
-        В демонстрационных сценариях используйте вымышленные данные. Для самостоятельной проверки на
-        iPhone откройте ссылку Expo Go выше.
+        Для демонстрации используйте вымышленные данные. Резервная Android-сборка от предыдущего
+        релиза доступна на GitHub.
+        <a href="https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-jury"
+          >Резервный APK</a
+        >.
       </p>
     </main>
 
