@@ -151,10 +151,10 @@ def click(page, t):
 
 
 def tab_button(page, name):
-    """The tab bar item (a screen may also have a button with the same text)."""
-    return page.locator("[role=tablist] [role=button], [role=tablist] [role=tab], [role=tablist] a").filter(
-        has_text=name
-    ).filter(visible=True).first
+    back = page.get_by_role("button", name="К талону", exact=True).filter(visible=True)
+    if back.count():
+        back.click()
+    return page.get_by_role("button", name=name, exact=True).filter(visible=True).first
 
 
 def walk(browser, mode):
@@ -177,7 +177,7 @@ def walk(browser, mode):
         click(page, "Принимаю")
         page.wait_for_timeout(2500)
     audit(page, "patient-home", mode)
-    click(page, "Записаться к врачу")
+    click(page, "Новый талон")
     page.wait_for_timeout(3000)
     audit(page, "booking", mode)
     page.go_back()

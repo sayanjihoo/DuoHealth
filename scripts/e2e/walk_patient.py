@@ -54,7 +54,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(2500)
     shot(page, "home")
 
-    tap(page, "Записаться к врачу")
+    tap(page, "Новый талон")
     page.wait_for_timeout(2500)
     shot(page, "book-step")
     if page.get_by_text("Выберите филиал", exact=True).count():

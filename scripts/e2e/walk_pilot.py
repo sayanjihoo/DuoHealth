@@ -178,6 +178,8 @@ with sync_playwright() as playwright:
     patient_page.go_back()
     if patient_page.url.endswith("/notifications"):
         button(patient_page, "Назад").click()
+    button(patient_page, "Медкарта").click()
+    patient_page.get_by_role("tab", name="Анализы", exact=True).click()
     button(patient_page, re.compile(r"^Пояснить анализ")).click()
     button(patient_page, "Общий анализ крови").click()
     button(patient_page, "Вопросы к приёму").click()

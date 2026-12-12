@@ -14,6 +14,7 @@ import { OfflineBanner } from "./OfflineBanner";
 
 interface ScreenProps {
   children: ReactNode;
+  backgroundColor?: string;
   /** Rendered above the scroll area, edge to edge (e.g. the clinic ribbon). */
   header?: ReactNode;
   /** Stays above the keyboard and outside the scroll area. */
@@ -30,6 +31,7 @@ interface ScreenProps {
 
 export function Screen({
   children,
+  backgroundColor = colors.paper,
   header,
   footer,
   scrollRef,
@@ -43,7 +45,9 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const content = <View style={styles.content}>{children}</View>;
   return (
-    <View style={[styles.root, { paddingTop: topInset && !header ? insets.top : 0 }]}>
+    <View
+      style={[styles.root, { backgroundColor, paddingTop: topInset && !header ? insets.top : 0 }]}
+    >
       {header}
       <OfflineBanner />
       <KeyboardAvoidingView

@@ -10,6 +10,17 @@ const DEMO_GUIDES: Record<string, string> = {
   ),
 };
 
+export function appointmentGuides(appointment: Appointment, followUp = false, now = Date.now()) {
+  const { place, status, day, timeFrom, services } = appointment;
+  if (place.source !== "mock") return [];
+  if (!followUp && status !== "confirmed" && status !== "prepaid") return [];
+  if (!followUp && myDocDayTimeToDate(day, timeFrom).getTime() <= now) return [];
+  return services.flatMap(({ id, name }) => {
+    const material = DEMO_GUIDES[`${place.clinicId}:${id}`];
+    return material ? [{ id, name, material }] : [];
+  });
+}
+
 export function AppointmentPreparation({
   appointment,
   followUp = false,
@@ -17,14 +28,8 @@ export function AppointmentPreparation({
   appointment: Appointment;
   followUp?: boolean;
 }) {
-  const { place, status, day, timeFrom, services } = appointment;
-  if (place.source !== "mock") return null;
-  if (!followUp && status !== "confirmed" && status !== "prepaid") return null;
-  if (!followUp && myDocDayTimeToDate(day, timeFrom).getTime() <= Date.now()) return null;
-  const guides = services.flatMap(({ id, name }) => {
-    const material = DEMO_GUIDES[`${place.clinicId}:${id}`];
-    return material ? [{ id, name, material }] : [];
-  });
+  const { place, day, timeFrom, services } = appointment;
+  const guides = appointmentGuides(appointment, followUp);
   if (!guides.length) return null;
 
   return (

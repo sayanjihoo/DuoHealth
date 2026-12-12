@@ -16,10 +16,12 @@ import { awaitingData } from "@/lib/queryState";
 export function ClinicRibbon({
   purpose = "records",
   topInset = true,
+  compact = false,
 }: {
   purpose?: ClinicsQuery["purpose"];
   /** false under a navigation header, which already respects the status bar */
   topInset?: boolean;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -49,24 +51,34 @@ export function ClinicRibbon({
         accessibilityHint={switchable ? t("clinic.choose") : undefined}
         style={({ pressed }) => [
           styles.ribbon,
+          compact && styles.compact,
           {
-            backgroundColor: accent ?? colors.primary,
+            backgroundColor: compact ? "transparent" : (accent ?? colors.primary),
             paddingTop: (topInset ? insets.top : 0) + space.md,
             opacity: pressed ? 0.92 : 1,
           },
         ]}
       >
         <View style={styles.ribbonText}>
-          <AppText variant="title3" tone="onPrimary" numberOfLines={2}>
+          <AppText
+            variant={compact ? "bodyStrong" : "title3"}
+            tone={compact ? "ink" : "onPrimary"}
+            numberOfLines={2}
+          >
             {title}
           </AppText>
           <View style={styles.metaRow}>
             {subtitle ? (
-              <AppText variant="caption" tone="onPrimary" style={styles.dim} numberOfLines={1}>
+              <AppText
+                variant="caption"
+                tone={compact ? "muted" : "onPrimary"}
+                style={styles.dim}
+                numberOfLines={1}
+              >
                 {subtitle}
               </AppText>
             ) : null}
-            {clinic?.source === "mock" ? (
+            {clinic?.source === "mock" && !compact ? (
               <View style={styles.demo}>
                 <AppText variant="caption" tone="onPrimary">
                   {t("common.demoClinic")}
@@ -76,7 +88,7 @@ export function ClinicRibbon({
           </View>
         </View>
         {switchable ? (
-          <AppText variant="label" tone="onPrimary" style={styles.change}>
+          <AppText variant="label" tone={compact ? "ink" : "onPrimary"} style={styles.change}>
             {t("clinic.change")}
           </AppText>
         ) : null}
@@ -169,6 +181,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.md,
     minHeight: touch,
   },
+  compact: { borderBottomWidth: 1, borderBottomColor: "rgba(70,40,68,0.15)" },
   ribbonText: { flex: 1, gap: space.xs },
   metaRow: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
   dim: { opacity: 0.88 },

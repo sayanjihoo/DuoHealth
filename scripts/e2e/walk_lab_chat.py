@@ -42,12 +42,9 @@ def lab_entry(page, language):
     if consent.is_visible():
         consent.click()
     expect(home).to_be_visible()
-    if kk:
-        page.get_by_role("button", name="Талдауды түсіндіру", exact=False).filter(visible=True).last.click()
-    else:
-        text(page, "Медкарта").click()
-        page.get_by_role("tab", name="Анализы", exact=True).click()
-        button(page, "Пояснить анализ").click()
+    button(page, "Медкарта").click()
+    page.get_by_role("tab", name="Талдаулар" if kk else "Анализы", exact=True).click()
+    button(page, "Талдауды түсіндіру" if kk else "Пояснить анализ").click()
 
 
 def message(page, phrase, kk=False, double=False):

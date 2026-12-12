@@ -25,9 +25,7 @@ def click(page, t):
 
 
 def tab(page, name):
-    page.locator("[role=tablist] [role=button], [role=tablist] [role=tab], [role=tablist] a").filter(
-        has_text=name
-    ).filter(visible=True).first.click()
+    page.get_by_role("button", name=name, exact=True).filter(visible=True).first.click()
 
 
 with sync_playwright() as p:

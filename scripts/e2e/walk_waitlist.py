@@ -36,7 +36,7 @@ def run(page):
     if page.get_by_text("Принимаю", exact=True).count():
         text(page, "Принимаю")
         page.wait_for_timeout(2500)
-    text(page, "Записаться к врачу")
+    text(page, "Новый талон")
     page.wait_for_timeout(2500)
     if page.get_by_text("Выберите филиал", exact=True).count():
         page.locator("[aria-label='Центр']").last.click()
@@ -65,9 +65,9 @@ def run(page):
     shot(page, "in-waitlist")
     page.go_back()
     page.wait_for_timeout(1500)
-    text(page, "Главная")
+    page.get_by_role("button", name="К талону").click()
     # With the real 2 s MyDoc limit the background availability check takes several seconds.
-    offer = page.locator("[aria-label^='Появилось более раннее время']").last
+    offer = page.get_by_text("Предложение получено", exact=True).filter(visible=True).last
     offer.wait_for(timeout=60000)
     shot(page, "home-offer")
     offer.click()

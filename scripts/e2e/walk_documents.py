@@ -40,7 +40,7 @@ def run(page):
     if page.get_by_text("Принимаю", exact=True).count():
         text(page, "Принимаю")
         page.wait_for_timeout(2500)
-    text(page, "Записаться к врачу")
+    text(page, "Новый талон")
     page.wait_for_timeout(2500)
     if page.get_by_text("Выберите филиал", exact=True).count():
         page.locator("[aria-label='Центр']").last.click()

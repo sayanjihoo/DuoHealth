@@ -1,38 +1,43 @@
-import { Tabs } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import { useTranslation } from "react-i18next";
-import { tabIcon } from "@/components/TabIcon";
-import { tabScreenOptions } from "@/components/tabOptions";
+import { Ionicons } from "@expo/vector-icons";
+import { Tabs, useRouter } from "expo-router";
+import { Pressable } from "react-native";
+import { tr } from "@/i18n/tr";
+import { fonts } from "@/theme/tokens";
+import { ticketColors } from "@/components/VisitTicket";
 
-export default function PatientTabs() {
-  const { t } = useTranslation();
+function TicketBack() {
+  const router = useRouter();
   return (
-    <>
-      <StatusBar style="light" />
-      <Tabs screenOptions={tabScreenOptions}>
-        <Tabs.Screen
-          name="home"
-          options={{ title: t("patient.tabs.home"), tabBarIcon: tabIcon("home-outline", "home") }}
-        />
-        <Tabs.Screen
-          name="appointments"
-          options={{
-            title: t("patient.tabs.appointments"),
-            tabBarIcon: tabIcon("calendar-outline", "calendar"),
-          }}
-        />
-        <Tabs.Screen
-          name="records"
-          options={{
-            title: t("patient.tabs.records"),
-            tabBarIcon: tabIcon("document-text-outline", "document-text"),
-          }}
-        />
-        <Tabs.Screen
-          name="more"
-          options={{ title: t("patient.tabs.more"), tabBarIcon: tabIcon("menu-outline", "menu") }}
-        />
-      </Tabs>
-    </>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={tr("К талону")}
+      onPress={() => router.navigate("/home")}
+      style={{ paddingHorizontal: 16, minHeight: 44, justifyContent: "center" }}
+    >
+      <Ionicons name="arrow-back" color={ticketColors.ink} size={24} />
+    </Pressable>
+  );
+}
+
+export const unstable_settings = { initialRouteName: "home" };
+
+export default function PatientNavigation() {
+  return (
+    <Tabs
+      backBehavior="initialRoute"
+      tabBar={() => null}
+      screenOptions={{
+        headerStyle: { backgroundColor: ticketColors.paper },
+        headerTitleStyle: { fontFamily: fonts.semibold, color: ticketColors.ink },
+        headerShadowVisible: false,
+        headerLeft: () => <TicketBack />,
+        sceneStyle: { backgroundColor: ticketColors.paper },
+      }}
+    >
+      <Tabs.Screen name="home" options={{ headerShown: false }} />
+      <Tabs.Screen name="appointments" options={{ title: tr("Мои записи") }} />
+      <Tabs.Screen name="records" options={{ title: tr("Медкарта") }} />
+      <Tabs.Screen name="more" options={{ title: tr("Ещё") }} />
+    </Tabs>
   );
 }

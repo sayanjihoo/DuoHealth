@@ -86,6 +86,20 @@ export default function RootLayout() {
   const role = useSession((s) => s.me?.activeRole);
   const ready = (fontsLoaded || Boolean(fontError)) && booted;
 
+  useEffect(
+    () =>
+      useSession.subscribe((state, previous) => {
+        if (
+          previous.me &&
+          (state.status !== "signedIn" ||
+            state.me?.userId !== previous.me.userId ||
+            state.me?.activeRole !== previous.me.activeRole)
+        )
+          queryClient.clear();
+      }),
+    [],
+  );
+
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);

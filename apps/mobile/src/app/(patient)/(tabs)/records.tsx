@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useFiles, useVisits } from "@/api/patient";
 import { FileList } from "@/components/FileList";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { ClinicRibbon } from "@/components/ClinicRibbon";
-import { Card, Notice } from "@/components/Pieces";
+import { Notice } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
+import { ticketColors, ticketType } from "@/components/VisitTicket";
 import { Segmented } from "@/components/Segmented";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDay } from "@/lib/format";
 import { isApiError } from "@/lib/api";
 import { useActiveClinic } from "@/state/useActiveClinic";
-import { space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
 import { awaitingData } from "@/lib/queryState";
 
@@ -27,7 +27,7 @@ type Tab = "visits" | "labs" | "docs" | "media";
 export default function Records() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("visits");
-  const { clinic, branch, accent } = useActiveClinic("records");
+  const { clinic, branch } = useActiveClinic("records");
   const query = useVisits(clinic?.id ?? null);
   const files = useFiles(clinic?.id ?? null);
   const inBranch = <T extends { place: { branchId: number } }>(list: T[] | undefined) =>
@@ -38,16 +38,14 @@ export default function Records() {
 
   return (
     <Screen
-      header={<ClinicRibbon purpose="records" />}
+      header={<ClinicRibbon purpose="records" topInset={false} compact />}
+      backgroundColor={ticketColors.paper}
       refreshing={query.isRefetching || files.isRefetching}
       onRefresh={() => {
         void query.refetch();
         void files.refetch();
       }}
     >
-      <AppText variant="title2" accessibilityRole="header">
-        {tr("Медкарта")}
-      </AppText>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -73,9 +71,10 @@ export default function Records() {
           ) : null}
           <View style={styles.list}>
             {visits.map((v) => (
-              <Card
+              <Pressable
                 key={v.id}
-                accent={accent}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.stub, pressed && { opacity: 0.75 }]}
                 onPress={() =>
                   router.push({
                     pathname: "/visit/[clinicId]/[id]",
@@ -87,17 +86,23 @@ export default function Records() {
                   name: v.doctor.name,
                 })}
               >
-                <AppText variant="title3">{formatDay(v.day, { withWeekday: true })}</AppText>
-                <AppText variant="bodyStrong">{v.doctor.name}</AppText>
-                <AppText variant="caption" tone="muted">
-                  {[v.doctor.position, v.place.branchName].filter(Boolean).join(" · ")}
-                </AppText>
-                {v.sections.length ? (
-                  <AppText variant="caption" tone="primary">
-                    {v.sections.join(" · ")}
+                <View style={styles.stubDate}>
+                  <AppText variant="bodyStrong" style={ticketType.ink}>
+                    {formatDay(v.day)}
                   </AppText>
-                ) : null}
-              </Card>
+                  <AppText variant="caption" style={ticketType.muted}>
+                    {v.time}
+                  </AppText>
+                </View>
+                <View style={styles.stubBody}>
+                  <AppText variant="bodyStrong" style={ticketType.ink}>
+                    {v.doctor.name}
+                  </AppText>
+                  <AppText variant="caption" style={ticketType.muted}>
+                    {v.place.branchName}
+                  </AppText>
+                </View>
+              </Pressable>
             ))}
           </View>
         </>
@@ -162,4 +167,22 @@ export default function Records() {
   );
 }
 
-const styles = StyleSheet.create({ list: { gap: space.md } });
+const styles = StyleSheet.create({
+  list: { gap: 6 },
+  stub: {
+    flexDirection: "row",
+    minHeight: 76,
+    backgroundColor: ticketColors.surface,
+    borderWidth: 1,
+    borderColor: ticketColors.edge,
+  },
+  stubDate: {
+    width: "29%",
+    borderRightWidth: 1,
+    borderStyle: "dashed",
+    borderColor: ticketColors.edge,
+    justifyContent: "center",
+    padding: 10,
+  },
+  stubBody: { flex: 1, padding: 12, gap: 3, justifyContent: "center" },
+});
