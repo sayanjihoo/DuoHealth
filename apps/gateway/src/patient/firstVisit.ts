@@ -135,7 +135,7 @@ export async function bookFirstVisit(
   );
 
   let linked = false;
-  if (account) {
+  if (account && record.source === "mock") {
     const mine = await deps.storage.memberships.listByUser(account.user.id, "patient");
     const existing = mine.find((m) => m.clinicId === clinicId);
     linked = existing?.mydocPatientId === result.patientId;

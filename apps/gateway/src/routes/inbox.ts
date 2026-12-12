@@ -12,7 +12,7 @@ import {
   WaitlistSubscriptionResponseSchema,
   waitlistOfferDeadline,
 } from "@mydoc/shared";
-import { authOf, requireRole, type GatewayDeps } from "../http/context";
+import { accountMemberships, authOf, requireRole, type GatewayDeps } from "../http/context";
 import { waitlistReport } from "../waitlist/service";
 
 const secured = [{ bearerAuth: [] }];
@@ -36,11 +36,20 @@ export function registerInboxRoutes(app: FastifyInstance, deps: GatewayDeps): vo
     },
     async (req) => {
       const auth = authOf(req);
-      const [stored, clinics] = await Promise.all([
+      const [stored, clinics, memberships] = await Promise.all([
         deps.storage.inbox.list(auth.user.id, auth.role, 100),
         deps.registry.accountClinics(),
+        accountMemberships(deps, auth),
       ]);
-      const names = new Map(clinics.map((clinic) => [clinic.id, clinic.name]));
+      const allowed = new Set(memberships.map((membership) => membership.clinicId));
+      const names = new Map(
+        clinics
+          .filter(
+            (clinic) =>
+              clinic.source === "mock" || auth.role !== "patient" || allowed.has(clinic.id),
+          )
+          .map((clinic) => [clinic.id, clinic.name]),
+      );
       const items = stored.filter((item) => names.has(item.clinicId));
       return {
         items: await Promise.all(
@@ -121,11 +130,17 @@ export function registerInboxRoutes(app: FastifyInstance, deps: GatewayDeps): vo
     },
     async (req) => {
       const auth = requireRole(req, "patient");
-      const [stored, clinics] = await Promise.all([
+      const [stored, clinics, memberships] = await Promise.all([
         deps.storage.waitlist.listByUser(auth.user.id),
         deps.registry.accountClinics(),
+        accountMemberships(deps, auth),
       ]);
-      const allowed = new Set(clinics.map((clinic) => clinic.id));
+      const current = new Set(memberships.map((membership) => membership.clinicId));
+      const allowed = new Set(
+        clinics
+          .filter((clinic) => clinic.source === "mock" || current.has(clinic.id))
+          .map((clinic) => clinic.id),
+      );
       const subs = stored.filter((subscription) => allowed.has(subscription.clinicId));
       return { subscriptions: await Promise.all(subs.map((s) => deps.waitlist.toDto(s))) };
     },

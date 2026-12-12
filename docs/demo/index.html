@@ -361,10 +361,9 @@
           <a
             class="action"
             style="--c: var(--alpha)"
-            href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-4bc6137/DuoHealth-Android-0.1.0-4bc6137-arm64.apk"
+            href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-v3/DuoHealth-Android-0.1.0-v3-arm64.apk"
           >
-            <strong>Android (GitHub)</strong
-            ><small>Пилотная сборка 4bc6137 для Android 7 и новее, ARM64. Скачивание проверено.</small
+            <strong>Android (GitHub)</strong><small>Сборка V3 для Android 7 и новее, ARM64.</small
             ><span class="go">Скачать APK</span>
           </a>
           <a
@@ -553,6 +552,18 @@
         </div>
       </section>
 
+      <section aria-labelledby="mydoc-verified">
+        <h2 id="mydoc-verified">Проверка тестового MyDoc</h2>
+        <p>
+          Подтверждено чтение филиалов MD и MD‑2, услуг, специалистов, источников и свободных окон.
+          При проверке было 39 окон на 14 декабря в MD и 40 на 15 декабря в MD‑2.
+        </p>
+        <p>
+          Кабинеты на этой странице используют вымышленные данные. Сохранение протокола локально
+          согласовано заказчиком. Контрольная запись в MyDoc требует отдельного разрешения.
+        </p>
+      </section>
+
       <section aria-labelledby="assistants">
         <h2 id="assistants">Подбор времени и пояснение анализов</h2>
         <p>Подбор времени и пояснение учебных бланков доступны в веб-демо и мобильных сборках.</p>
@@ -622,11 +633,14 @@
       </section>
 
       <p class="note">
-        Для демонстрации используйте вымышленные данные. Запуск новой сборки на физическом
-        Android ожидает проверки.
-        <a href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-f2dfeb0/DuoHealth-Android-0.1.0-f2dfeb0-arm64.apk"
+        Для демонстрации используйте вымышленные данные. Запуск новой сборки на физическом Android
+        ожидает проверки.
+        <a
+          href="https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-4bc6137/DuoHealth-Android-0.1.0-4bc6137-arm64.apk"
           >Резервный APK f2dfeb0</a
-        > · <a href="https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-jury"
+        >
+        ·
+        <a href="https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-jury"
           >Релиз для жюри</a
         >.
       </p>
@@ -641,7 +655,14 @@
         const panel = document.getElementById("window-history");
         const output = document.getElementById("window-events");
         const refresh = document.getElementById("update-window");
-        const clock = new Intl.DateTimeFormat("ru", {timeZone:"Asia/Almaty", day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+        const clock = new Intl.DateTimeFormat("ru", {
+          timeZone: "Asia/Almaty",
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
         const line = (tag, content) => {
           const node = document.createElement(tag);
           node.textContent = content;
@@ -652,27 +673,49 @@
           refresh.disabled = true;
           output.textContent = "Загрузка истории…";
           try {
-            const response = await fetch("/v1/meta/waitlist?clinicId=alpha", {cache:"no-store"});
+            const response = await fetch("/v1/meta/waitlist?clinicId=alpha", { cache: "no-store" });
             if (!response.ok) throw Error();
             const data = await response.json();
             const h = data.windowHistory;
             output.replaceChildren();
             if (!h) {
-              line("p","За выбранный период предложений пока нет.");
+              line("p", "За выбранный период предложений пока нет.");
               return;
             }
-            line("h3",h.day + " · " + h.time);
-            for (const [title,time] of [["Окно освободилось",h.releasedAt],["Предложение отправлено",h.sentAt],["Пациент принял предложение",h.acceptedAt],["Запись подтверждена",h.bookedAt]]) {
-              if (time) line("p",clock.format(new Date(time)) + " · " + title);
+            line("h3", h.day + " · " + h.time);
+            for (const [title, time] of [
+              ["Окно освободилось", h.releasedAt],
+              ["Предложение отправлено", h.sentAt],
+              ["Пациент принял предложение", h.acceptedAt],
+              ["Запись подтверждена", h.bookedAt],
+            ]) {
+              if (time) line("p", clock.format(new Date(time)) + " · " + title);
             }
-            if (h.appointmentId != null) line("strong","Запись №" + h.appointmentId);
-            if (h.bookedAt) line("p","От предложения до подтверждения прошло " + Math.round((Date.parse(h.bookedAt)-Date.parse(h.sentAt))/1000) + " с.");
-            if (h.releasedAt && h.bookedAt) line("p","От освобождения до заполнения окна прошло " + Math.round((Date.parse(h.bookedAt)-Date.parse(h.releasedAt))/1000) + " с.");
-            if (!h.releasedAt) line("p","Время освобождения окна в этом отчёте не подтверждено.");
-          } catch { output.textContent = "Не удалось загрузить историю. Попробуйте обновить."; }
-          finally { refresh.disabled = false; }
+            if (h.appointmentId != null) line("strong", "Запись №" + h.appointmentId);
+            if (h.bookedAt)
+              line(
+                "p",
+                "От предложения до подтверждения прошло " +
+                  Math.round((Date.parse(h.bookedAt) - Date.parse(h.sentAt)) / 1000) +
+                  " с.",
+              );
+            if (h.releasedAt && h.bookedAt)
+              line(
+                "p",
+                "От освобождения до заполнения окна прошло " +
+                  Math.round((Date.parse(h.bookedAt) - Date.parse(h.releasedAt)) / 1000) +
+                  " с.",
+              );
+            if (!h.releasedAt) line("p", "Время освобождения окна в этом отчёте не подтверждено.");
+          } catch {
+            output.textContent = "Не удалось загрузить историю. Попробуйте обновить.";
+          } finally {
+            refresh.disabled = false;
+          }
         }
-        panel.addEventListener("toggle", () => { if (panel.open) loadHistory(); });
+        panel.addEventListener("toggle", () => {
+          if (panel.open) loadHistory();
+        });
         refresh.addEventListener("click", loadHistory);
       })();
     </script>

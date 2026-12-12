@@ -11,6 +11,7 @@ import {
   type NotificationSettingsUpdateBody,
 } from "@mydoc/shared";
 import type { AuthContext } from "../auth/sessions";
+import { membershipIsCurrent } from "../auth/linking";
 import { audit, type GatewayDeps } from "../http/context";
 import type { DeviceRecord, InboxItem } from "../storage/types";
 import type { PushSender } from "./push";
@@ -35,6 +36,16 @@ export class Notifications {
   /** The only way an event reaches a person: inbox line first, then push if wanted. */
   async deliver(item: InboxItem): Promise<void> {
     if (!(await this.deps.registry.allowsAccountAccess(item.clinicId))) return;
+    const clinic = await this.deps.registry.get(item.clinicId);
+    if (clinic.source === "mydoc" && item.role === "patient") {
+      const memberships = await this.deps.storage.memberships.listByUser(item.userId, item.role);
+      if (
+        !memberships.some(
+          (m) => m.clinicId === clinic.id && membershipIsCurrent(m, clinic.source, this.deps.now()),
+        )
+      )
+        return;
+    }
     await this.deps.storage.inbox.add(item);
     if (!this.pushEnabled) return;
     try {

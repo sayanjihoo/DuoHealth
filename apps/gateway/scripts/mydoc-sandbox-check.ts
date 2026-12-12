@@ -4,18 +4,28 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { open, readFile } from "node:fs/promises";
+import { z } from "zod";
 import {
   AppointmentResponseSchema,
   AvailabilityResponseSchema,
   BookingDoctorsResponseSchema,
   BookingServicesResponseSchema,
   ClinicsResponseSchema,
-  FirstAppointmentBodySchema,
+  CreateAppointmentBodySchema,
+  addDaysToMyDocDate,
+  todayInMyDoc,
   type Appointment,
 } from "@mydoc/shared";
 import { buildGateway } from "../src/app";
 import { loadPatientSources, selectPatientSource } from "../src/clinics/patientSources";
 import { loadConfig } from "../src/config";
+import { createAppointment } from "../src/patient/appointments";
+import type { MembershipRecord } from "../src/storage/types";
+
+const ApprovedBookingSchema = CreateAppointmentBodySchema.extend({
+  syntheticTestCardId: z.number().int().positive(),
+  confirmedSynthetic: z.literal(true),
+});
 
 const env = process.env;
 const writes = process.argv.includes("--apply");
@@ -47,7 +57,6 @@ const config = loadConfig({
   MYDOC_CLINIC_SANDBOX_URL: env.MYDOC_TEST_API_URL,
   MYDOC_CLINIC_SANDBOX_SOURCE_ID: env.MYDOC_TEST_SOURCE_ID,
   MYDOC_API_ORIGINS: env.MYDOC_TEST_API_ORIGINS,
-  MYDOC_ALLOW_FIRST_BOOKING: writes ? "true" : "false",
   MYDOC_MIN_TIME_MS: "2000",
   SYNC_INTERVAL_MS: "0",
   PUSH_PROVIDER: "off",
@@ -70,6 +79,7 @@ try {
   const record = await deps.registry.get("sandbox");
   const client = await deps.registry.client("sandbox");
   if (!writes) {
+    const tomorrow = addDaysToMyDocDate(todayInMyDoc(new Date()), 1);
     console.log(
       JSON.stringify({
         scope: "authorized-subscriber",
@@ -99,23 +109,52 @@ try {
         : [];
       const doctor = doctors[0];
       stage = "availability";
-      const availability = doctor
+      let availability = doctor
         ? AvailabilityResponseSchema.parse(
-            await get(`${prefix}/availability?${query}&doctorId=${doctor.id}`),
+            await get(`${prefix}/availability?${query}&doctorId=${doctor.id}&date=${tomorrow}`),
           )
         : null;
+      const later = availability?.availableDates.find((date) => date > tomorrow);
+      if (doctor && later && !availability?.times.length) {
+        availability = AvailabilityResponseSchema.parse(
+          await get(`${prefix}/availability?${query}&doctorId=${doctor.id}&date=${later}`),
+        );
+      }
+      stage = "worktime";
+      const worktime = doctor
+        ? await client
+            .worktime({
+              branch_id: branch.id,
+              user_id: doctor.id,
+              limit: 25,
+            })
+            .then((result) => ({ status: "verified", rows: result.items.length }))
+            .catch(() => ({ status: "unavailable", rows: null }))
+        : { status: "no-specialist", rows: null };
+      const label = [branch.shortName, branch.name]
+        .map(
+          (value) =>
+            value
+              ?.normalize("NFKC")
+              .toUpperCase()
+              .match(/\bMD(?:[\s\p{Pd}_]*2)?\b/u)?.[0],
+        )
+        .find((value) => value !== undefined);
       console.log(
         JSON.stringify({
           branchId: branch.id,
+          branchCode: label?.endsWith("2") ? "MD-2" : (label ?? null),
           serviceCount: services.length,
           doctorCount: doctors.length,
-          slotCount: availability?.times.length ?? 0,
+          checkedDay: availability?.date ?? tomorrow,
+          slotCount: availability && availability.date >= tomorrow ? availability.times.length : 0,
+          worktime,
         }),
       );
     }
   }
   const selection = writes
-    ? FirstAppointmentBodySchema.parse(
+    ? ApprovedBookingSchema.parse(
         JSON.parse(await readFile(env.MYDOC_TEST_APPOINTMENT_FILE!, "utf8")),
       )
     : null;
@@ -159,6 +198,30 @@ try {
       !availability.times.some((item) => item.time === selection.time)
     )
       throw new Error("slot not available");
+    stage = "approved existing test card";
+    const card = await client.patients(
+      { id: selection.syntheticTestCardId, limit: 2 },
+      { maxPages: 1 },
+    );
+    const matching = card.items.filter((patient) => patient.id === selection.syntheticTestCardId);
+    if (card.truncated || matching.length !== 1) throw new Error("test card not confirmed");
+    const body = CreateAppointmentBodySchema.parse(selection);
+    const user = await deps.storage.users.create({
+      phone: "77000000000",
+      displayName: "Sandbox operator",
+    });
+    const { session } = await deps.sessions.create(user, ["patient"], "patient", null);
+    const now = new Date();
+    const membership: MembershipRecord = {
+      userId: user.id,
+      role: "patient",
+      clinicId: "sandbox",
+      mydocPatientId: selection.syntheticTestCardId,
+      mydocUserId: null,
+      branchIds: [],
+      linkedAt: now,
+      linkedBy: "iin",
+    };
     stage = "exclusive write approval";
     // Open before dispatch. A crash or lost response must not permit another assertion of approval.
     attempt = await open(env.MYDOC_TEST_ATTEMPT_FILE!, "wx", 0o600);
@@ -168,16 +231,11 @@ try {
     await attempt.sync();
     const key = randomUUID();
     const submit = () =>
-      app.inject({
-        method: "POST",
-        url: `${prefix}/first-appointment`,
-        payload: selection,
-        headers: { "idempotency-key": key },
-      });
+      createAppointment(deps, { user, session, role: "patient" }, membership, body, key, now);
     stage = "single booking";
     const response = await submit();
-    if (response.statusCode !== 201) throw new Error("booking not confirmed");
-    const appointment = AppointmentResponseSchema.parse(response.json()).appointment;
+    if (response.replayed) throw new Error("unexpected replay on first request");
+    const { appointment } = AppointmentResponseSchema.parse({ appointment: response.appointment });
     function verify(a: Appointment) {
       if (
         a.place.clinicId !== "sandbox" ||
@@ -198,10 +256,7 @@ try {
     verify(appointment);
     stage = "idempotent replay";
     const replay = await submit();
-    if (
-      replay.statusCode !== 200 ||
-      AppointmentResponseSchema.parse(replay.json()).appointment.id !== appointment.id
-    ) {
+    if (!replay.replayed || replay.appointment.id !== appointment.id) {
       throw new Error("idempotent replay not confirmed");
     }
     await attempt.writeFile(

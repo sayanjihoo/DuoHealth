@@ -72,6 +72,7 @@ async function establishSession(
       user.id,
       identity.patient.iin,
       identity.phone,
+      deps.now,
     );
     roles.push("patient");
   }

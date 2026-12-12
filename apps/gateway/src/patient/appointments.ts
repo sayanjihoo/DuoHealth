@@ -84,7 +84,10 @@ export async function toAppointment(
     view === "summary"
       ? deps.directory.doctorSummary(clinicId, row.master_id)
       : deps.directory.doctor(clinicId, row.master_id),
-    deps.directory.serviceMap(clinicId).catch(() => new Map()),
+    (view === "summary"
+      ? deps.directory.summaryServiceMap(clinicId)
+      : deps.directory.serviceMap(clinicId)
+    ).catch(() => new Map()),
   ]);
   const times = timesOf(row);
   const status = statusOf(row);

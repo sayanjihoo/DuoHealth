@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { ClinicsQuerySchema, ClinicsResponseSchema } from "@mydoc/shared";
-import { authOf, type GatewayDeps } from "../http/context";
+import { accountMemberships, authOf, type GatewayDeps } from "../http/context";
 
 export function registerClinicRoutes(app: FastifyInstance, deps: GatewayDeps): void {
   app.withTypeProvider<ZodTypeProvider>().get(
@@ -28,7 +28,7 @@ export function registerClinicRoutes(app: FastifyInstance, deps: GatewayDeps): v
         );
       }
 
-      const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
+      const memberships = await accountMemberships(deps, auth);
       const byClinic = new Map(memberships.map((membership) => [membership.clinicId, membership]));
       return deps.registry.publicList(
         (await deps.registry.accountClinics()).flatMap((record) => {

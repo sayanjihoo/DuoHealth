@@ -39,13 +39,20 @@ export interface ServiceInfo {
 export class ClinicDirectory {
   private readonly users = new TtlCache<Map<number, string>>(100);
   private readonly positions = new TtlCache<Map<number, string>>(100);
-  private readonly services = new TtlCache<Map<number, ServiceInfo>>(100);
+  private readonly services: TtlCache<Map<number, ServiceInfo>>;
+  private readonly recentServices: TtlCache<Map<number, ServiceInfo>>;
   private readonly bookingServicesCache = new TtlCache<BookingServicesResult>(500);
   private readonly bookingStaffCache = new TtlCache<MyDocBookingStaff[]>(500);
   private readonly slots = new TtlCache<BookingAvailabilityResult>(2000);
   private readonly patients = new TtlCache<PatientBrief | null>(5000);
 
-  constructor(private readonly registry: ClinicRegistry) {}
+  constructor(
+    private readonly registry: ClinicRegistry,
+    now: () => number = Date.now,
+  ) {
+    this.services = new TtlCache(100, now);
+    this.recentServices = new TtlCache(100, now);
+  }
 
   private userNames(clinicId: string): Promise<Map<number, string>> {
     return this.users.getOrLoad(clinicId, TTL.users, async () => {
@@ -105,13 +112,25 @@ export class ClinicDirectory {
     return this.services.getOrLoad(clinicId, TTL.services, async () => {
       const client = await this.registry.client(clinicId);
       const res = await client.services({}, PRIORITY.normal);
-      return new Map(
+      const services = new Map(
         res.items.map((s) => [
           s.id,
           { name: s.name, cost: Number(s.cost) || 0, durationSec: Number(s.duration) || 0 },
         ]),
       );
+      this.recentServices.set(clinicId, services, 2 * TTL.services);
+      return services;
     });
+  }
+
+  /** Summary names can briefly use the last public directory while it refreshes in the background.
+   * The appointment's cost, status, and time come from the current journal in all views. */
+  summaryServiceMap(clinicId: string): Promise<Map<number, ServiceInfo>> {
+    const pending = this.serviceMap(clinicId);
+    const recent = this.recentServices.get(clinicId);
+    if (!recent) return pending;
+    void pending.catch(() => undefined);
+    return Promise.resolve(recent);
   }
 
   async place(clinicId: string, branchId: number): Promise<Place> {

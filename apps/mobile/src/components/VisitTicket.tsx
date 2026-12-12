@@ -105,6 +105,7 @@ const styles = StyleSheet.create({
   button: {
     alignItems: "center",
     justifyContent: "center",
+    minWidth: 44,
     minHeight: 54,
     paddingVertical: 10,
     paddingHorizontal: 18,

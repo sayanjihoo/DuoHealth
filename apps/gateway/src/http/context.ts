@@ -2,6 +2,7 @@ import type { FastifyRequest } from "fastify";
 import { AppError, type CapabilityMap, type Me, type Role } from "@mydoc/shared";
 import { maskPhone } from "@mydoc/shared";
 import type { AuthProvider } from "../auth/provider";
+import { membershipIsCurrent } from "../auth/linking";
 import type { AuthContext, SessionService } from "../auth/sessions";
 import type { ClinicDirectory } from "../clinics/directory";
 import type { ClinicRegistry } from "../clinics/registry";
@@ -83,10 +84,13 @@ export async function membershipOf(
   auth: AuthContext,
   clinicId: string,
 ): Promise<MembershipRecord> {
-  const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
+  const memberships = await accountMemberships(deps, auth);
   const membership = memberships.find((m) => m.clinicId === clinicId);
-  if (!membership || !(await deps.registry.allowsAccountAccess(clinicId))) {
-    throw new AppError("FORBIDDEN", "Нет доступа к данным этой клиники.");
+  if (!membership) {
+    throw new AppError(
+      "FORBIDDEN",
+      "Нет доступа к данным этой клиники. При необходимости войдите заново.",
+    );
   }
   return membership;
 }
@@ -99,13 +103,20 @@ export async function accountMemberships(
     deps.storage.memberships.listByUser(auth.user.id, auth.role),
     deps.registry.accountClinics(),
   ]);
-  const allowed = new Set(clinics.map((clinic) => clinic.id));
-  return memberships.filter((membership) => allowed.has(membership.clinicId));
+  const sources = new Map(clinics.map((clinic) => [clinic.id, clinic.source]));
+  const now = deps.now();
+  return memberships.filter((membership) => {
+    const source = sources.get(membership.clinicId);
+    return source !== undefined && membershipIsCurrent(membership, source, now);
+  });
 }
 
 export async function buildMe(deps: GatewayDeps, auth: AuthContext): Promise<Me> {
-  const memberships = await deps.storage.memberships.listByUser(auth.user.id, auth.role);
-  const clinics = new Map((await deps.registry.accountClinics()).map((c) => [c.id, c]));
+  const [memberships, records] = await Promise.all([
+    accountMemberships(deps, auth),
+    deps.registry.accountClinics(),
+  ]);
+  const clinics = new Map(records.map((c) => [c.id, c]));
   return {
     userId: auth.user.id,
     displayName: auth.user.displayName,

@@ -1,20 +1,33 @@
 import { PRIORITY } from "@mydoc/mydoc-client";
-import { normalizePhone, type Role } from "@mydoc/shared";
+import { normalizePhone, type ClinicSource, type Role } from "@mydoc/shared";
 import type { ClinicRegistry } from "../clinics/registry";
 import type { MembershipRecord, Storage } from "../storage/types";
 import type { AuthIdentity } from "./provider";
 
 export interface LinkResult {
   memberships: MembershipRecord[];
-  /** Clinics where MyDoc could not be reached; previous links were kept. */
+  /** Clinics whose lookup failed. The account must authenticate again to retry the lookup. */
   unreachable: string[];
+}
+
+export const LIVE_PATIENT_LINK_TTL_MS = 30 * 60_000;
+
+/** linkedAt is the last successful identity check, never the last time a session was used. */
+export function membershipIsCurrent(
+  membership: MembershipRecord,
+  source: ClinicSource,
+  now: number,
+): boolean {
+  if (source !== "mydoc" || membership.role !== "patient") return true;
+  const age = now - membership.linkedAt.getTime();
+  return !!membership.mydocPatientId && age >= 0 && age < LIVE_PATIENT_LINK_TTL_MS;
 }
 
 /**
  * Finds the patient's EXISTING cards by IIN — the primary key per ТЗ 2.4 — in every connected
  * clinic, using the documented GET /patients?iin=. Never creates cards. Clinics are queried in
  * parallel. An IIN lookup must be complete and unique, and the phone must match the verified
- * identity. When a clinic cannot answer, retain its existing link without creating a new one.
+ * identity. A failed live lookup revokes the previous link; a new verified login can restore it.
  */
 export async function linkPatientCards(
   storage: Storage,
@@ -22,6 +35,7 @@ export async function linkPatientCards(
   userId: string,
   iin: string,
   verifiedPhone: string,
+  now: () => number = Date.now,
 ): Promise<LinkResult> {
   const clinics = (await registry.accountClinics()).filter(
     (clinic) => clinic.capabilities.records !== "unavailable",
@@ -42,7 +56,7 @@ export async function linkPatientCards(
         const card = matches[0];
         if (card && normalizePhone(card.phone ?? "") !== verifiedPhone) return null;
         const booked = previous.find((m) => m.clinicId === clinic.id && m.linkedBy === "booking");
-        if (!card && booked?.mydocPatientId) {
+        if (clinic.source === "mock" && !card && booked?.mydocPatientId) {
           const lookup = await client.patients(
             { id: booked.mydocPatientId, limit: 2 },
             { maxPages: 1, priority: PRIORITY.interactive },
@@ -63,13 +77,15 @@ export async function linkPatientCards(
               mydocPatientId: card.id,
               mydocUserId: null,
               branchIds: [],
-              linkedAt: new Date(),
+              linkedAt: new Date(now()),
               linkedBy: "iin" as const,
             }
           : null;
       } catch {
         unreachable.push(clinic.id);
-        return previous.find((m) => m.clinicId === clinic.id) ?? null;
+        return clinic.source === "mock"
+          ? (previous.find((m) => m.clinicId === clinic.id) ?? null)
+          : null;
       }
     }),
   );

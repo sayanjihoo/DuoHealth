@@ -133,7 +133,7 @@ export async function buildGateway(
     config,
     storage,
     registry,
-    directory: new ClinicDirectory(registry),
+    directory: new ClinicDirectory(registry, options.now),
     sessions,
     authProvider,
     now: options.now ?? Date.now,

@@ -1,8 +1,66 @@
 import { describe, expect, it } from "vitest";
+import { linkPatientCards, LIVE_PATIENT_LINK_TTL_MS } from "../auth/linking";
+import { TTL } from "../clinics/directory";
 import { safeUrl } from "../patient/records";
 import { ADMIN_KEY, createHarness, PHONES, TEST_TOKENS } from "./harness";
 
 describe("patient identity", () => {
+  it("expires live access and drops the link on a failed verification until a successful login", async () => {
+    let now = Date.now();
+    let offline = false;
+    const phone = "77000000001";
+    const iin = "000000000001";
+    const env = await createHarness({
+      now: () => now,
+      config: {
+        AUTH_PROVIDER: "mydoc",
+        MYDOC_CLINIC_SANDBOX_TOKEN: TEST_TOKENS.alpha,
+        MYDOC_CLINIC_SANDBOX_NAME: "Synthetic live test",
+        MYDOC_CLINIC_SANDBOX_URL: "https://live.test/api",
+      },
+      wrapFetch: (next) => async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/patients") && url.searchParams.has("iin")) {
+          if (offline) return new Response(null, { status: 503 });
+          return Response.json({
+            IsSuccess: true,
+            Data: [{ id: 1001, iin, phone }],
+            Pagination: { HasMore: false },
+          });
+        }
+        return next(input, init);
+      },
+    });
+    try {
+      const { deps } = env;
+      const user = await deps.storage.users.create({ phone, displayName: "Synthetic patient" });
+      const verify = () =>
+        linkPatientCards(deps.storage, deps.registry, user.id, iin, phone, deps.now);
+      expect((await verify()).memberships.map((m) => m.clinicId)).toEqual(["sandbox"]);
+      const { tokens } = await deps.sessions.create(user, ["patient"], "patient", null);
+      const memberships = async (token: string) =>
+        (await env.get("/v1/me", token)).json().memberships as { clinicId: string }[];
+      expect(await memberships(tokens.accessToken)).toMatchObject([{ clinicId: "sandbox" }]);
+
+      now += LIVE_PATIENT_LINK_TTL_MS;
+      const refreshed = await deps.sessions.refresh(tokens.refreshToken);
+      expect(await memberships(refreshed.tokens.accessToken)).toEqual([]);
+      expect(
+        (await env.get("/v1/patient/clinics/sandbox/visits", refreshed.tokens.accessToken))
+          .statusCode,
+      ).toBe(403);
+
+      expect((await verify()).memberships).toHaveLength(1);
+      offline = true;
+      expect(await verify()).toMatchObject({ memberships: [], unreachable: ["sandbox"] });
+      expect(await deps.storage.memberships.listByUser(user.id, "patient")).toEqual([]);
+      offline = false;
+      expect((await verify()).memberships).toHaveLength(1);
+    } finally {
+      await env.close();
+    }
+  });
+
   it.each(["duplicate", "mismatched phone", "truncated"] as const)(
     "withholds access in the clinic with a %s identity lookup",
     async (kind) => {
@@ -57,6 +115,42 @@ describe("patient identity", () => {
       await env.close();
     }
   });
+});
+
+it("uses only recent public service names in summaries and coalesces the refresh", async () => {
+  let now = Date.now();
+  let reads = 0;
+  let release = () => {};
+  const blockedRefresh = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const env = await createHarness({
+    now: () => now,
+    wrapFetch: (next) => async (input, init) => {
+      if (new URL(String(input)).pathname.endsWith("/services")) {
+        reads++;
+        if (reads > 1) await blockedRefresh;
+      }
+      return next(input, init);
+    },
+  });
+  try {
+    const directory = env.deps.directory;
+    const original = await directory.serviceMap("alpha");
+    now += TTL.services + 1;
+    const summaries = await Promise.all([
+      directory.summaryServiceMap("alpha"),
+      directory.summaryServiceMap("alpha"),
+    ]);
+    const fresh = directory.serviceMap("alpha");
+    expect(summaries).toEqual([original, original]);
+    release();
+    expect(await fresh).toEqual(original);
+    expect(reads).toBe(2);
+  } finally {
+    release();
+    await env.close();
+  }
 });
 
 describe("external addresses and first writes", () => {
