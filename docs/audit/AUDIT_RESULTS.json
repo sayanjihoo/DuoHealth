@@ -1,0 +1,103 @@
+{
+  "project": "DuoHealth",
+  "initial_commit": "f95876320017318d28bcb64c133153adc037cb50",
+  "final_commit": "5c1ccfca4185105f0142d422e1c32c5a29b19b94",
+  "branch": "codex/final-mvp-hardening",
+  "public_deployment_commit": "f95876320017318d28bcb64c133153adc037cb50",
+  "mobile_source_commit": "5ae30eb4da4d1ea56690fc1bac6df10d19e2f7c9",
+  "tests": {
+    "passed": 321,
+    "failed": 0,
+    "skipped": 1,
+    "not_run": null,
+    "skip_reason": "PostgreSQL-specific test; also executed in the separate suite",
+    "postgres": {
+      "version": 16,
+      "passed": 149,
+      "failed": 0,
+      "skipped": 0,
+      "independent_run_with_overlapping_tests": true
+    },
+    "browser": {
+      "scenario_scripts_passed": 10,
+      "a11y_audit": "FAIL",
+      "a11y_violations": 2,
+      "a11y_unique_components": 1,
+      "environment": "mobile Chromium with a synthetic MyDoc server"
+    },
+    "lint": "PASS",
+    "typecheck": "PASS",
+    "frozen_install": "PASS"
+  },
+  "builds": {
+    "android": "PASS_LOCAL_SIGNED_APK",
+    "ios": "PASS_LOCAL_EXPO_EXPORT_AND_ASSET_VALIDATION",
+    "gateway": "PASS_LOCAL_STARTUP",
+    "gateway_clean_docker": "BLOCKED_REGISTRY_ACCESS_FROM_BUILD_CONTAINER"
+  },
+  "integration": {
+    "real_mydoc_auth": "API_BLOCKED",
+    "real_booking": "BLOCKED_APPROVED_SYNTHETIC_PATIENT_AND_WRITE_PERMISSION",
+    "mis_readback": "BLOCKED_NO_CONTROL_BOOKING",
+    "real_protocol_save": "API_BLOCKED",
+    "multi_clinic": "VERIFIED_DEMO_AND_LIVE_CATALOG_READ",
+    "live_catalog_endpoints": [
+      "/branches", "/patientsources", "/bookingservices", "/bookingstaff", "/bookingavailability"
+    ],
+    "live_test_branches": 2,
+    "selected_live_source_id": 54,
+    "live_write_count": 0,
+    "local_model_fallback": "VERIFIED_DEMO",
+    "new_live_model_run": "NOT_RUN"
+  },
+  "security": {
+    "critical_open": 0,
+    "high_open": 0,
+    "medium_open": 2,
+    "low_open": 0,
+    "count_scope": "Production dependency audit and confirmed unresolved vulnerabilities in reviewed code. Excludes operational prerequisites and untested external systems."
+  },
+  "physical_device_tests": {
+    "android": "NOT_RUN",
+    "ios": "NOT_RUN"
+  },
+  "requirements": {
+    "total": 61,
+    "enumerated_including_excluded": 65,
+    "mandatory": 35,
+    "mandatory_confirmed_in_any_environment": 23,
+    "mandatory_confirmed_in_live_target": 0,
+    "verified_live": 1,
+    "verified_demo": 17,
+    "verified_local": 15,
+    "mock": 10,
+    "partial": 9,
+    "api_blocked": 3,
+    "unverified": 6
+  },
+  "remaining_blockers": [
+    "Official real patient and doctor authorization with verifiable claims and branch permissions",
+    "Official protocol write and exact MyDoc encounter-to-journal linkage contracts",
+    "Explicitly approved synthetic patient, appointment slot and desktop MyDoc readback",
+    "Physical Android and iOS acceptance and an HTTPS deployment for the candidate",
+    "Registry access from the clean Docker build environment",
+    "Approved offsite backup and alert delivery for restricted pilot"
+  ],
+  "evidence_files": [
+    "evidence/checks/final-tests.log",
+    "evidence/checks/final-pg.log",
+    "evidence/checks/baseline-reproductions.json",
+    "evidence/checks/dependency-audit-summary.json",
+    "evidence/checks/mydoc-catalog-read.jsonl",
+    "evidence/checks/mobile-assets.log",
+    "evidence/checks/android-signature.log",
+    "evidence/checks/performance-before.log",
+    "evidence/checks/performance-final.log",
+    "evidence/checks/final-docker.log",
+    "evidence/browser/walk_pilot/test.log",
+    "evidence/browser/a11y_audit/test.log",
+    "source/docs/audit/E2E_RESULTS.md",
+    "source/docs/audit/REQUIREMENTS_TRACEABILITY_MATRIX.md",
+    "SHA256SUMS"
+  ]
+}
