@@ -10,10 +10,17 @@ const DEMO_GUIDES: Record<string, string> = {
   ),
 };
 
-export function AppointmentPreparation({ appointment }: { appointment: Appointment }) {
+export function AppointmentPreparation({
+  appointment,
+  followUp = false,
+}: {
+  appointment: Appointment;
+  followUp?: boolean;
+}) {
   const { place, status, day, timeFrom, services } = appointment;
-  if (place.source !== "mock" || (status !== "confirmed" && status !== "prepaid")) return null;
-  if (myDocDayTimeToDate(day, timeFrom).getTime() <= Date.now()) return null;
+  if (place.source !== "mock") return null;
+  if (!followUp && status !== "confirmed" && status !== "prepaid") return null;
+  if (!followUp && myDocDayTimeToDate(day, timeFrom).getTime() <= Date.now()) return null;
   const guides = services.flatMap(({ id, name }) => {
     const material = DEMO_GUIDES[`${place.clinicId}:${id}`];
     return material ? [{ id, name, material }] : [];
@@ -24,11 +31,13 @@ export function AppointmentPreparation({ appointment }: { appointment: Appointme
     <Card>
       <StatusChip label={tr("Памятка демо-клиники")} tone="info" />
       <AppText variant="title3" accessibilityRole="header">
-        {tr("Как подготовиться")}
+        {followUp ? tr("Как подготовиться к повторному приёму") : tr("Как подготовиться")}
       </AppText>
-      <AppText variant="caption" tone="muted">
-        {formatDayLong(day)} · {timeFrom} · {place.branchName}
-      </AppText>
+      {!followUp ? (
+        <AppText variant="caption" tone="muted">
+          {formatDayLong(day)} · {timeFrom} · {place.branchName}
+        </AppText>
+      ) : null}
       {guides.map(({ id, name, material }) => (
         <AppText key={id} variant="body">
           {services.length > 1 ? `${name}. ` : ""}

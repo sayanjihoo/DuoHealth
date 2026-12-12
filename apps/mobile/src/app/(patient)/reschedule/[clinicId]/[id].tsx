@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useAppointments, useRescheduleAppointment } from "@/api/patient";
+import { useAppointment, useRescheduleAppointment } from "@/api/patient";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Card, Notice } from "@/components/Pieces";
@@ -19,14 +19,14 @@ import { awaitingData } from "@/lib/queryState";
 export default function Reschedule() {
   const router = useRouter();
   const params = useLocalSearchParams<{ clinicId: string; id: string }>();
-  const query = useAppointments("upcoming");
+  const id = Number(params.id);
+  const query = useAppointment(params.clinicId, id);
   const { accentOf } = useActiveClinic("records");
-  const a = query.data?.appointments.find(
-    (x) => x.place.clinicId === params.clinicId && String(x.id) === params.id,
-  );
+  const a = query.data?.appointment;
   const [day, setDay] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
-  const move = useRescheduleAppointment(params.clinicId, Number(params.id));
+  const move = useRescheduleAppointment(params.clinicId, id);
+  const submitting = useRef(false);
 
   if (awaitingData(query)) {
     return (
@@ -38,10 +38,14 @@ export default function Reschedule() {
   if (!a) {
     return (
       <Screen topInset={false}>
-        <EmptyState
-          title={tr("Запись не найдена")}
-          action={{ title: tr("Назад"), onPress: () => router.back() }}
-        />
+        {query.error ? (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        ) : (
+          <EmptyState
+            title={tr("Запись не найдена")}
+            action={{ title: tr("Назад"), onPress: () => router.back() }}
+          />
+        )}
       </Screen>
     );
   }
@@ -107,7 +111,18 @@ export default function Reschedule() {
           title={time && day ? tr("Перенести на {{time}}", { time }) : tr("Выберите время")}
           disabled={!time || !day || slotGone}
           loading={move.isPending}
-          onPress={() => day && time && move.mutate({ day, time })}
+          onPress={() => {
+            if (!day || !time || submitting.current) return;
+            submitting.current = true;
+            move.mutate(
+              { day, time },
+              {
+                onSettled: () => {
+                  submitting.current = false;
+                },
+              },
+            );
+          }}
         />
       </View>
     </Screen>

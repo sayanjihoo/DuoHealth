@@ -1,9 +1,26 @@
 import { z } from "zod";
-import { isMyDocDate } from "../time";
+import { isMyDocDate, myDocDayTimeToDate } from "../time";
 import { ClinicIdSchema } from "./me";
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Дата в формате ГГГГ-ММ-ДД");
 const Time = z.string().regex(/^\d{2}:\d{2}$/);
+
+export const WAITLIST_OFFER_TTL_MS = 15 * 60_000;
+export const WAITLIST_OFFER_LEAD_MS = 60_000;
+export function waitlistOfferDeadline(offer: { day: string; time: string; sentAt: Date }): Date {
+  return new Date(
+    Math.min(
+      offer.sentAt.getTime() + WAITLIST_OFFER_TTL_MS,
+      myDocDayTimeToDate(offer.day, offer.time).getTime() - WAITLIST_OFFER_LEAD_MS,
+    ),
+  );
+}
+
+const OfferStateSchema = z.object({
+  expiresAt: z.string(),
+  outcome: z.enum(["sent", "booked", "taken"]),
+  retryable: z.boolean(),
+});
 
 // ---------- inbox (ТЗ 4.11, 5.11, 8) ----------
 
@@ -23,6 +40,7 @@ export const InboxItemSchema = z.object({
   body: z.string(),
   appointmentId: z.number().int().nullable(),
   offerId: z.string().nullable(),
+  offerState: OfferStateSchema.optional(),
   day: Day.nullable(),
   time: Time.nullable(),
   createdAt: z.string(),
@@ -99,6 +117,7 @@ export const WaitlistOfferSchema = z.object({
   time: Time,
   sentAt: z.string(),
   outcome: z.enum(["sent", "booked", "taken"]),
+  expiresAt: z.string().optional(),
 });
 export type WaitlistOfferDto = z.infer<typeof WaitlistOfferSchema>;
 
@@ -135,6 +154,8 @@ export const WaitlistStatsSchema = z.object({
   offersSent: z.number().int(),
   slotsFilled: z.number().int(),
   offersAccepted: z.number().int().optional(),
+  offersExpired: z.number().int().optional(),
+  medianTimeToBookSeconds: z.number().nonnegative().nullable().optional(),
   periodFrom: z.string().optional(),
   periodTo: z.string().optional(),
   source: z.enum(["demo", "mydoc", "gateway"]).optional(),

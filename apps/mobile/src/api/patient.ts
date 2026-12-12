@@ -50,6 +50,8 @@ export const patientKeys = {
   all: (u: string) => ["patient", u] as const,
   appointments: (u: string, scope: "upcoming" | "past") =>
     ["patient", u, "appointments", scope] as const,
+  appointment: (u: string, clinicId: string, id: number) =>
+    ["patient", u, "appointments", clinicId, id] as const,
   services: (u: string, clinicId: string, branchId: number) =>
     ["patient", u, "services", clinicId, branchId] as const,
   doctors: (u: string, clinicId: string, branchId: number, serviceIds: string) =>
@@ -73,8 +75,39 @@ export function useAppointments(scope: "upcoming" | "past", options: { enabled?:
   return useQuery({
     queryKey: patientKeys.appointments(u, scope),
     queryFn: () =>
-      api(`/v1/patient/appointments?scope=${scope}`, { schema: AppointmentsResponseSchema }),
+      api(`/v1/patient/appointments?scope=${scope}&view=summary`, {
+        schema: AppointmentsResponseSchema,
+      }),
     enabled: options.enabled ?? true,
+  });
+}
+
+export function useAppointment(clinicId: string, id: number) {
+  const u = useUserKey();
+  return useQuery({
+    queryKey: patientKeys.appointment(u, clinicId, id),
+    queryFn: () =>
+      api(`/v1/patient/clinics/${clinicId}/appointments/${id}`, {
+        schema: AppointmentResponseSchema,
+      }),
+  });
+}
+
+export function useConfirmAttendance(clinicId: string, id: number) {
+  const u = useUserKey();
+  const queryClient = useQueryClient();
+  const queryKey = patientKeys.appointment(u, clinicId, id);
+  return useMutation({
+    mutationFn: (revision: string) =>
+      api(`/v1/patient/clinics/${clinicId}/appointments/${id}/attendance`, {
+        method: "PUT",
+        body: { revision },
+        schema: AppointmentResponseSchema,
+      }),
+    onSuccess: (result) => queryClient.setQueryData(queryKey, result),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey });
+    },
   });
 }
 

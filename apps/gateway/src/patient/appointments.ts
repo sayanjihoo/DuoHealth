@@ -77,10 +77,13 @@ export async function toAppointment(
   clinicId: string,
   row: MyDocJournalRecord,
   now: Date,
+  view?: "summary",
 ): Promise<Appointment> {
   const [place, doctor, services] = await Promise.all([
     deps.directory.place(clinicId, row.branch_id),
-    deps.directory.doctor(clinicId, row.master_id),
+    view === "summary"
+      ? deps.directory.doctorSummary(clinicId, row.master_id)
+      : deps.directory.doctor(clinicId, row.master_id),
     deps.directory.serviceMap(clinicId).catch(() => new Map()),
   ]);
   const times = timesOf(row);
@@ -123,12 +126,52 @@ export async function loadOwnAppointment(
   return row;
 }
 
+/** Attendance acknowledges the current snapshot of an upcoming visit in DuoHealth. */
+export async function appointmentForPatient(
+  deps: GatewayDeps,
+  membership: MembershipRecord,
+  appointmentId: number,
+  now: Date,
+  confirmRevision?: string,
+): Promise<Appointment> {
+  const row = await loadOwnAppointment(deps, membership, appointmentId);
+  const active =
+    ["waiting", "confirmed", "prepaid"].includes(statusOf(row)) && timesOf(row).startsAt > now;
+  const revision = createHash("sha256")
+    .update(
+      JSON.stringify([
+        row.branch_id,
+        row.master_id,
+        row.day,
+        row.timefrom,
+        row.timeto,
+        row.last_update_time,
+      ]),
+    )
+    .digest("hex");
+  if (confirmRevision !== undefined && (!active || revision !== confirmRevision)) {
+    throw new AppError("CONFLICT", "Запись изменилась. Откройте её заново.");
+  }
+  if (confirmRevision !== undefined) {
+    await deps.storage.attendance.confirm(membership.userId, membership.clinicId, row.id, revision);
+  }
+  const appointment = await toAppointment(deps, membership.clinicId, row, now);
+  if (!active) return appointment;
+  const confirmed = await deps.storage.attendance.get(
+    membership.userId,
+    membership.clinicId,
+    row.id,
+  );
+  return { ...appointment, attendance: { revision, confirmed: confirmed === revision } };
+}
+
 /** Upcoming or past appointments in every clinic where the patient has a card, in parallel. */
 export async function listAppointments(
   deps: GatewayDeps,
   memberships: MembershipRecord[],
   scope: "upcoming" | "past",
   now: Date,
+  view?: "summary",
 ): Promise<{ appointments: Appointment[]; unavailable: string[] }> {
   const unavailable: string[] = [];
   const perClinic = await Promise.all(
@@ -147,7 +190,7 @@ export async function listAppointments(
           const upcoming = status !== "cancelled" && endsAt.getTime() > now.getTime();
           return scope === "upcoming" ? upcoming : !upcoming;
         });
-        return Promise.all(picked.map((r) => toAppointment(deps, m.clinicId, r, now)));
+        return await Promise.all(picked.map((r) => toAppointment(deps, m.clinicId, r, now, view)));
       } catch (error) {
         if (isMyDocError(error)) {
           unavailable.push(m.clinicId);
@@ -246,6 +289,7 @@ export async function createAppointment(
   body: CreateAppointmentBody,
   idempotencyKey: string,
   now: Date,
+  acceptUntil?: Date,
 ): Promise<{ appointment: Appointment; replayed: boolean }> {
   const clinicId = membership.clinicId;
   const patientId = membership.mydocPatientId;
@@ -272,6 +316,12 @@ export async function createAppointment(
       const record = await deps.registry.get(clinicId);
       const client = await deps.registry.client(clinicId);
       const source = await deps.registry.bookingSource(record, client);
+      if (acceptUntil && deps.now() >= acceptUntil.getTime()) {
+        throw new AppError(
+          "CONFLICT",
+          "Срок предложения истёк. Мы продолжим искать для вас время.",
+        );
+      }
       return async () => {
         const created = await client.createAppointment({
           branch_id: body.branchId,

@@ -193,8 +193,10 @@ export const ADMIN_JS = `"use strict";
         );
         tr.appendChild(cell(c.branches === null ? "—" : String(c.branches)));
         var w = c.waitlist;
+        var median = w.medianTimeToBookSeconds == null ? "—" : Math.round(w.medianTimeToBookSeconds) + " с";
         tr.appendChild(cell(w.offersSent + " отправлено · " + w.offersAccepted + " принято · " +
-          w.slotsFilled + " подтверждено. " + w.periodFrom + " – " + w.periodTo +
+          w.slotsFilled + " подтверждено · " + w.offersExpired + " истекло. " +
+          "Медиана от отправки до записи: " + median + ". " + w.periodFrom + " – " + w.periodTo +
           " · " + (w.source === "demo" ? "События демо-МИС" : "События шлюза MyDoc")));
         body.appendChild(tr);
       });

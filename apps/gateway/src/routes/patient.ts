@@ -30,6 +30,7 @@ import {
 } from "@mydoc/shared";
 import { accountMemberships, membershipOf, requireRole, type GatewayDeps } from "../http/context";
 import {
+  appointmentForPatient,
   availability,
   cancelAppointment,
   createAppointment,
@@ -244,6 +245,7 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
         memberships,
         req.query.scope,
         now(),
+        req.query.view,
       );
       const names = new Map((await deps.registry.list()).map((c) => [c.id, c.name]));
       return {
@@ -252,6 +254,51 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
           clinicId,
           clinicName: names.get(clinicId) ?? clinicId,
         })),
+      };
+    },
+  );
+
+  r.get(
+    "/v1/patient/clinics/:clinicId/appointments/:id",
+    {
+      schema: {
+        tags: ["patient: appointments"],
+        summary: "Своя запись по ID",
+        security: secured,
+        params: AppointmentParamsSchema,
+        response: { 200: AppointmentResponseSchema },
+      },
+    },
+    async (req) => {
+      const auth = requireRole(req, "patient");
+      const membership = await membershipOf(deps, auth, req.params.clinicId);
+      return { appointment: await appointmentForPatient(deps, membership, req.params.id, now()) };
+    },
+  );
+
+  r.put(
+    "/v1/patient/clinics/:clinicId/appointments/:id/attendance",
+    {
+      schema: {
+        tags: ["patient: appointments"],
+        summary: "Подтверждение визита пациентом в DuoHealth",
+        security: secured,
+        params: AppointmentParamsSchema,
+        body: z.object({ revision: z.string().regex(/^[a-f0-9]{64}$/) }),
+        response: { 200: AppointmentResponseSchema, 409: ApiErrorSchema },
+      },
+    },
+    async (req) => {
+      const auth = requireRole(req, "patient");
+      const membership = await membershipOf(deps, auth, req.params.clinicId);
+      return {
+        appointment: await appointmentForPatient(
+          deps,
+          membership,
+          req.params.id,
+          now(),
+          req.body.revision,
+        ),
       };
     },
   );

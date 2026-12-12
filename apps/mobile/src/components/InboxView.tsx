@@ -1,9 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { InboxItemDto, MobileInboxItemDto } from "@mydoc/shared";
+import {
+  formatMyDocDateTime,
+  myDocDayTimeToDate,
+  type InboxItemDto,
+  type MobileInboxItemDto,
+} from "@mydoc/shared";
 import { useAcceptOffer, useInbox, useMarkInboxRead } from "@/api/inbox";
+import { useAppointments } from "@/api/patient";
 import { isApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { useActiveClinic } from "@/state/useActiveClinic";
@@ -57,6 +63,19 @@ export function InboxView({ topInset = true }: { topInset?: boolean }) {
   const router = useRouter();
   const role = useSession((s) => s.me?.activeRole);
   const query = useInbox();
+  const upcoming = useAppointments("upcoming", { enabled: role === "patient" });
+  const now = Date.now();
+  const reminder =
+    role === "patient"
+      ? upcoming.data?.appointments.find((visit) => {
+          const starts = myDocDayTimeToDate(visit.day, visit.timeFrom).getTime();
+          return (
+            starts > now &&
+            starts - now <= 48 * 60 * 60_000 &&
+            ["waiting", "confirmed", "prepaid"].includes(visit.status)
+          );
+        })
+      : undefined;
   const { mutate: markRead } = useMarkInboxRead();
   const unread = query.data?.unread ?? 0;
   // Opening the inbox marks it read (after a moment, so the red dots are still seen).
@@ -77,7 +96,31 @@ export function InboxView({ topInset = true }: { topInset?: boolean }) {
       </AppText>
       {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
-      {query.isSuccess && query.data.items.length === 0 ? (
+      {reminder ? (
+        <Card>
+          <AppText variant="title3">{tr("Напоминание о приёме")}</AppText>
+          <AppText variant="body">
+            {formatDay(reminder.day, { withWeekday: true })}, {reminder.timeFrom}
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            {reminder.place.clinicName} · {reminder.place.branchName} · {reminder.doctor.name}
+          </AppText>
+          <Button
+            title={tr("Открыть запись")}
+            onPress={() =>
+              router.push({
+                pathname: "/appointment/[clinicId]/[id]",
+                params: {
+                  clinicId: reminder.place.clinicId,
+                  id: String(reminder.id),
+                  scope: "upcoming",
+                },
+              })
+            }
+          />
+        </Card>
+      ) : null}
+      {query.isSuccess && query.data.items.length === 0 && !reminder ? (
         <EmptyState
           title={tr("Пока ничего нового")}
           body={tr(
@@ -111,6 +154,18 @@ function Item({ item }: { item: MobileInboxItemDto }) {
   const role = useSession((s) => s.me?.activeRole);
   const { accentOf } = useActiveClinic("records");
   const accept = useAcceptOffer();
+  const sent = useRef(false);
+  const [, updateClock] = useState(0);
+  const expiresAt = item.offerState?.expiresAt;
+  const expired = Boolean(expiresAt && Date.parse(expiresAt) <= Date.now());
+  const inactive = (expired && !item.offerState?.retryable) || item.offerState?.outcome === "taken";
+  useEffect(() => {
+    if (!expiresAt) return;
+    const wait = Date.parse(expiresAt) - Date.now();
+    if (wait <= 0) return;
+    const timer = setTimeout(() => updateClock((revision) => revision + 1), wait + 5);
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
   const when = item.day
     ? `${formatDay(item.day, { withWeekday: true })}${item.time ? `, ${item.time}` : ""}`
     : null;
@@ -163,29 +218,60 @@ function Item({ item }: { item: MobileInboxItemDto }) {
       </AppText>
 
       {item.kind === "waitlist.offer" && item.offerId ? (
-        accept.isSuccess ? (
+        accept.isSuccess || item.offerState?.outcome === "booked" ? (
           <Notice
             tone="success"
             icon="checkmark-circle-outline"
             title={item.appointmentId ? tr("Запись перенесена") : tr("Вы записаны")}
-            body={`${formatDay(accept.data.appointment.day, { withWeekday: true })}, ${accept.data.appointment.timeFrom} · ${accept.data.appointment.doctor.name}`}
+            body={
+              accept.data
+                ? `${formatDay(accept.data.appointment.day, { withWeekday: true })}, ${accept.data.appointment.timeFrom} · ${accept.data.appointment.doctor.name}`
+                : tr("Запись доступна в разделе «Мои записи».")
+            }
           />
         ) : (
           <>
             {accept.error ? <ErrorState error={accept.error} /> : null}
-            <AppText variant="caption" tone="muted">
-              {tr("Предложение не резервирует время. Его нужно подтвердить.")}
-            </AppText>
-            <Button
-              title={
-                item.appointmentId
-                  ? tr("Перенести мою запись на это время")
-                  : tr("Записаться на это время")
-              }
-              loading={accept.isPending}
-              disabled={isApiError(accept.error) && !accept.error.retryable}
-              onPress={() => accept.mutate(item.offerId!)}
-            />
+            {expiresAt ? (
+              <AppText variant="caption" tone="muted">
+                {tr("Предложение действует до {{dateTime}}", {
+                  dateTime: formatMyDocDateTime(new Date(expiresAt)).slice(0, 16),
+                })}
+              </AppText>
+            ) : null}
+            {inactive ? (
+              <AppText variant="body">
+                {item.offerState?.outcome === "taken"
+                  ? tr("Время уже занято. Подписка остаётся активной.")
+                  : tr("Срок предложения истёк. Мы продолжим искать для вас время.")}
+              </AppText>
+            ) : (
+              <>
+                <AppText variant="caption" tone="muted">
+                  {tr("Доступность окна проверим при подтверждении.")}
+                </AppText>
+                <Button
+                  title={
+                    expired
+                      ? tr("Проверить статус записи")
+                      : item.appointmentId
+                        ? tr("Перенести мою запись на это время")
+                        : tr("Записаться на это время")
+                  }
+                  loading={accept.isPending}
+                  disabled={isApiError(accept.error) && !accept.error.retryable}
+                  onPress={() => {
+                    if (sent.current || !item.offerId) return;
+                    sent.current = true;
+                    accept.mutate(item.offerId, {
+                      onSettled: () => {
+                        sent.current = false;
+                      },
+                    });
+                  }}
+                />
+              </>
+            )}
           </>
         )
       ) : null}

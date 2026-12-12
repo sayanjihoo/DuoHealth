@@ -385,6 +385,8 @@ it("offers only the matching evening and counts a race and its retries once", as
       offersSent: 2,
       offersAccepted: 2,
       slotsFilled: 1,
+      offersExpired: 0,
+      medianTimeToBookSeconds: expect.any(Number),
       source: "demo",
     });
     const beta = (await demo.app.inject({ url: "/v1/meta/waitlist?clinicId=beta" })).json();
@@ -393,6 +395,67 @@ it("offers only the matching evening and counts a race and its retries once", as
       offersSent: 0,
       offersAccepted: 0,
       slotsFilled: 0,
+    });
+  } finally {
+    await demo.close();
+  }
+});
+
+it("expires an offer at its deadline while retaining the original subscription", async () => {
+  let clock = Date.now();
+  const demo = await createHarness({ now: () => clock, config: { ACCESS_TOKEN_TTL_SEC: "3600" } });
+  try {
+    const patient = await demo.login("patient", PHONES.p1);
+    const day = addDaysToMyDocDate(todayInMyDoc(new Date(clock)), 4);
+    const sentAt = new Date(clock);
+    const sub = {
+      id: "62fead5d-53db-48fa-a308-9cace0bdaa9c",
+      userId: patient.me.userId,
+      clinicId: "alpha",
+      branchId: 101,
+      doctorId: 1103,
+      serviceIds: [1203],
+      dateFrom: day,
+      dateTo: day,
+      preferences: { after: "18:00" },
+      appointmentId: null,
+      appointmentStart: null,
+      status: "active" as const,
+      createdAt: sentAt,
+    };
+    const offerId = "50b90455-e159-45cc-8d69-bb671111ac4b";
+    await demo.deps.storage.waitlist.create(sub);
+    await demo.deps.storage.waitlist.addOffer({
+      id: offerId,
+      subscriptionId: sub.id,
+      clinicId: sub.clinicId,
+      day,
+      time: "18:20",
+      sentAt,
+      outcome: "sent",
+    });
+    const { subscriptions } = (
+      await demo.get("/v1/patient/waitlist", patient.tokens.accessToken)
+    ).json();
+    const deadline = Date.parse(subscriptions[0].offers[0].expiresAt);
+    const stats = async () =>
+      (await demo.app.inject({ url: "/v1/meta/waitlist?clinicId=alpha" })).json();
+    clock = deadline - 1;
+    expect((await stats()).offersExpired).toBe(0);
+    for (const now of [deadline, deadline + 1]) {
+      clock = now;
+      const attempt = await demo.app.inject({
+        method: "POST",
+        url: `/v1/patient/waitlist/offers/${offerId}/accept`,
+        headers: { authorization: `Bearer ${patient.tokens.accessToken}` },
+      });
+      expect(attempt.statusCode).toBe(409);
+      expect(attempt.json().error.message).toContain("Срок предложения истёк");
+    }
+    expect(await stats()).toMatchObject({ offersExpired: 1, offersAccepted: 0, slotsFilled: 0 });
+    expect(await demo.deps.storage.waitlist.get(sub.id)).toMatchObject({
+      status: "active",
+      preferences: { after: "18:00" },
     });
   } finally {
     await demo.close();

@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import {
+  MYDOC_UTC_OFFSET_MINUTES,
+  WAITLIST_OFFER_LEAD_MS,
+  WAITLIST_OFFER_TTL_MS,
+} from "@mydoc/shared";
 import type {
   AppUser,
   AuditEntry,
@@ -199,6 +204,17 @@ create table snapshots (
             add column started_at timestamptz,
             add column operation text;`,
   },
+  {
+    version: 5,
+    sql: `create table appointment_attendance (
+            user_id text not null,
+            clinic_id text not null,
+            appointment_id integer not null,
+            revision text not null,
+            primary key (user_id, clinic_id, appointment_id)
+          );
+          alter table waitlist_offers add column booked_at timestamptz;`,
+  },
 ];
 
 /** Applies pending migrations once, under a transaction-scoped advisory lock. */
@@ -324,6 +340,7 @@ const offerFrom = (r: Row): WaitlistOffer => ({
   outcome: r.outcome,
   acceptedAt: r.accepted_at,
   bookedAppointmentId: r.booked_appointment_id,
+  bookedAt: r.booked_at,
 });
 
 const deviceFrom = (r: Row): DeviceRecord => ({
@@ -774,6 +791,23 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
       },
     },
 
+    attendance: {
+      get: (userId, clinicId, appointmentId) =>
+        one(
+          "select revision from appointment_attendance where user_id = $1 and clinic_id = $2 and appointment_id = $3",
+          [userId, clinicId, appointmentId],
+          (row) => row.revision as string,
+        ),
+      confirm: async (userId, clinicId, appointmentId, revision) => {
+        await db.query(
+          `insert into appointment_attendance (user_id, clinic_id, appointment_id, revision)
+           values ($1,$2,$3,$4)
+           on conflict (user_id, clinic_id, appointment_id) do update set revision = excluded.revision
+           where appointment_attendance.revision <> excluded.revision`,
+          [userId, clinicId, appointmentId, revision],
+        );
+      },
+    },
     waitlist: {
       create: async (s) => {
         await db.query(
@@ -835,14 +869,15 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
           [id, at],
         );
       },
-      finishOffer: async (id, appointmentId) => {
+      finishOffer: async (id, appointmentId, at) => {
         await db.query(
           `with booked as (
-             update waitlist_offers set outcome = 'booked', booked_appointment_id = $2
+             update waitlist_offers set outcome = 'booked', booked_appointment_id = $2,
+               booked_at = coalesce(booked_at, $3)
              where id = $1 returning subscription_id
            ) update waitlist_subscriptions set status = 'fulfilled'
              where id in (select subscription_id from booked)`,
-          [id, appointmentId],
+          [id, appointmentId, at],
         );
       },
       offersOf: (subscriptionId) =>
@@ -858,14 +893,31 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
             offers: string;
             accepted: string;
             booked: string;
+            expired: string;
+            median: number | null;
           }>(
             `select (select count(*) from waitlist_subscriptions
                       where clinic_id = any($1) and created_at >= $2 and created_at <= $3) as subscriptions,
                     count(*) as offers,
                     count(*) filter (where accepted_at is not null or outcome = 'booked') as accepted,
-                    count(*) filter (where outcome = 'booked') as booked
+                    count(*) filter (where outcome = 'booked') as booked,
+                    count(*) filter (where outcome = 'sent' and least(
+                      sent_at + $4::int * interval '1 millisecond',
+                      (day::date + time::time) at time zone 'UTC'
+                        - $5::int * interval '1 minute' - $6::int * interval '1 millisecond'
+                    ) <= $3) as expired,
+                    percentile_cont(0.5) within group (
+                      order by greatest(0, extract(epoch from (booked_at - sent_at)))
+                    ) filter (where outcome = 'booked' and booked_at is not null) as median
              from waitlist_offers where clinic_id = any($1) and sent_at >= $2 and sent_at <= $3`,
-            [clinicIds, from, to],
+            [
+              clinicIds,
+              from,
+              to,
+              WAITLIST_OFFER_TTL_MS,
+              MYDOC_UTC_OFFSET_MINUTES,
+              WAITLIST_OFFER_LEAD_MS,
+            ],
           )
         ).rows[0]!;
         return {
@@ -873,6 +925,8 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
           offersSent: Number(r.offers),
           offersAccepted: Number(r.accepted),
           slotsFilled: Number(r.booked),
+          offersExpired: Number(r.expired),
+          medianTimeToBookSeconds: r.median,
         };
       },
     },

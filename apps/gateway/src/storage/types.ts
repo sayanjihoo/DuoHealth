@@ -173,6 +173,7 @@ export interface WaitlistOffer {
   outcome: "sent" | "booked" | "taken";
   acceptedAt?: Date | null;
   bookedAppointmentId?: number | null;
+  bookedAt?: Date | null;
 }
 
 /**
@@ -236,6 +237,15 @@ export interface Storage {
     list(userId: string, role: Role, limit: number): Promise<InboxItem[]>;
     markRead(userId: string, role: Role, ids: string[] | "all", at: Date): Promise<void>;
   };
+  attendance: {
+    get(userId: string, clinicId: string, appointmentId: number): Promise<string | null>;
+    confirm(
+      userId: string,
+      clinicId: string,
+      appointmentId: number,
+      revision: string,
+    ): Promise<void>;
+  };
   waitlist: {
     create(sub: WaitlistSubscription): Promise<void>;
     get(id: string): Promise<WaitlistSubscription | null>;
@@ -246,7 +256,7 @@ export interface Storage {
     getOffer(id: string): Promise<WaitlistOffer | null>;
     updateOffer(id: string, patch: Partial<Pick<WaitlistOffer, "outcome">>): Promise<void>;
     markAccepted(id: string, at: Date): Promise<void>;
-    finishOffer(id: string, appointmentId: number): Promise<void>;
+    finishOffer(id: string, appointmentId: number, at: Date): Promise<void>;
     offersOf(subscriptionId: string): Promise<WaitlistOffer[]>;
     stats(
       clinicIds: string[],
@@ -257,6 +267,8 @@ export interface Storage {
       offersSent: number;
       offersAccepted: number;
       slotsFilled: number;
+      offersExpired: number;
+      medianTimeToBookSeconds: number | null;
     }>;
   };
   devices: {

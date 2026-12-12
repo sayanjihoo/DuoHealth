@@ -7,6 +7,7 @@ import { isApiError } from "@/lib/api";
 import { awaitingData } from "@/lib/queryState";
 import { space } from "@/theme/tokens";
 import { AppText } from "./AppText";
+import { Button } from "./Button";
 import { FileList } from "./FileList";
 import { ListGroup, ListRow } from "./ListRow";
 import { ErrorState, LoadingState } from "./States";
@@ -55,9 +56,17 @@ export function VisitResults({ appointment }: { appointment: Appointment }) {
           />
         </ListGroup>
       ) : (
-        <AppText variant="body" tone="muted">
-          {tr("Протокол врача по этому приёму пока не опубликован.")}
-        </AppText>
+        <>
+          <AppText variant="body" tone="muted">
+            {tr("Протокол врача по этому приёму пока не опубликован.")}
+          </AppText>
+          <Button
+            title={tr("Обновить результаты")}
+            variant="quiet"
+            loading={visits.isRefetching}
+            onPress={() => void visits.refetch()}
+          />
+        </>
       )}
       {ofThisVisit.length ? <FileList files={ofThisVisit} showDate={false} /> : null}
       {files.error && !filesUnavailable ? (

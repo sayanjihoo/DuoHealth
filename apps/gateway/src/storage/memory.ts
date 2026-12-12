@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { AppError } from "@mydoc/shared";
+import { AppError, waitlistOfferDeadline } from "@mydoc/shared";
 import type {
   ClinicRecord,
   DeviceRecord,
@@ -27,6 +27,7 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
   const inbox: InboxItem[] = [];
   const subscriptions = new Map<string, WaitlistSubscription>();
   const offers = new Map<string, WaitlistOffer>();
+  const attendance = new Map<string, string>();
   const cursors = new Map<string, number>();
   const devices = new Map<string, DeviceRecord>();
   const pushPreferences = new Map<string, PushPreferences>();
@@ -190,6 +191,13 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
         }
       },
     },
+    attendance: {
+      get: async (userId, clinicId, appointmentId) =>
+        attendance.get(`${userId}:${clinicId}:${appointmentId}`) ?? null,
+      confirm: async (userId, clinicId, appointmentId, revision) => {
+        attendance.set(`${userId}:${clinicId}:${appointmentId}`, revision);
+      },
+    },
     waitlist: {
       create: async (sub) => {
         subscriptions.set(sub.id, sub);
@@ -219,11 +227,12 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
         const offer = offers.get(id);
         if (offer) offer.acceptedAt ??= at;
       },
-      finishOffer: async (id, appointmentId) => {
+      finishOffer: async (id, appointmentId, at) => {
         const offer = offers.get(id);
         if (!offer) return;
         offer.outcome = "booked";
         offer.bookedAppointmentId = appointmentId;
+        offer.bookedAt ??= at;
         const sub = subscriptions.get(offer.subscriptionId);
         if (sub) sub.status = "fulfilled";
       },
@@ -235,12 +244,25 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
         const inScope = (clinicId: string, at: Date) =>
           clinicIds.includes(clinicId) && at >= from && at <= to;
         const sent = [...offers.values()].filter((o) => inScope(o.clinicId, o.sentAt));
+        const times = sent
+          .flatMap((o) =>
+            o.outcome === "booked" && o.bookedAt
+              ? [Math.max(0, o.bookedAt.getTime() - o.sentAt.getTime()) / 1000]
+              : [],
+          )
+          .sort((a, b) => a - b);
+        const mid = Math.floor(times.length / 2);
         return {
           subscriptions: [...subscriptions.values()].filter((s) => inScope(s.clinicId, s.createdAt))
             .length,
           offersSent: sent.length,
           offersAccepted: sent.filter((o) => o.acceptedAt || o.outcome === "booked").length,
           slotsFilled: sent.filter((o) => o.outcome === "booked").length,
+          offersExpired: sent.filter((o) => o.outcome === "sent" && waitlistOfferDeadline(o) <= to)
+            .length,
+          medianTimeToBookSeconds: times.length
+            ? (times[mid]! + times[Math.floor((times.length - 1) / 2)]!) / 2
+            : null,
         };
       },
     },

@@ -8,6 +8,7 @@ import {
   isAppError,
   myDocDayTimeToDate,
   todayInMyDoc,
+  waitlistOfferDeadline,
   type Appointment,
   type WaitlistCreateBody,
   type WaitlistSubscriptionDto,
@@ -327,7 +328,13 @@ export class Waitlist {
 
       for (const { time } of result.times) {
         let sent = history.filter((offers) =>
-          offers.some((o) => o.day === day && o.time === time),
+          offers.some(
+            (o) =>
+              o.day === day &&
+              o.time === time &&
+              (o.outcome === "booked" ||
+                (o.outcome === "sent" && waitlistOfferDeadline(o) > this.now())),
+          ),
         ).length;
         if (sent >= WAITLIST.offersPerSlot) continue;
         const initial = sent;
@@ -426,7 +433,9 @@ export class Waitlist {
       );
     };
     if (offer.outcome === "taken") return taken();
-    await storage.markAccepted(offer.id, now);
+    const expires = waitlistOfferDeadline(offer);
+    const ended = () =>
+      new AppError("CONFLICT", "Срок предложения истёк. Мы продолжим искать для вас время.");
     const body = {
       branchId: sub.branchId,
       serviceIds: sub.serviceIds,
@@ -453,7 +462,7 @@ export class Waitlist {
           ["waiting", "confirmed", "prepaid"].includes(statusOf(row)) &&
           currentStart === `${offer.day} ${offer.time}`
         ) {
-          await storage.finishOffer(offer.id, row.id);
+          await storage.finishOffer(offer.id, row.id, this.now());
           return toAppointment(this.deps, sub.clinicId, row, now);
         }
         if (
@@ -471,17 +480,21 @@ export class Waitlist {
       const replay =
         !sub.appointmentId && (await this.deps.storage.idempotency.get(auth.user.id, key));
       if (!replay) {
+        if (this.now() >= expires) throw ended();
         if (!this.fits(sub, offer.day, offer.time, now)) return taken();
+        await storage.markAccepted(offer.id, now);
         this.deps.directory.invalidateDoctorSlots(sub.clinicId, sub.doctorId);
         const live = await availability(this.deps, sub.clinicId, { ...body, date: offer.day }, now);
         if (live.date !== offer.day || !live.times.some((start) => start.time === offer.time)) {
           return taken();
         }
+        if (this.now() >= expires) throw ended();
       }
       const appointment = sub.appointmentId
         ? await rescheduleAppointment(this.deps, auth, membership, sub.appointmentId, body, now)
-        : (await createAppointment(this.deps, auth, membership, body, key, now)).appointment;
-      await storage.finishOffer(offer.id, appointment.id);
+        : (await createAppointment(this.deps, auth, membership, body, key, now, expires))
+            .appointment;
+      await storage.finishOffer(offer.id, appointment.id, this.now());
       return appointment;
     } catch (error) {
       const code = isAppError(error)
@@ -523,6 +536,7 @@ export class Waitlist {
         time: o.time,
         sentAt: o.sentAt.toISOString(),
         outcome: o.outcome,
+        expiresAt: waitlistOfferDeadline(o).toISOString(),
       })),
     };
   }

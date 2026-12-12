@@ -90,6 +90,16 @@ export class ClinicDirectory {
     return (await this.doctors(clinicId, [id])).get(id)!;
   }
 
+  /** A list can show the visit as soon as the doctor name is available. Startup warms positions. */
+  async doctorSummary(clinicId: string, id: number): Promise<DoctorRef> {
+    const names = await this.userNames(clinicId);
+    return {
+      id,
+      name: names.get(id) ?? `Врач №${id}`,
+      position: this.positions.get(clinicId)?.get(id) ?? null,
+    };
+  }
+
   /** All services of the clinic (also those not offered online) — to name journal details. */
   serviceMap(clinicId: string): Promise<Map<number, ServiceInfo>> {
     return this.services.getOrLoad(clinicId, TTL.services, async () => {

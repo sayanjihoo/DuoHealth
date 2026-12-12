@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking, Platform, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { Appointment } from "@mydoc/shared";
-import { useAppointments, useCancelAppointment } from "@/api/patient";
+import { myDocDayTimeToDate } from "@mydoc/shared";
+import { useAppointment, useCancelAppointment, useConfirmAttendance } from "@/api/patient";
 import { AppText } from "@/components/AppText";
 import { AppointmentPreparation } from "@/components/AppointmentPreparation";
 import { Button } from "@/components/Button";
 import { Card, Chip, InfoRow, Notice, StatusChip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
-import { VisitResults } from "@/components/VisitResults";
+import { AfterVisit } from "@/components/AfterVisit";
 import { WaitlistJoin } from "@/components/WaitlistJoin";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { formatDayLong, formatMoney, STATUS_LABEL, STATUS_TONE } from "@/lib/format";
@@ -29,7 +29,7 @@ const REASONS = [
  * One visit: details, address, and — while clinic rules allow — reschedule and cancel (ТЗ 4.3);
  * a past one also leads to its protocol and documents (ТЗ 4.4). «Готовы результаты приёма»
  * (`results=1`) opens here too: the doctor may finish the protocol while the visit still counts
- * as upcoming, so the other list is looked up when the visit is not in the expected one.
+ * as upcoming. Fetch the visit directly by its clinic and appointment ID.
  */
 export default function AppointmentDetails() {
   const router = useRouter();
@@ -39,27 +39,13 @@ export default function AppointmentDetails() {
     scope?: string;
     results?: string;
   }>();
-  const expected = params.scope === "past" ? "past" : "upcoming";
   const wantResults = params.results === "1";
-  const first = useAppointments(expected);
-  const isThis = (x: Appointment) =>
-    x.place.clinicId === params.clinicId && String(x.id) === params.id;
-  const inFirst = first.data?.appointments.find(isThis);
-  const second = useAppointments(expected === "past" ? "upcoming" : "past", {
-    enabled: first.isSuccess && !inFirst,
-  });
-  const inSecond = second.data?.appointments.find(isThis);
-  const query = first.isSuccess && !inFirst ? second : first;
-  const a = inFirst ?? inSecond;
-  const scope = inFirst
-    ? expected
-    : inSecond
-      ? expected === "past"
-        ? "upcoming"
-        : "past"
-      : expected;
+  const id = Number(params.id);
+  const query = useAppointment(params.clinicId, id);
   const { accentOf } = useActiveClinic("records");
-  const cancel = useCancelAppointment(params.clinicId, Number(params.id));
+  const cancel = useCancelAppointment(params.clinicId, id);
+  const attendance = useConfirmAttendance(params.clinicId, id);
+  const confirmingAttendance = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
 
@@ -69,14 +55,14 @@ export default function AppointmentDetails() {
         <LoadingState />
       </Screen>
     );
-  if (query.error) {
+  if (query.error && !query.data) {
     return (
       <Screen topInset={false}>
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </Screen>
     );
   }
-  const shown = cancel.data?.appointment ?? a;
+  const shown = cancel.data?.appointment ?? query.data?.appointment;
   if (!shown) {
     return (
       <Screen topInset={false}>
@@ -89,6 +75,13 @@ export default function AppointmentDetails() {
     );
   }
 
+  const ended =
+    myDocDayTimeToDate(shown.day, shown.timeTo === "24:00" ? "23:59" : shown.timeTo).getTime() <=
+    Date.now();
+  const showAfterVisit =
+    (ended || wantResults || shown.status === "came") &&
+    shown.status !== "cancelled" &&
+    shown.status !== "noShow";
   const accent = accentOf(shown.place.clinicId);
   const address = shown.place.branchAddress;
   const openMap = () => {
@@ -126,17 +119,36 @@ export default function AppointmentDetails() {
         {address ? <Button title={tr("Как добраться")} variant="quiet" onPress={openMap} /> : null}
       </Card>
 
-      <AppointmentPreparation appointment={shown} />
+      {!showAfterVisit ? <AppointmentPreparation appointment={shown} /> : null}
 
       {shown.place.source === "mock" ? (
         <Notice title={tr("Демо-клиника")} body={tr("Данные из демо-МИС (заглушка API MyDoc).")} />
       ) : null}
 
-      {(scope === "past" || wantResults) &&
-      shown.status !== "cancelled" &&
-      shown.status !== "noShow" ? (
-        <VisitResults appointment={shown} />
+      {showAfterVisit ? <AfterVisit appointment={shown} /> : null}
+
+      {!showAfterVisit && shown.attendance?.confirmed ? (
+        <Notice
+          tone="success"
+          title={tr("Вы подтвердили визит")}
+          body={tr("Подтверждение сохранено в DuoHealth.")}
+        />
+      ) : !showAfterVisit && shown.attendance ? (
+        <Button
+          title={tr("Приду")}
+          loading={attendance.isPending}
+          onPress={() => {
+            if (confirmingAttendance.current || !shown.attendance) return;
+            confirmingAttendance.current = true;
+            attendance.mutate(shown.attendance.revision, {
+              onSettled: () => {
+                confirmingAttendance.current = false;
+              },
+            });
+          }}
+        />
       ) : null}
+      {attendance.error ? <ErrorState error={attendance.error} /> : null}
 
       {shown.status === "prepaid" && shown.canCancel ? (
         <Notice
@@ -148,7 +160,7 @@ export default function AppointmentDetails() {
 
       {cancel.error ? <ErrorState error={cancel.error} /> : null}
 
-      {shown.canReschedule ? (
+      {!showAfterVisit && shown.canReschedule ? (
         <Button
           title={tr("Перенести")}
           variant="secondary"
@@ -161,7 +173,7 @@ export default function AppointmentDetails() {
         />
       ) : null}
 
-      {shown.canReschedule && shown.status !== "cancelled" ? (
+      {!showAfterVisit && shown.canReschedule && shown.status !== "cancelled" ? (
         <WaitlistJoin
           clinicId={shown.place.clinicId}
           branchId={shown.place.branchId}
@@ -172,7 +184,7 @@ export default function AppointmentDetails() {
         />
       ) : null}
 
-      {shown.canCancel && !confirming ? (
+      {!showAfterVisit && shown.canCancel && !confirming ? (
         <Button
           title={tr("Отменить запись")}
           variant="danger"

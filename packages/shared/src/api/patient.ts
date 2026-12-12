@@ -188,12 +188,14 @@ export const AppointmentSchema = z.object({
   /** Clinic rules allow it right now (ТЗ 4.3); the server checks again on the action. */
   canCancel: z.boolean(),
   canReschedule: z.boolean(),
+  attendance: z.object({ revision: z.string(), confirmed: z.boolean() }).optional(),
 });
 export type Appointment = z.infer<typeof AppointmentSchema>;
 
 export const AppointmentsQuerySchema = z.object({
   scope: z.enum(["upcoming", "past"]).default("upcoming"),
   clinicId: ClinicIdSchema.optional(),
+  view: z.enum(["summary"]).optional(),
 });
 
 export const AppointmentsResponseSchema = z.object({

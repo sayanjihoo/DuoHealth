@@ -10,6 +10,7 @@ import {
   WaitlistResponseSchema,
   WaitlistStatsSchema,
   WaitlistSubscriptionResponseSchema,
+  waitlistOfferDeadline,
 } from "@mydoc/shared";
 import { authOf, requireRole, type GatewayDeps } from "../http/context";
 import { waitlistReport } from "../waitlist/service";
@@ -42,20 +43,34 @@ export function registerInboxRoutes(app: FastifyInstance, deps: GatewayDeps): vo
       const names = new Map(clinics.map((clinic) => [clinic.id, clinic.name]));
       const items = stored.filter((item) => names.has(item.clinicId));
       return {
-        items: items.map((i) => ({
-          id: i.id,
-          clinicId: i.clinicId,
-          clinicName: names.get(i.clinicId) ?? i.clinicId,
-          kind: i.kind,
-          title: i.title,
-          body: i.body,
-          appointmentId: i.appointmentId,
-          offerId: i.offerId,
-          day: i.day,
-          time: i.time,
-          createdAt: i.createdAt.toISOString(),
-          read: i.readAt !== null,
-        })),
+        items: await Promise.all(
+          items.map(async (i) => {
+            const offer = i.offerId ? await deps.storage.waitlist.getOffer(i.offerId) : null;
+            return {
+              id: i.id,
+              clinicId: i.clinicId,
+              clinicName: names.get(i.clinicId) ?? i.clinicId,
+              kind: i.kind,
+              title: i.title,
+              body: i.body,
+              appointmentId: i.appointmentId,
+              offerId: i.offerId,
+              ...(offer
+                ? {
+                    offerState: {
+                      expiresAt: waitlistOfferDeadline(offer).toISOString(),
+                      outcome: offer.outcome,
+                      retryable: Boolean(offer.acceptedAt),
+                    },
+                  }
+                : {}),
+              day: i.day,
+              time: i.time,
+              createdAt: i.createdAt.toISOString(),
+              read: i.readAt !== null,
+            };
+          }),
+        ),
         unread: items.filter((i) => !i.readAt).length,
       };
     },
