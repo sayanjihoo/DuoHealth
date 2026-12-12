@@ -4,6 +4,7 @@
 # Selectors are text/aria based; RN-web keeps hidden screens in the DOM, so prefer .last
 # or aria-label prefixes. See docs/HANDOFF.md → «Проверка в браузере».
 import os
+import re
 LAUNCH = {"args": ["--no-sandbox"], **({"executable_path": os.environ["CHROME_PATH"]} if os.environ.get("CHROME_PATH") else {})}
 """Patient books with Нурланов; the doctor issues a signed certificate; the patient sees it."""
 import sys
@@ -50,7 +51,7 @@ def run(page):
     page.locator("[aria-label^='Нурланов']").last.click()
     page.wait_for_timeout(3500)
     # pick the first day chip that is selected (first free day) and the first time
-    page.locator("text=/^\\d{2}:\\d{2}$/").first.click()
+    page.get_by_role("button", name=re.compile(r"^\d{2}:\d{2}$")).filter(visible=True).first.click()
     page.wait_for_timeout(1500)
     page.get_by_role("button", name="Записаться").last.click()
     page.wait_for_timeout(4000)
@@ -60,8 +61,9 @@ def run(page):
     print("day:", done, day_num)
 
     # --- sign out (Ещё → Выйти) ---
-    page.get_by_role("button", name="Мои записи").click()
+    page.get_by_role("button", name="Мои записи", exact=True).filter(visible=True).last.click()
     page.wait_for_timeout(2500)
+    page.get_by_role("button", name="К талону", exact=True).filter(visible=True).last.click()
     text(page, "Ещё")
     page.wait_for_timeout(1500)
     text(page, "Выйти")
@@ -147,7 +149,7 @@ def run(page):
     text(page, "Документы")
     page.wait_for_timeout(3000)
     shot(page, "patient-documents")
-    print("patient sees:", page.get_by_text("Справка: для бассейна").count())
+    assert page.get_by_text("Справка: для бассейна").filter(visible=True).count(), "patient does not see the issued certificate"
 
 
 with sync_playwright() as p:

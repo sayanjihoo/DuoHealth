@@ -60,9 +60,12 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
     clinics: {
       list: async () => [...clinics.values()].sort((a, b) => a.name.localeCompare(b.name, "ru")),
       get: async (id) => clinics.get(id) ?? null,
-      upsert: async (record) => {
+      upsert: async (record, guard) => {
+        const existing = clinics.get(record.id);
+        if (guard && existing && existing.encryptedToken !== guard.expectedToken) return false;
         clinics.set(record.id, record);
         persistClinics();
+        return true;
       },
     },
     users: {

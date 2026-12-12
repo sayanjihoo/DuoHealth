@@ -15,7 +15,7 @@
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
-    "@fastify/static": "^9.3.0",
+    "@fastify/static": "^10.1.12",
     "@fastify/swagger": "^9.9.6",
     "@fastify/swagger-ui": "^6.1.5",
     "@mydoc/mock-mydoc": "workspace:*",

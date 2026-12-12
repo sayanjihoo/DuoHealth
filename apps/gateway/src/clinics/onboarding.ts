@@ -140,7 +140,7 @@ export async function onboardClinic(
     city: data.city,
     source: data.source,
     baseUrl: data.baseUrl,
-    encryptedToken: encryptSecret(data.token, options.tokenKey),
+    encryptedToken: existing?.encryptedToken ?? encryptSecret(data.token, options.tokenKey),
     capabilities: Object.fromEntries(
       CAPABILITIES.map((key) => [
         key,
@@ -153,6 +153,15 @@ export async function onboardClinic(
     slotStepMin: data.slotStepMin,
     createdAt: existing?.createdAt ?? new Date(),
   };
-  await options.storage.clinics.upsert(record);
+  if (
+    !(await options.storage.clinics.upsert(record, {
+      expectedToken: existing?.encryptedToken ?? null,
+    }))
+  ) {
+    throw new AppError(
+      "CONFLICT",
+      "Подключение изменилось. Обновите список клиник и попробуйте снова.",
+    );
+  }
   return { record, branches };
 }

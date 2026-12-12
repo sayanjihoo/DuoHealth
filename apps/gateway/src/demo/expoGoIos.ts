@@ -19,11 +19,11 @@ export async function serveExpoGoIos(
     index: false,
     wildcard: false,
     cacheControl: false,
-    setHeaders(response, path) {
+    setHeaders(reply, path) {
       if (manifests.has(path)) {
-        response.setHeader("expo-protocol-version", "0");
-        response.setHeader("expo-sfv-version", "0");
-        response.setHeader("cache-control", "no-cache");
+        reply.header("expo-protocol-version", "0");
+        reply.header("expo-sfv-version", "0");
+        reply.header("cache-control", "no-cache");
       }
     },
   });

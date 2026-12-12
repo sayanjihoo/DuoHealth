@@ -124,6 +124,31 @@ describe("external addresses and first writes", () => {
     }
   });
 
+  it("registers only one subscriber when two admins claim the same new clinic", async () => {
+    const env = await createHarness();
+    try {
+      const register = (token: string) =>
+        env.app.inject({
+          method: "POST",
+          url: "/v1/admin/clinics",
+          headers: { "x-admin-key": ADMIN_KEY },
+          payload: {
+            id: "concurrent-clinic",
+            name: "Synthetic subscriber",
+            baseUrl: "https://live.test/api",
+            patientSourceId: 3,
+            token,
+          },
+        });
+      const results = await Promise.all([register(TEST_TOKENS.alpha), register(TEST_TOKENS.beta)]);
+      expect(results.map(({ statusCode }) => statusCode).sort()).toEqual([201, 409]);
+      const winningToken = results[0]?.statusCode === 201 ? TEST_TOKENS.alpha : TEST_TOKENS.beta;
+      expect((await register(winningToken)).statusCode).toBe(201);
+    } finally {
+      await env.close();
+    }
+  });
+
   it("shares the upstream cooldown between aliases of the same subscriber", async () => {
     const calls: number[] = [];
     const env = await createHarness({

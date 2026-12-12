@@ -507,8 +507,8 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
           a.name.localeCompare(b.name, "ru"),
         ),
       get: (id) => one("select * from clinics where id = $1", [id], clinicFrom),
-      upsert: async (c) => {
-        await db.query(
+      upsert: async (c, guard) => {
+        const result = await db.query(
           `insert into clinics (id, name, city, source, base_url, encrypted_token, capabilities,
              patient_source_id, default_country_id, branches_meta, slot_step_min, created_at)
            values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
@@ -517,7 +517,8 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
              encrypted_token = excluded.encrypted_token, capabilities = excluded.capabilities,
              patient_source_id = excluded.patient_source_id,
              default_country_id = excluded.default_country_id,
-             branches_meta = excluded.branches_meta, slot_step_min = excluded.slot_step_min`,
+             branches_meta = excluded.branches_meta, slot_step_min = excluded.slot_step_min
+           where not $13::boolean or clinics.encrypted_token = $14::text`,
           [
             c.id,
             c.name,
@@ -531,8 +532,11 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
             JSON.stringify(c.branchesMeta),
             c.slotStepMin,
             c.createdAt,
+            guard !== undefined,
+            guard?.expectedToken ?? null,
           ],
         );
+        return result.rowCount === 1;
       },
     },
 

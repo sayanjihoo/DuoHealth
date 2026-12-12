@@ -200,7 +200,7 @@ export interface Storage {
   clinics: {
     list(): Promise<ClinicRecord[]>;
     get(id: string): Promise<ClinicRecord | null>;
-    upsert(record: ClinicRecord): Promise<void>;
+    upsert(record: ClinicRecord, guard?: { expectedToken: string | null }): Promise<boolean>;
   };
   users: {
     findByPhone(phone: string): Promise<AppUser | null>;

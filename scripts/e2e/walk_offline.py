@@ -29,7 +29,16 @@ def click(page, t):
 def tab(page, name):
     back = page.get_by_role("button", name="К талону", exact=True).filter(visible=True)
     if back.count():
-        back.last.click()
+        # Expo web keeps inactive tab headers mounted beneath the current screen.
+        for candidate in back.all():
+            if candidate.evaluate("""el => {
+                const r = el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+            }"""):
+                candidate.click()
+                break
+        else:
+            raise AssertionError("No active back button above the current tab")
     page.get_by_role("button", name=name, exact=True).filter(visible=True).first.click()
 
 

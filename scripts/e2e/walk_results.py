@@ -77,7 +77,7 @@ print("visit", booked["id"], booked["day"], booked["timeFrom"], "protocol final"
 with sync_playwright() as p:
     browser = p.chromium.launch(**LAUNCH)
 
-    # --- Russian: banner on «Главная» → the visit with «Результаты приёма» ---------------------
+    # --- Russian: banner on «Главная» → the published visit result ----------------------------
     page = browser.new_page(viewport={"width": 390, "height": 844}, locale="ru-RU")
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -97,7 +97,7 @@ with sync_playwright() as p:
     banner.first.click()
     page.wait_for_timeout(4000)
     body = page.inner_text("body").lower()
-    assert "результаты приёма" in body, "visit screen has no «Результаты приёма»"
+    assert "заключение опубликовано" in body, "visit does not show the published result state"
     assert "протокол приёма" in body, "visit screen has no link to the protocol"
     shot(page, "visit-results")
     page.get_by_text("Протокол приёма", exact=False).filter(visible=True).first.click()
