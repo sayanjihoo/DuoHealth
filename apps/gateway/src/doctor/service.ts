@@ -232,7 +232,7 @@ export async function setVisitStatus(
   now: Date,
 ): Promise<DoctorAppointment> {
   const record = await deps.registry.get(m.clinicId);
-  if (record.capabilities.visitStatus === "unavailable") {
+  if (record.source !== "mock" || record.capabilities.visitStatus === "unavailable") {
     throw new AppError(
       "CAPABILITY_UNAVAILABLE",
       "Сменить статус приёма можно только в МИС: в API MyDoc нет такого метода.",
@@ -347,7 +347,7 @@ export async function patientHistory(
 
 async function proposedFor(deps: GatewayDeps, clinicId: string): Promise<ProposedMethods> {
   const record = await deps.registry.get(clinicId);
-  if (record.capabilities.protocols === "unavailable") {
+  if (record.source !== "mock" || record.capabilities.protocols === "unavailable") {
     throw new AppError(
       "CAPABILITY_UNAVAILABLE",
       "Шаблоны и сохранение протоколов требуют метода API MyDoc, которого пока нет.",
@@ -436,12 +436,19 @@ export async function saveProtocol(
   }
   const proposed = await proposedFor(deps, m.clinicId);
   const before = body.status === "final" ? await proposed.protocol(appointmentId) : null;
-  const saved = await proposed.saveProtocol(appointmentId, {
-    template_id: body.templateId,
-    author_id: doctorId(m),
-    values: body.values,
-    status: body.status,
-  });
+  const saved = await proposed
+    .saveProtocol(appointmentId, {
+      template_id: body.templateId,
+      author_id: doctorId(m),
+      values: body.values,
+      status: body.status,
+    })
+    .catch((error: unknown) => {
+      if (isMyDocError(error) && error.httpStatus === 409) {
+        throw new AppError("CONFLICT", "Итоговый протокол уже опубликован.");
+      }
+      throw error;
+    });
   await audit(deps, auth, `protocol.${body.status}`, {
     clinicId: m.clinicId,
     entity: "appointment",

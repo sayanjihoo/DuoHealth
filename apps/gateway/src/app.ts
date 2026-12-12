@@ -111,6 +111,7 @@ export async function buildGateway(
     accountSource: config.authProvider === "demo" ? "mock" : "mydoc",
     storage,
     tokenKey: config.clinicTokenKey,
+    apiOrigins: config.mydocApiOrigins,
     minTimeMs: config.mydocMinTimeMs,
     timeoutMs: config.mydocTimeoutMs,
     onFailure: operations.recordMyDocFailure,
@@ -154,7 +155,12 @@ export async function buildGateway(
   for (const clinic of config.envClinics ?? []) {
     // Not verified here: a slow MyDoc must not keep the service from starting. A wrong token
     // shows up as «клиника недоступна» in the app and as a warning in the log.
-    await onboardClinic(clinic, { storage, tokenKey: config.clinicTokenKey, verify: false });
+    await onboardClinic(clinic, {
+      storage,
+      tokenKey: config.clinicTokenKey,
+      apiOrigins: config.mydocApiOrigins,
+      verify: false,
+    });
     app.log.info({ clinicId: clinic.id }, "live clinic registered from environment");
   }
 

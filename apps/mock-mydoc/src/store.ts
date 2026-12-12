@@ -102,6 +102,9 @@ export interface DoctorDocument {
   signed_at: number | null;
 }
 
+/** Exact link in the synthetic MIS. It is not part of the published MyDoc contract. */
+export type DemoPatientSeeing = MyDocPatientSeeing & { journal_id?: number };
+
 export interface Subscriber {
   key: string;
   name: string;
@@ -122,7 +125,7 @@ export interface Subscriber {
   photos: Map<number, string | null>;
   journal: JournalRow[];
   dataLog: MyDocJournalLogEntry[];
-  seeing: MyDocPatientSeeing[];
+  seeing: DemoPatientSeeing[];
   payments: MyDocJournalPayment[];
   checks: MyDocPaymentCheck[];
   cashboxes: MyDocCashbox[];

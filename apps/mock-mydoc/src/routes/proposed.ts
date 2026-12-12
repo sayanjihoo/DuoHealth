@@ -1,3 +1,4 @@
+import type { DemoPatientSeeing } from "../store";
 /**
  * PROPOSED methods — they do NOT exist in the MyDoc API today. They implement the contract from
  * docs/openapi-proposed.yaml so the app can show "ready to connect" flows, and every response
@@ -11,7 +12,6 @@ import {
   secondsToHHMM,
   validateProtocolValues,
 } from "@mydoc/shared";
-import type { MyDocPatientSeeing } from "@mydoc/mydoc-client";
 import { fail } from "../envelope";
 import { appendLog, MockBusinessError } from "../journal";
 import { nowUnix, type ProtocolTemplate, type SavedProtocol, type Subscriber } from "../store";
@@ -56,8 +56,9 @@ function upsertSeeing(s: Subscriber, saved: SavedProtocol, template: ProtocolTem
         .join("\n"),
     }))
     .filter((d) => d.data.length > 0);
-  const record: MyDocPatientSeeing = {
+  const record: DemoPatientSeeing = {
     id: saved.seeing_id,
+    journal_id: row.id,
     patient_id: row.patient_id,
     user_id: saved.author_id,
     // Dated by the visit, like the seeded ones (journal.ts seeingForVisit): the protocol belongs
@@ -127,6 +128,9 @@ export function registerProposedRoutes(app: FastifyInstance): void {
       return reply.send({ ...fail("Проверьте поля протокола"), demo: true, fields: errors });
     }
     const existing = s.protocols.get(journalId);
+    if (existing?.status === "final" && status === "draft") {
+      return reply.code(409).send(fail("Итоговый протокол уже опубликован."));
+    }
     const saved: SavedProtocol = {
       journal_id: journalId,
       template_id: template.id,

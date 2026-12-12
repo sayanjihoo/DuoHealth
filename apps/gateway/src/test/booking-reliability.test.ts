@@ -1,3 +1,5 @@
+import { buildGateway } from "../app";
+import { createInjectFetch } from "@mydoc/mock-mydoc/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   AppointmentResponseSchema,
@@ -66,6 +68,53 @@ describe("booking write reliability", () => {
     );
     expect(calls).toBe(1);
     expect((await confirm(h, token, "same-key", { ...body, time: "23:45" })).statusCode).toBe(409);
+  });
+
+  it("recovers the same journal record after reopening the gateway", async () => {
+    let visible = true;
+    let writes = 0;
+    const h = (harness = await createHarness({
+      wrapFetch: (next) => async (input, init) => {
+        const pathname = new URL(String(input)).pathname;
+        const response = await next(input, init);
+        if (init?.method === "POST" && pathname.endsWith("/appointments")) {
+          writes++;
+          visible = false;
+          throw timedOut();
+        }
+        if (!visible && pathname.endsWith("/journal")) throw timedOut();
+        return response;
+      },
+    }));
+    const token = (await h.login("patient", PHONES.p1)).tokens.accessToken;
+    const body = await slot(h, token);
+    expect((await confirm(h, token, "restart-case-001", body)).statusCode).toBe(503);
+    expect(writes).toBe(1);
+    await h.app.close();
+
+    const next = createInjectFetch(h.mock);
+    const reopened = await buildGateway({
+      config: h.deps.config,
+      storage: h.deps.storage,
+      logger: false,
+      mydocFetch: async (input, init) => {
+        if (init?.method === "POST") writes++;
+        return next(input, init);
+      },
+    });
+    try {
+      const retried = await reopened.app.inject({
+        method: "POST",
+        url,
+        headers: { authorization: `Bearer ${token}`, "idempotency-key": "restart-case-001" },
+        payload: body,
+      });
+      expect(retried.statusCode).toBe(200);
+      expect(AppointmentResponseSchema.parse(retried.json()).appointment.day).toBe(body.day);
+      expect(writes).toBe(1);
+    } finally {
+      await reopened.app.close();
+    }
   });
 
   it("checks an uncertain booking on retry without writing again", async () => {

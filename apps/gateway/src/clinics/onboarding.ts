@@ -4,6 +4,7 @@ import {
   MyDocClient,
   MyDocError,
   type MyDocBranch,
+  type Bottleneck,
 } from "@mydoc/mydoc-client";
 import {
   AppError,
@@ -12,10 +13,25 @@ import {
   ClinicIdSchema,
   ClinicSourceSchema,
 } from "@mydoc/shared";
-import { encryptSecret } from "../lib/crypto";
+import { decryptSecret, encryptSecret, safeEqual } from "../lib/crypto";
 import { LIVE_CLINIC_CAPABILITIES } from "../http/context";
 import type { ClinicRecord, Storage } from "../storage/types";
 import { loadPatientSources, selectPatientSource } from "./patientSources";
+
+export function assertAllowedMyDocUrl(raw: string, origins: readonly string[]): void {
+  const url = URL.canParse(raw) ? new URL(raw) : null;
+  if (
+    !url ||
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !origins.includes(url.origin)
+  ) {
+    throw new AppError("VALIDATION", "Адрес шлюза MyDoc должен быть настроен оператором.");
+  }
+}
 
 export const NewClinicSchema = z.object({
   id: ClinicIdSchema,
@@ -45,18 +61,39 @@ export async function onboardClinic(
     storage: Storage;
     tokenKey: Buffer;
     verify: boolean;
+    apiOrigins: readonly string[];
     minTimeMs?: number;
+    subscriberLimiter?: (token: string) => Bottleneck;
     fetch?: typeof fetch;
   },
 ): Promise<{ record: ClinicRecord; branches: MyDocBranch[] }> {
   const data = NewClinicSchema.parse(input);
+  // Only configured demo seeds may register a synthetic subscriber.
+  if (data.source !== "mydoc")
+    throw new AppError("VALIDATION", "Демо-клиники задаются на сервере.");
+  assertAllowedMyDocUrl(data.baseUrl, options.apiOrigins);
   const existing = await options.storage.clinics.get(data.id);
+  // Membership and journal ids are scoped to this key and may collide in another subscriber.
+  // Metadata can change, but changing the subscriber requires an explicit migration of those links.
+  if (
+    existing &&
+    (existing.source !== data.source ||
+      new URL(existing.baseUrl).href !== new URL(data.baseUrl).href ||
+      !safeEqual(decryptSecret(existing.encryptedToken, options.tokenKey), data.token))
+  ) {
+    throw new AppError(
+      "CONFLICT",
+      "Этот ID уже связан с другим подключением. Используйте новый ID клиники.",
+    );
+  }
+
   let patientSourceId =
     data.patientSourceId === undefined ? (existing?.patientSourceId ?? null) : data.patientSourceId;
-  if (data.source === "mock") patientSourceId ??= 1;
   let branches: MyDocBranch[] = [];
   if (options.verify) {
-    const limiter = createClinicLimiter({ minTimeMs: options.minTimeMs ?? 2_000 });
+    const limiter =
+      options.subscriberLimiter?.(data.token) ??
+      createClinicLimiter({ minTimeMs: options.minTimeMs ?? 2_000 });
     const probe = new MyDocClient({
       baseUrl: data.baseUrl,
       token: data.token,
@@ -69,7 +106,7 @@ export async function onboardClinic(
     try {
       branches = (await probe.branches({ limit: 50 })).items;
       if (!branches.length) throw new AppError("VALIDATION", "У подписчика MyDoc нет филиалов.");
-      if (data.source === "mydoc" && data.capabilities.booking !== "unavailable") {
+      if (data.capabilities.booking !== "unavailable") {
         endpoint = "/patientsources";
         const sources = await loadPatientSources(probe);
         const selected = selectPatientSource(sources, patientSourceId);
@@ -94,7 +131,7 @@ export async function onboardClinic(
           : `Не удалось проверить источники записи в MyDoc (${detail}).`;
       throw new AppError("VALIDATION", message);
     } finally {
-      await limiter.stop();
+      if (!options.subscriberLimiter) await limiter.stop();
     }
   }
   const record: ClinicRecord = {
@@ -104,7 +141,12 @@ export async function onboardClinic(
     source: data.source,
     baseUrl: data.baseUrl,
     encryptedToken: encryptSecret(data.token, options.tokenKey),
-    capabilities: { ...LIVE_CLINIC_CAPABILITIES, ...data.capabilities },
+    capabilities: Object.fromEntries(
+      CAPABILITIES.map((key) => [
+        key,
+        data.capabilities[key] === "unavailable" ? "unavailable" : LIVE_CLINIC_CAPABILITIES[key],
+      ]),
+    ) as ClinicRecord["capabilities"],
     patientSourceId,
     defaultCountryId: data.defaultCountryId,
     branchesMeta: data.branchesMeta,

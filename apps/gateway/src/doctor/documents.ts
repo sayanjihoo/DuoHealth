@@ -31,7 +31,7 @@ export const DOCUMENT_TEMPLATE_KINDS = ["certificate"];
 
 async function proposedFor(deps: GatewayDeps, clinicId: string): Promise<ProposedMethods> {
   const record = await deps.registry.get(clinicId);
-  if (record.capabilities.documents === "unavailable") {
+  if (record.source !== "mock" || record.capabilities.documents === "unavailable") {
     throw new AppError(
       "CAPABILITY_UNAVAILABLE",
       "Документы врача требуют метода API MyDoc, которого пока нет.",

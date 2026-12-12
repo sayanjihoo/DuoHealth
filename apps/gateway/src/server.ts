@@ -20,7 +20,7 @@ deps.sync.start();
 void deps.registry
   .warmUp()
   .then(async () => deps.directory.warmUp((await deps.registry.list()).map((c) => c.id)))
-  .catch((error: unknown) => app.log.warn({ err: error }, "warm-up failed"));
+  .catch(() => app.log.warn("warm-up failed"));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {

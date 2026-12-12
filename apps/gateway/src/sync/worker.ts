@@ -73,8 +73,8 @@ export class SyncWorker {
       for (const clinic of clinics) {
         try {
           processed += await this.syncClinic(clinic.id);
-        } catch (error) {
-          this.options.log?.({ clinicId: clinic.id, err: String(error) }, "sync failed");
+        } catch {
+          this.options.log?.({ clinicId: clinic.id }, "sync failed");
         }
       }
       if (this.deps.now() - this.lastSweep >= SWEEP_EVERY_MS) {

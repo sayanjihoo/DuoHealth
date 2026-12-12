@@ -71,7 +71,7 @@ with sync_playwright() as p:
         page.go_back()
         page.wait_for_timeout(2000)
     assert opened, "no past visit with a linked protocol"
-    assert page.get_by_text("Результаты приёма", exact=True).filter(visible=True).count()
+    assert page.get_by_text("Заключение опубликовано", exact=True).filter(visible=True).count()
     page.mouse.wheel(0, 2000)
     shot(page, "past-visit-results")
     files = page.locator("[role=link]").filter(visible=True)

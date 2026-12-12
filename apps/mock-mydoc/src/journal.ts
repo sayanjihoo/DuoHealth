@@ -1,3 +1,4 @@
+import type { DemoPatientSeeing } from "./store";
 /** Appointment logic of the mock: windows, booking, cancel, reschedule and the change feed. */
 import {
   formatMyDocDateTime,
@@ -8,7 +9,7 @@ import {
   secondsToHHMM,
   todayInMyDoc,
 } from "@mydoc/shared";
-import type { MyDocJournalRecord, MyDocPatientSeeing, MyDocSlotWindow } from "@mydoc/mydoc-client";
+import type { MyDocJournalRecord, MyDocSlotWindow } from "@mydoc/mydoc-client";
 import { nowUnix, type JournalRow, type Subscriber } from "./store";
 
 /** Business error with the Russian text MyDoc would return (HTTP 200, IsSuccess:false). */
@@ -125,10 +126,11 @@ export function seeingForVisit(
   row: JournalRow,
   kind: "consultation" | "ultrasound" | "lab",
   lastUpdate: string,
-): MyDocPatientSeeing {
+): DemoPatientSeeing {
   const id = sub.nextId.seeing++;
   return {
     id,
+    journal_id: row.id,
     patient_id: row.patient_id,
     user_id: row.master_id,
     create_date: Math.floor(myDocDayTimeToDate(row.day, secondsToHHMM(row.to)).getTime() / 1000),

@@ -15,8 +15,8 @@ import { ErrorState, LoadingState } from "./States";
 /**
  * «Результаты приёма» on a past appointment (ТЗ 4.4): the doctor's protocol and the documents of
  * this very visit, without hunting for them in «Медкарта». The protocol comes from MyDoc
- * `/patientseeing` (linked by clinic, doctor and day — see visitForAppointment); documents carry
- * the appointment id (demo provider until MyDoc has a documents method).
+ * `/patientseeing` when the source confirms an exact journal link. Other protocols remain
+ * discoverable from the medical record.
  */
 export function VisitResults({ appointment }: { appointment: Appointment }) {
   const router = useRouter();
@@ -32,7 +32,11 @@ export function VisitResults({ appointment }: { appointment: Appointment }) {
   const visit = visits.data ? visitForAppointment(appointment, visits.data.visits) : null;
   const ofThisVisit = files.data
     ? [...files.data.documents, ...files.data.labResults, ...files.data.media].filter(
-        (f) => f.appointmentId === appointment.id && f.place.clinicId === clinicId,
+        (f) =>
+          f.appointmentId === appointment.id &&
+          f.place.clinicId === clinicId &&
+          f.place.branchId === appointment.place.branchId &&
+          f.place.source === appointment.place.source,
       )
     : [];
   // A clinic without the documents method (live MyDoc) simply has no documents here.
@@ -60,8 +64,13 @@ export function VisitResults({ appointment }: { appointment: Appointment }) {
       ) : (
         <>
           <AppText variant="body" tone="muted">
-            {tr("Протокол врача по этому приёму пока не опубликован.")}
+            {tr("Подтверждённой связи с этим приёмом нет. Заключение может быть в медкарте.")}
           </AppText>
+          <Button
+            title={tr("Открыть медкарту")}
+            variant="quiet"
+            onPress={() => router.push("/records")}
+          />
           <Button
             title={tr("Обновить результаты")}
             variant="quiet"

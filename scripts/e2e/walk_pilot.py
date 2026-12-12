@@ -147,6 +147,11 @@ with sync_playwright() as playwright:
     button(doctor, "Консультативный приём").click()
     doctor.get_by_label("Жалобы со слов пациента *").fill("Демо-приём")
     doctor.get_by_label("Заключение врача *").fill("Учебное заключение готово")
+    button(doctor, "Назад").click()
+    expect(text(doctor, "Выйти без сохранения протокола?")).to_be_visible()
+    button(doctor, "Продолжить редактирование").click()
+    expect(doctor.get_by_label("Заключение врача *")).to_have_value("Учебное заключение готово")
+    print("Unsaved protocol survives the blocked back action.")
     button(doctor, "Сохранить итоговый протокол").click()
     expect(text(doctor, "Протокол сохранён")).to_be_visible()
 

@@ -9,6 +9,28 @@ const bool = z
   .default("false")
   .transform((v) => v === "true" || v === "1");
 
+const httpsOrigins = z.string().transform((input, ctx) => {
+  const values = input
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  if (
+    !values.length ||
+    values.some((value) => {
+      try {
+        const url = new URL(value);
+        return url.protocol !== "https:" || url.origin !== value;
+      } catch {
+        return true;
+      }
+    })
+  ) {
+    ctx.addIssue({ code: "custom", message: "Use comma-separated HTTPS origins without paths" });
+    return z.NEVER;
+  }
+  return [...new Set(values)];
+});
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   GATEWAY_HOST: z.string().default("0.0.0.0"),
@@ -41,6 +63,9 @@ const EnvSchema = z.object({
   /** Login attempts per minute per IP + phone */
   LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(10),
 
+  MYDOC_API_ORIGINS: httpsOrigins.prefault("https://api.my-doc.kz"),
+  MYDOC_FILE_ORIGINS: httpsOrigins.prefault("https://api.my-doc.kz"),
+  MYDOC_ALLOW_FIRST_BOOKING: bool,
   MYDOC_MIN_TIME_MS: z.coerce.number().int().min(0).default(2000),
   MYDOC_TIMEOUT_MS: z.coerce.number().int().min(1000).default(10_000),
   /** Poll of /journaldatalog per clinic (inbox, slot cache, waitlist). 0 = off (tests). */
@@ -98,6 +123,9 @@ export interface GatewayConfig {
   clinicTokenKey: Buffer;
   adminApiKey: string;
   loginRateLimitPerMin: number;
+  mydocApiOrigins: string[];
+  mydocFileOrigins: string[];
+  mydocAllowFirstBooking: boolean;
   mydocMinTimeMs: number;
   mydocTimeoutMs: number;
   syncIntervalMs: number;
@@ -167,6 +195,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     clinicTokenKey: key,
     adminApiKey: env.ADMIN_API_KEY,
     loginRateLimitPerMin: env.LOGIN_RATE_LIMIT_PER_MIN,
+    mydocApiOrigins: env.MYDOC_API_ORIGINS,
+    mydocFileOrigins: env.MYDOC_FILE_ORIGINS,
+    mydocAllowFirstBooking: env.MYDOC_ALLOW_FIRST_BOOKING,
     mydocMinTimeMs: env.MYDOC_MIN_TIME_MS,
     mydocTimeoutMs: env.MYDOC_TIMEOUT_MS,
     syncIntervalMs: env.SYNC_INTERVAL_MS,

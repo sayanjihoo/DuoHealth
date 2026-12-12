@@ -78,6 +78,7 @@ with sync_playwright() as p:
     confirmed = next(v for v in api("GET", "/v1/patient/appointments?scope=upcoming", waiting)["appointments"]
                      if v["status"] == "confirmed" and v["place"]["clinicId"] == "alpha"
                      and any(s["id"] == 1203 for s in v["services"]))
+    button(page, "Мои записи").click()
     cards = page.get_by_role("button", name=re.compile(f"{confirmed['timeFrom']}.*Нурланов"))
     cards.filter(visible=True).last.click()
     expect(text(page, "Как подготовиться")).to_be_visible()

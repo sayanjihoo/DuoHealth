@@ -43,7 +43,8 @@ export function titleCaseName(fullName: string): string {
  * - cl_need_update = 0, always: the app never overwrites a card the clinic already has. Otherwise
  *   anyone who knows someone's IIN could change that person's phone in the clinic.
  * - A patient can link a card only in a clinic served by their identity provider, and only if
- *   MyDoc has just created it or the card's phone matches the account phone.
+ *   MyDoc has just created it using the verified account phone. An existing card needs
+ *   the identity provider's evidence; a phone or IIN typed into the form is not proof.
  * - A guest gets the visit only; nothing tells them whether the IIN already had a card.
  */
 export async function bookFirstVisit(
@@ -54,6 +55,13 @@ export async function bookFirstVisit(
   idempotencyKey: string,
   now: Date,
 ): Promise<{ appointment: Appointment; linked: boolean; replayed: boolean }> {
+  const record = await deps.registry.get(clinicId);
+  if (record.source === "mydoc" && !deps.config.mydocAllowFirstBooking) {
+    throw new AppError(
+      "CAPABILITY_UNAVAILABLE",
+      "Первая запись в эту клинику доступна через регистратуру.",
+    );
+  }
   const auth = booker.kind === "patient" ? booker.auth : null;
   const account = auth && (await deps.registry.allowsAccountAccess(clinicId)) ? auth : null;
   const userKey = auth ? auth.user.id : GUEST_USER;
@@ -84,7 +92,6 @@ export async function bookFirstVisit(
       const phone = p.phone ? normalizePhone(p.phone) : (account?.user.phone ?? null);
       if (!phone)
         throw new AppError("VALIDATION", "Укажите номер телефона полностью, с кодом страны.");
-      const record = await deps.registry.get(clinicId);
       const client = await deps.registry.client(clinicId);
       const source = await deps.registry.bookingSource(record, client);
       return async () => {
@@ -116,8 +123,12 @@ export async function bookFirstVisit(
       };
     },
     async (startedAt) => {
-      // MyDoc can look up an IIN; a guest without an IIN stays in the unconfirmed state.
-      const found = p.resident ? await findByIin(deps, clinicId, p.iin!, body, startedAt) : null;
+      // MyDoc must not be searched by a guest's unverified identifiers after an unknown write.
+      const phone = normalizePhone(p.phone ?? account?.user.phone ?? "");
+      const found =
+        record.source === "mock" && p.resident && phone
+          ? await findByIin(deps, clinicId, p.iin!, phone, body, startedAt)
+          : null;
       return found ? { appointmentId: found.row.id, patientId: found.patientId } : null;
     },
     () => deps.directory.invalidateDoctorSlots(clinicId, body.doctorId),
@@ -130,8 +141,9 @@ export async function bookFirstVisit(
     linked = existing?.mydocPatientId === result.patientId;
     if (
       !existing?.mydocPatientId &&
-      (result.newPatient ||
-        (await cardPhone(deps, clinicId, result.patientId)) === account.user.phone)
+      result.newPatient &&
+      normalizePhone(p.phone ?? account.user.phone) === account.user.phone &&
+      (await cardPhone(deps, clinicId, result.patientId)) === account.user.phone
     ) {
       await deps.storage.memberships.replaceForRole(account.user.id, "patient", [
         ...mine.filter((membership) => membership.clinicId !== clinicId),
@@ -215,6 +227,7 @@ async function findByIin(
   deps: GatewayDeps,
   clinicId: string,
   iin: string,
+  phone: string,
   body: FirstAppointmentBody,
   startedAt: Date,
 ): Promise<{ patientId: number; row: MyDocJournalRecord } | null> {
@@ -224,8 +237,10 @@ async function findByIin(
       { iin, limit: 5 },
       { maxPages: 1, priority: PRIORITY.interactive },
     );
-    const card = res.items.find((c) => c.iin === iin);
-    if (!card) return null;
+    const matches = res.items.filter((c) => c.iin === iin);
+    if (res.truncated || matches.length !== 1) return null;
+    const card = matches[0]!;
+    if (normalizePhone(card.phone ?? "") !== phone) return null;
     const row = await findBooked(deps, clinicId, card.id, body, startedAt);
     return row ? { patientId: card.id, row } : null;
   } catch {

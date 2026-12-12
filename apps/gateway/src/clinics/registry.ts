@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   createClinicLimiter,
   MyDocClient,
@@ -20,6 +21,7 @@ import type { Bottleneck } from "@mydoc/mydoc-client";
 import { TtlCache } from "../lib/cache";
 import { decryptSecret } from "../lib/crypto";
 import type { ClinicRecord, Storage } from "../storage/types";
+import { assertAllowedMyDocUrl } from "./onboarding";
 import { loadPatientSources, selectPatientSource } from "./patientSources";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,6 +32,7 @@ export interface RegistryOptions {
   storage: Storage;
   accountSource: ClinicSource;
   tokenKey: Buffer;
+  apiOrigins: readonly string[];
   minTimeMs: number;
   timeoutMs: number;
   fetch?: typeof fetch;
@@ -43,7 +46,8 @@ export interface RegistryOptions {
  * per subscriber token.
  */
 export class ClinicRegistry {
-  private readonly clients = new Map<string, { client: MyDocClient; limiter: Bottleneck }>();
+  private readonly clients = new Map<string, MyDocClient>();
+  private readonly subscriberLimiters = new Map<string, Bottleneck>();
   private readonly branchCache = new TtlCache<Branch[]>(200);
   private readonly sourceCache = new TtlCache<Awaited<ReturnType<typeof loadPatientSources>>>(200);
 
@@ -70,32 +74,41 @@ export class ClinicRegistry {
 
   async client(id: string): Promise<MyDocClient> {
     const existing = this.clients.get(id);
-    if (existing) return existing.client;
+    if (existing) return existing;
     const record = await this.get(id);
+    if (record.source === "mydoc") assertAllowedMyDocUrl(record.baseUrl, this.options.apiOrigins);
     const concurrent = this.clients.get(id);
-    if (concurrent) return concurrent.client;
-    const limiter = createClinicLimiter({ minTimeMs: this.options.minTimeMs });
+    if (concurrent) return concurrent;
+    const token = decryptSecret(record.encryptedToken, this.options.tokenKey);
     const client = new MyDocClient({
       baseUrl: record.baseUrl,
-      token: decryptSecret(record.encryptedToken, this.options.tokenKey),
+      token,
       clinicId: record.id,
-      limiter,
+      limiter: this.limiterForToken(token),
       timeoutMs: this.options.timeoutMs,
       ...(this.options.fetch ? { fetch: this.options.fetch } : {}),
       ...(this.options.logger ? { logger: this.options.logger } : {}),
       ...(this.options.onFailure ? { onFailure: this.options.onFailure } : {}),
     });
-    this.clients.set(id, { client, limiter });
+    this.clients.set(id, client);
     return client;
   }
 
+  /** Multiple configuration aliases of a subscriber share the same limiter and cooldown. */
+  limiterForToken(token: string): Bottleneck {
+    const key = createHash("sha256").update(token).digest("hex");
+    const existing = this.subscriberLimiters.get(key);
+    if (existing) return existing;
+    const limiter = createClinicLimiter({ minTimeMs: this.options.minTimeMs });
+    this.subscriberLimiters.set(key, limiter);
+    return limiter;
+  }
+
   /** Call after a clinic's token or URL changed. */
-  async invalidate(id: string): Promise<void> {
-    const entry = this.clients.get(id);
+  invalidate(id: string): void {
     this.clients.delete(id);
     this.branchCache.delete(`branches:${id}`);
     this.sourceCache.deletePrefix(`${id}:`);
-    await entry?.limiter.stop({ dropWaitingJobs: false }).catch(() => undefined);
   }
 
   /** Branches from MyDoc (cached 24 h) merged with addresses from the registry. */
@@ -179,7 +192,13 @@ export class ClinicRegistry {
   }
 
   async close(): Promise<void> {
-    await Promise.allSettled([...this.clients.keys()].map((id) => this.invalidate(id)));
+    this.clients.clear();
+    await Promise.allSettled(
+      [...this.subscriberLimiters.values()].map((limiter) =>
+        limiter.stop({ dropWaitingJobs: false }),
+      ),
+    );
+    this.subscriberLimiters.clear();
   }
 }
 

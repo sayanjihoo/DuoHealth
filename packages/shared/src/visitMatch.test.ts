@@ -2,54 +2,64 @@ import { describe, expect, it } from "vitest";
 import type { VisitSummary } from "./api/patient";
 import { visitForAppointment } from "./visitMatch";
 
-const place = (clinicId: string) => ({
-  clinicId,
-  clinicName: clinicId,
+const place = {
+  clinicId: "alpha",
+  clinicName: "Альфа",
   branchId: 1,
   branchName: "Центр",
   branchAddress: null,
   source: "mock" as const,
-});
-const doctor = (id: number) => ({ id, name: `Врач ${id}`, position: null });
-const visit = (id: number, over: Partial<VisitSummary> = {}): VisitSummary => ({
-  id,
-  place: place("alpha"),
+};
+const doctor = { id: 7, name: "Врач", position: null };
+const appointment = { id: 41, place, doctor };
+const visit: VisitSummary = {
+  id: 1,
+  place,
   day: "2026-12-01",
   time: "10:30",
-  doctor: doctor(7),
+  doctor,
   sections: [],
-  ...over,
-});
-const appointment = {
-  place: place("alpha"),
-  day: "2026-12-01",
-  timeFrom: "10:00",
-  timeTo: "10:30",
-  doctor: doctor(7),
 };
 
-describe("visitForAppointment", () => {
-  it("links the protocol written by the same doctor on the same day in the same clinic", () => {
-    expect(visitForAppointment(appointment, [visit(1)])?.id).toBe(1);
+describe("confirmed appointment links", () => {
+  it("matches the exact appointment in the patient's scoped protocol list", () => {
+    expect(visitForAppointment(appointment, [{ ...visit, appointmentId: 41 }])?.id).toBe(1);
   });
 
-  it("never links another clinic, another doctor or another day", () => {
-    const others = [
-      visit(1, { place: place("beta") }),
-      visit(2, { doctor: doctor(8) }),
-      visit(3, { day: "2026-12-02" }),
-    ];
-    expect(visitForAppointment(appointment, others)).toBeNull();
+  it.each([
+    { place: { ...place, branchId: 2 } },
+    { place: { ...place, clinicId: "beta" } },
+    { place: { ...place, source: "mydoc" as const } },
+    { doctor: { ...doctor, id: 8 } },
+    { appointmentId: 42 },
+  ])("rejects a mismatched record even if remaining keys agree", (other) => {
+    expect(
+      visitForAppointment(appointment, [{ ...visit, appointmentId: 41, ...other }]),
+    ).toBeNull();
   });
 
-  it("with two visits that day picks the one closest to the end of the appointment", () => {
-    const morning = visit(1, { time: "09:20" });
-    const right = visit(2, { time: "10:40" });
-    const evening = visit(3, { time: "17:00" });
-    expect(visitForAppointment(appointment, [morning, evening, right])?.id).toBe(2);
+  it.each([
+    visit,
+    { ...visit, day: "2026-12-02" },
+    { ...visit, time: "22:00" },
+    { ...visit, time: "invalid" },
+  ])("does not infer a missing journal identifier", (unlinked) => {
+    expect(visitForAppointment(appointment, [unlinked])).toBeNull();
   });
 
-  it("returns null when nothing is published yet", () => {
+  it("does not attach one protocol to two appointments of the same doctor on the same day", () => {
+    const saved = { ...visit, appointmentId: 41 };
+    expect(visitForAppointment(appointment, [saved])).toBe(saved);
+    expect(visitForAppointment({ ...appointment, id: 42 }, [saved])).toBeNull();
+  });
+
+  it("allows a later publication with an exact link and refuses competing results", () => {
+    const saved = { ...visit, appointmentId: 41, day: "2026-12-03" };
+    expect(visitForAppointment(appointment, [visit, saved])).toBe(saved);
+    expect(visitForAppointment(appointment, [saved, { ...saved, id: 2 }])).toBeNull();
+  });
+
+  it("returns null for empty results", () => {
     expect(visitForAppointment(appointment, [])).toBeNull();
   });
 });

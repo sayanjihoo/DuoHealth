@@ -4,6 +4,7 @@
 # Selectors are text/aria based; RN-web keeps hidden screens in the DOM, so prefer .last
 # or aria-label prefixes. See docs/HANDOFF.md → «Проверка в браузере».
 import os
+import re
 LAUNCH = {"args": ["--no-sandbox"], **({"executable_path": os.environ["CHROME_PATH"]} if os.environ.get("CHROME_PATH") else {})}
 """Walks the patient scenario in the web build and saves a screenshot per step."""
 import sys
@@ -105,10 +106,10 @@ with sync_playwright() as p:
     page.wait_for_timeout(4000)
     shot(page, "book-done")
 
-    page.get_by_role("button", name="Мои записи").click()
+    page.get_by_role("button", name="Мои записи", exact=True).filter(visible=True).last.click()
     page.wait_for_timeout(3500)
     shot(page, "appointments")
-    page.locator("[aria-label*='Ахметова']").last.click()
+    page.get_by_role("button", name=re.compile("Ахметова")).filter(visible=True).last.click()
     page.wait_for_timeout(2000)
     shot(page, "appointment")
     tap(page, "Отменить запись")
@@ -122,7 +123,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(3000)
     shot(page, "past")
 
-    page.get_by_text("Медкарта", exact=True).last.click()
+    page.get_by_role("button", name="К талону", exact=True).filter(visible=True).last.click()
+    page.get_by_role("button", name="Медкарта", exact=True).filter(visible=True).last.click()
     page.wait_for_timeout(4000)
     shot(page, "records")
     page.locator("[aria-label^='Приём']").last.click()
@@ -130,7 +132,8 @@ with sync_playwright() as p:
     shot(page, "visit")
 
     page.go_back()
-    page.get_by_text("Ещё", exact=True).locator("visible=true").last.click()
+    page.get_by_role("button", name="К талону", exact=True).filter(visible=True).last.click()
+    page.get_by_role("button", name="Ещё", exact=True).filter(visible=True).last.click()
     page.wait_for_timeout(1500)
     page.get_by_text("Платежи и чеки", exact=True).last.click()
     page.wait_for_timeout(4000)

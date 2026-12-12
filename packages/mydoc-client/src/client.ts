@@ -158,6 +158,7 @@ export class MyDocClient {
     try {
       response = await this.fetchImpl(url, {
         method,
+        redirect: "error",
         headers: {
           Authorization: this.options.token,
           Accept: "application/json",

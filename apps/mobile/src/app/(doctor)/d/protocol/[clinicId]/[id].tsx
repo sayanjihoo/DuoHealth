@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, StyleSheet, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Keyboard, Modal, StyleSheet, View } from "react-native";
+import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import {
   validateProtocolValues,
   type ProtocolTemplate,
@@ -44,6 +44,11 @@ export default function ProtocolScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loadedFor, setLoadedFor] = useState<number | null>(null);
   const submitting = useRef(false);
+  const [dirty, setDirty] = useState(false);
+  const [discard, setDiscard] = useState<(() => void) | null>(null);
+  usePreventRemove(dirty, ({ repeat }) => {
+    if (!submitting.current) setDiscard(() => repeat);
+  });
 
   const existing = saved.data?.protocol ?? null;
   // Certificates are issued in «Справки и документы» (ТЗ 5.10), not as the visit's protocol.
@@ -85,6 +90,7 @@ export default function ProtocolScreen() {
     save.mutate(
       { templateId: t.id, values: clean as SaveProtocolBody["values"], status },
       {
+        onSuccess: () => setDirty(false),
         onSettled: () => {
           submitting.current = false;
         },
@@ -124,6 +130,29 @@ export default function ProtocolScreen() {
 
   return (
     <Screen topInset={false}>
+      <Modal
+        visible={discard !== null}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setDiscard(null)}
+      >
+        <View style={styles.overlay}>
+          <Card>
+            <AppText variant="title3">{tr("Выйти без сохранения протокола?")}</AppText>
+            <Button title={tr("Продолжить редактирование")} onPress={() => setDiscard(null)} />
+            <Button
+              title={tr("Выйти без сохранения")}
+              variant="quiet"
+              onPress={() => {
+                const repeat = discard;
+                setDiscard(null);
+                setDirty(false);
+                repeat?.();
+              }}
+            />
+          </Card>
+        </View>
+      </Modal>
       {a ? (
         <Card>
           <AppText variant="bodyStrong">{a.patient.name}</AppText>
@@ -186,8 +215,12 @@ export default function ProtocolScreen() {
                 title={tr("Другой шаблон")}
                 variant="quiet"
                 onPress={() => {
-                  setTemplateId(null);
-                  setLoadedFor(null);
+                  const switchTemplate = () => {
+                    setTemplateId(null);
+                    setLoadedFor(null);
+                  };
+                  if (dirty) setDiscard(() => switchTemplate);
+                  else switchTemplate();
                 }}
               />
             ) : null}
@@ -199,6 +232,7 @@ export default function ProtocolScreen() {
             errors={errors}
             readOnly={readOnly || save.isPending}
             onChange={(id, v) => {
+              setDirty(true);
               setValues((prev) => ({ ...prev, [id]: v }));
               if (errors[id]) setErrors((prev) => withoutKey(prev, id));
               save.reset();
@@ -241,13 +275,15 @@ export default function ProtocolScreen() {
                 disabled={save.isPending}
                 onPress={() => submit("final")}
               />
-              <Button
-                title={tr("Сохранить черновик")}
-                variant="secondary"
-                loading={save.isPending && save.variables?.status === "draft"}
-                disabled={save.isPending}
-                onPress={() => submit("draft")}
-              />
+              {existing?.status !== "final" && done?.status !== "final" ? (
+                <Button
+                  title={tr("Сохранить черновик")}
+                  variant="secondary"
+                  loading={save.isPending && save.variables?.status === "draft"}
+                  disabled={save.isPending}
+                  onPress={() => submit("draft")}
+                />
+              ) : null}
               {done?.status === "final" ? (
                 <Button
                   title={tr("К расписанию")}
@@ -264,6 +300,7 @@ export default function ProtocolScreen() {
 }
 
 const styles = StyleSheet.create({
+  overlay: { flex: 1, justifyContent: "center", padding: space.lg, backgroundColor: "#0008" },
   list: { gap: space.md },
   head: { gap: space.xs },
   actions: { gap: space.sm },

@@ -68,6 +68,7 @@ try {
     {
       storage,
       tokenKey: config.clinicTokenKey,
+      apiOrigins: config.mydocApiOrigins,
       verify: !values["no-verify"],
       minTimeMs: config.mydocMinTimeMs,
     },

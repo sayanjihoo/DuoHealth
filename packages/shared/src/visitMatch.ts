@@ -1,29 +1,23 @@
 import type { Appointment, VisitSummary } from "./api/patient";
-import { hhmmToSeconds } from "./time";
 
-type AppointmentRef = Pick<Appointment, "place" | "day" | "timeFrom" | "timeTo" | "doctor">;
+type AppointmentRef = Pick<Appointment, "id" | "place" | "doctor">;
 
 /**
- * The visit (protocol from MyDoc `/patientseeing`) written for a past appointment (ТЗ 4.4).
- * `/patientseeing` carries no appointment id, so the link is clinic + doctor + day; with several
- * visits that day the one written closest to the end of the appointment wins. null — no protocol
- * has been published for this appointment (yet).
+ * The caller must supply protocols from the same authorized patient's cabinet as the appointment.
+ * A publication date is not an encounter date. Never infer a relation from timestamps.
  */
 export function visitForAppointment(
   appointment: AppointmentRef,
   visits: readonly VisitSummary[],
 ): VisitSummary | null {
-  const end = hhmmToSeconds(appointment.timeTo);
-  let best: VisitSummary | null = null;
-  let bestGap = Infinity;
-  for (const v of visits) {
-    if (v.place.clinicId !== appointment.place.clinicId) continue;
-    if (v.doctor.id !== appointment.doctor.id || v.day !== appointment.day) continue;
-    const gap = Math.abs(hhmmToSeconds(v.time) - end);
-    if (gap < bestGap) {
-      best = v;
-      bestGap = gap;
-    }
-  }
-  return best;
+  const { place, doctor, id } = appointment;
+  const exact = visits.filter(
+    (visit) =>
+      visit.appointmentId === id &&
+      visit.place.source === place.source &&
+      visit.place.clinicId === place.clinicId &&
+      visit.place.branchId === place.branchId &&
+      visit.doctor.id === doctor.id,
+  );
+  return exact.length === 1 ? exact[0]! : null;
 }

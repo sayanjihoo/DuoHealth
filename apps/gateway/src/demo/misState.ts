@@ -115,9 +115,7 @@ export async function attachDemoMisState(options: {
   let saving: Promise<void> = Promise.resolve();
   const run = () => {
     timer = null;
-    saving = saving
-      .then(save)
-      .catch((error: unknown) => log({ err: String(error) }, "demo MIS state not saved"));
+    saving = saving.then(save).catch(() => log({}, "demo MIS state not saved"));
   };
   return {
     outcome,

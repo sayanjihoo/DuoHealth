@@ -303,7 +303,7 @@ describe("clinic onboarding without a release (ТЗ 1.2)", () => {
       payload: {
         id,
         name: "Клиника Гамма",
-        baseUrl: "http://mock.test/api",
+        baseUrl: "https://mock.test/api",
         token,
         patientSourceId,
       },
@@ -338,7 +338,7 @@ describe("clinic onboarding without a release (ТЗ 1.2)", () => {
   it.each([null, 999])(
     "rejects an ambiguous or unknown source (%s) before replacing a clinic",
     async (source) => {
-      const res = await add(ADMIN_KEY, TEST_TOKENS.beta, source);
+      const res = await add(ADMIN_KEY, TEST_TOKENS.alpha, source);
       expect(res.statusCode).toBe(400);
       expect(res.json().error.message).toContain("/patientsources");
       const stored = await h.deps.storage.clinics.get("gamma");
@@ -350,16 +350,16 @@ describe("clinic onboarding without a release (ТЗ 1.2)", () => {
   );
 
   it("selects the sole available source and rejects an empty catalog", async () => {
-    const subscriber = h.mock.store.bySubscriberToken(TEST_TOKENS.beta)!;
+    const subscriber = h.mock.store.bySubscriberToken(TEST_TOKENS.alpha)!;
     const original = subscriber.sources;
     try {
       subscriber.sources = [];
-      const empty = await add(ADMIN_KEY, TEST_TOKENS.beta, null, "source-check");
+      const empty = await add(ADMIN_KEY, TEST_TOKENS.alpha, null, "source-check");
       expect(empty.statusCode).toBe(400);
       expect(await h.deps.storage.clinics.get("source-check")).toBeNull();
 
       subscriber.sources = [{ id: 17, name: "Мобильная запись" }];
-      const single = await add(ADMIN_KEY, TEST_TOKENS.beta, null, "gamma");
+      const single = await add(ADMIN_KEY, TEST_TOKENS.alpha, null, "gamma");
       expect(single.statusCode).toBe(201);
       expect(single.json().patientSourceId).toBe(17);
       expect((await h.deps.storage.clinics.get("gamma"))?.patientSourceId).toBe(17);
@@ -456,7 +456,7 @@ describe("live clinic from hosting variables (MYDOC_CLINIC_<ID>_*)", () => {
         MYDOC_CLINIC_MD_TEST_TOKEN: TEST_TOKENS.alpha,
         MYDOC_CLINIC_MD_TEST_NAME: "Клиника MD (тест MyDoc)",
         MYDOC_CLINIC_MD_TEST_CITY: "Астана",
-        MYDOC_CLINIC_MD_TEST_URL: "http://live.test/api",
+        MYDOC_CLINIC_MD_TEST_URL: "https://live.test/api",
         MYDOC_CLINIC_MD_TEST_SOURCE_ID: "3",
       },
       wrapFetch: (fetch) => async (input, init) => {

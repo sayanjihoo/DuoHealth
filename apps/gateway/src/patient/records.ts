@@ -66,9 +66,15 @@ async function toVisitSummary(
     deps.directory.place(clinicId, s.branch_id),
     deps.directory.doctor(clinicId, s.user_id),
   ]);
+  const journalId = place.source === "mock" && "journal_id" in s ? s.journal_id : undefined;
+  const appointmentId =
+    typeof journalId === "number" && Number.isSafeInteger(journalId) && journalId > 0
+      ? journalId
+      : undefined;
   const groups = [...s.details].sort((a, b) => a.group_num - b.group_num);
   return {
     id: s.id,
+    ...(appointmentId !== undefined ? { appointmentId } : {}),
     place,
     day: unixToMyDocDate(s.create_date),
     time: unixToMyDocTime(s.create_date),
@@ -180,7 +186,7 @@ export async function listPayments(
         day: dayOf(c.time),
         number: c.number,
         amount: Number(c.money) || 0,
-        url: safeUrl(c.url),
+        url: safeUrl(c.url, record.source === "mock" ? undefined : deps.config.mydocFileOrigins),
       })),
   );
   paymentItems.sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id);
@@ -197,12 +203,21 @@ export async function listPayments(
   };
 }
 
-/** Only http(s) links leave the gateway — a receipt URL must not become a javascript: link. */
-export function safeUrl(url: string | null): string | null {
+/** The live allowlist requires HTTPS. The synthetic provider can serve local HTTP assets. */
+export function safeUrl(url: string | null, allowedOrigins?: readonly string[]): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
+    if (parsed.username || parsed.password) return null;
+    if (allowedOrigins) {
+      return parsed.protocol === "https:" && allowedOrigins.includes(parsed.origin)
+        ? parsed.toString()
+        : null;
+    }
+    const local = ["127.0.0.1", "localhost", "[::1]", "mock.test"].includes(parsed.hostname);
+    return parsed.protocol === "https:" || (parsed.protocol === "http:" && local)
+      ? parsed.toString()
+      : null;
   } catch {
     return null;
   }
@@ -223,9 +238,10 @@ export async function listFiles(
   const record = await deps.registry.get(membership.clinicId);
   const caps = record.capabilities;
   if (
-    caps.documents === "unavailable" &&
-    caps.labResults === "unavailable" &&
-    caps.media === "unavailable"
+    record.source !== "mock" ||
+    (caps.documents === "unavailable" &&
+      caps.labResults === "unavailable" &&
+      caps.media === "unavailable")
   ) {
     throw new AppError(
       "CAPABILITY_UNAVAILABLE",
@@ -297,7 +313,7 @@ export async function getBonuses(
 ): Promise<BonusesResponse> {
   const patientId = requirePatient(membership);
   const record = await deps.registry.get(membership.clinicId);
-  if (record.capabilities.bonuses === "unavailable") {
+  if (record.source !== "mock" || record.capabilities.bonuses === "unavailable") {
     throw new AppError(
       "CAPABILITY_UNAVAILABLE",
       "Бонусы появятся, когда в API MyDoc будет такой метод.",

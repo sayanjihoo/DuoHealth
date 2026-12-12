@@ -262,7 +262,8 @@ export function registerDocumentedRoutes(app: FastifyInstance): void {
   // /patient-seeing answers «Ресурс не найден»), so the mock serves only the live one.
   app.get("/patientseeing", async (req) => {
     const query = q(req);
-    let items = byFields(sub(req).seeing, query, [
+    const subscriber = sub(req);
+    let items = byFields(subscriber.seeing, query, [
       "id",
       "patient_id",
       "user_id",
@@ -273,7 +274,34 @@ export function registerDocumentedRoutes(app: FastifyInstance): void {
     if (created !== undefined) items = items.filter((x) => x.create_date >= created);
     if (query.last_update_time)
       items = items.filter((x) => x.last_update_time >= query.last_update_time!);
-    return paginateCursor(items, query);
+    const journal = new Map(subscriber.journal.map((row) => [row.id, row]));
+    const savedLinks = new Map<number, number | null>();
+    for (const protocol of subscriber.protocols.values()) {
+      const previous = savedLinks.get(protocol.seeing_id);
+      savedLinks.set(
+        protocol.seeing_id,
+        previous === undefined || previous === protocol.journal_id ? protocol.journal_id : null,
+      );
+    }
+
+    return paginateCursor(
+      items.map(({ journal_id, ...seeing }) => {
+        // Legacy saved protocols carry their exact link in the saved journal map. Old seeded
+        // protocols may lack a relation and remain available as standalone records.
+        const id = journal_id ?? savedLinks.get(seeing.id);
+        const row = id ? journal.get(id) : undefined;
+        if (
+          !row ||
+          row.rec_status !== 1 ||
+          row.patient_id !== seeing.patient_id ||
+          row.master_id !== seeing.user_id ||
+          row.branch_id !== seeing.branch_id
+        )
+          return seeing;
+        return { ...seeing, journal_id: row.id };
+      }),
+      query,
+    );
   });
 
   // 9. Journal (appointments)

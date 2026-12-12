@@ -112,11 +112,12 @@ export function registerAdminRoutes(
       const { record, branches } = await onboardClinic(req.body, {
         storage: deps.storage,
         tokenKey: deps.config.clinicTokenKey,
+        apiOrigins: deps.config.mydocApiOrigins,
         verify: true,
-        minTimeMs: deps.config.mydocMinTimeMs,
+        subscriberLimiter: (token) => deps.registry.limiterForToken(token),
         ...(fetchImpl ? { fetch: fetchImpl } : {}),
       });
-      await deps.registry.invalidate(record.id);
+      deps.registry.invalidate(record.id);
       await audit(deps, null, "admin.clinic_upsert", { clinicId: record.id });
       return reply
         .code(201)

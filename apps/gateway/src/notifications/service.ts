@@ -15,9 +15,6 @@ import { audit, type GatewayDeps } from "../http/context";
 import type { DeviceRecord, InboxItem } from "../storage/types";
 import type { PushSender } from "./push";
 
-/** Push tokens may show up in provider errors; they never go to the logs. */
-const scrub = (text: string) => text.replace(/Expo(nent)?PushToken\[[^\]]*\]/g, "[push-token]");
-
 /**
  * Notifications (ТЗ 4.11, 5.11, 8): every event goes to the in-app inbox; a push goes out only
  * if the user wants it for that event (defaults: NOTIFICATION_MATRIX — no push for what the
@@ -42,12 +39,9 @@ export class Notifications {
     if (!this.pushEnabled) return;
     try {
       await this.push(item);
-    } catch (error) {
-      // A push service outage must never break the change feed or the waitlist.
-      this.log?.(
-        { kind: item.kind, err: scrub(error instanceof Error ? error.message : String(error)) },
-        "push failed",
-      );
+    } catch {
+      // Provider messages may include request values.
+      this.log?.({ kind: item.kind }, "push failed");
     }
   }
 
@@ -95,11 +89,8 @@ export class Notifications {
           readAt: null,
         });
       }
-    } catch (error) {
-      this.log?.(
-        { clinicId, err: error instanceof Error ? error.message : String(error) },
-        "visit results notification failed",
-      );
+    } catch {
+      this.log?.({ clinicId }, "visit results notification failed");
     }
   }
 
@@ -136,10 +127,7 @@ export class Notifications {
         // The app was removed or push was turned off in the phone's settings.
         await this.deps.storage.devices.remove(targets[i]!.id);
       } else {
-        this.log?.(
-          { kind: item.kind, error: ticket.details?.error ?? scrub(ticket.message) },
-          "push ticket error",
-        );
+        this.log?.({ kind: item.kind }, "push ticket error");
       }
     }
   }

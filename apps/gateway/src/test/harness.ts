@@ -42,6 +42,7 @@ export function testConfig(overrides: Record<string, string> = {}) {
     LOG_LEVEL: "silent",
     JWT_SECRET: "test-secret-that-is-long-enough-0123456789",
     CLINIC_TOKEN_ENC_KEY: Buffer.alloc(32, 7).toString("base64"),
+    MYDOC_API_ORIGINS: "https://api.my-doc.kz,https://mock.test,https://live.test",
     MYDOC_MIN_TIME_MS: "0",
     SYNC_INTERVAL_MS: "0",
     DEMO_SEED_CLINICS: "true",

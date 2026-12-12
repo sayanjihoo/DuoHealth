@@ -6,6 +6,8 @@ import {
   InboxResponseSchema,
   TemplateResponseSchema,
   TemplatesResponseSchema,
+  VisitsResponseSchema,
+  visitForAppointment,
   type Appointment,
   type AuthResponse,
   type InboxItemDto,
@@ -117,6 +119,27 @@ describe("«Готовы результаты приёма» (ТЗ 4.11)", () =>
 
     const final = await send("PUT", url, d2, { templateId, status: "final", values });
     expect(final.statusCode).toBe(200);
+    const resultsUrl = "/v1/patient/clinics/alpha/visits";
+    const visits = VisitsResponseSchema.parse(
+      (await h.get(resultsUrl, p1.tokens.accessToken)).json(),
+    ).visits;
+    const exact = visitForAppointment(visit, visits);
+    expect(exact?.appointmentId).toBe(visit.id);
+    const downgrade = await send("PUT", url, d2, { templateId, status: "draft", values });
+    expect(downgrade.statusCode).toBe(409);
+    const afterConflict = VisitsResponseSchema.parse(
+      (await h.get(resultsUrl, p1.tokens.accessToken)).json(),
+    ).visits;
+    expect(visitForAppointment(visit, afterConflict)?.id).toBe(exact?.id);
+    const other = await h.login("patient", PHONES.p2);
+    const otherVisits = VisitsResponseSchema.parse(
+      (await h.get(resultsUrl, other.tokens.accessToken)).json(),
+    ).visits;
+    expect(visitForAppointment(visit, otherVisits)).toBeNull();
+    expect((await h.get(`${resultsUrl}/${exact!.id}`, other.tokens.accessToken)).statusCode).toBe(
+      404,
+    );
+
     const lines = resultsFor(await inbox(p1), visit);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({

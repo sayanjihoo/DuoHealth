@@ -66,7 +66,13 @@ async function establishSession(
 
   const roles: Role[] = [];
   if (identity.patient) {
-    await linkPatientCards(deps.storage, deps.registry, user.id, identity.patient.iin);
+    await linkPatientCards(
+      deps.storage,
+      deps.registry,
+      user.id,
+      identity.patient.iin,
+      identity.phone,
+    );
     roles.push("patient");
   }
   if (identity.doctor) {

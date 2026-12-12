@@ -153,7 +153,7 @@ def click(page, t):
 def tab_button(page, name):
     back = page.get_by_role("button", name="К талону", exact=True).filter(visible=True)
     if back.count():
-        back.click()
+        back.last.click()
     return page.get_by_role("button", name=name, exact=True).filter(visible=True).first
 
 

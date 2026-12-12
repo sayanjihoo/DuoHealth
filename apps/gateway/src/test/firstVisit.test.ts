@@ -288,9 +288,10 @@ describe("booking source of a live MyDoc subscriber", () => {
     const forwardedSources: number[] = [];
     const live = await createHarness({
       config: {
+        MYDOC_ALLOW_FIRST_BOOKING: "true",
         MYDOC_CLINIC_BETA_LIVE_TOKEN: TEST_TOKENS.beta,
         MYDOC_CLINIC_BETA_LIVE_NAME: "Тестовый подписчик",
-        MYDOC_CLINIC_BETA_LIVE_URL: "http://mock.test/api",
+        MYDOC_CLINIC_BETA_LIVE_URL: "https://mock.test/api",
       },
       wrapFetch: (fetch) => async (input, init) => {
         if (init?.method === "POST" && String(input).endsWith("/appointments")) {
@@ -318,7 +319,7 @@ describe("booking source of a live MyDoc subscriber", () => {
       live.mock.store.bySubscriberToken(TEST_TOKENS.beta)!.sources = [
         { id: 17, name: "Запись из приложения" },
       ];
-      await live.deps.registry.invalidate("beta-live");
+      live.deps.registry.invalidate("beta-live");
       const response = await submit();
       expect(response.statusCode).toBe(201);
       expect(forwardedSources).toEqual([17]);

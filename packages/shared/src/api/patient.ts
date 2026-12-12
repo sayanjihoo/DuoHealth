@@ -222,6 +222,8 @@ export type FirstAppointmentResponse = z.infer<typeof FirstAppointmentResponseSc
 
 export const VisitSummarySchema = z.object({
   id: z.number().int(),
+  /** Present only when the source confirms this journal relation. */
+  appointmentId: z.number().int().positive().optional(),
   place: PlaceSchema,
   day: Day,
   time: Time,
