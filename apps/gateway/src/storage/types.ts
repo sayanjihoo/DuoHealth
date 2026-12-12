@@ -173,6 +173,7 @@ export interface WaitlistOffer {
   outcome: "sent" | "booked" | "taken";
   acceptedAt?: Date | null;
   bookedAppointmentId?: number | null;
+  releasedAt?: Date | null;
   bookedAt?: Date | null;
 }
 
@@ -257,6 +258,7 @@ export interface Storage {
     updateOffer(id: string, patch: Partial<Pick<WaitlistOffer, "outcome">>): Promise<void>;
     markAccepted(id: string, at: Date): Promise<void>;
     finishOffer(id: string, appointmentId: number, at: Date): Promise<void>;
+    latestOffer(clinicIds: string[], from: Date, to: Date): Promise<WaitlistOffer | null>;
     offersOf(subscriptionId: string): Promise<WaitlistOffer[]>;
     stats(
       clinicIds: string[],

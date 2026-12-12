@@ -472,6 +472,18 @@ export async function rescheduleAppointment(
     entityId: id,
   });
   const updated = confirmed ?? (await loadOwnAppointment(deps, membership, id));
+  if (isTarget(updated)) {
+    const previous = timesOf(row);
+    // The gateway observed this exact old slot released. Only offers produced by this scan inherit the timestamp.
+    void deps.waitlist
+      .onSlotFreed(membership.clinicId, row.master_id, previous.day, {
+        branchId: row.branch_id,
+        day: previous.day,
+        time: previous.timeFrom,
+        at: new Date(deps.now()),
+      })
+      .catch(() => undefined); // The regular change feed and sweep retry unavailable scans.
+  }
   return toAppointment(deps, membership.clinicId, updated, now);
 }
 

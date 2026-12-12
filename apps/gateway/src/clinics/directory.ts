@@ -90,7 +90,7 @@ export class ClinicDirectory {
     return (await this.doctors(clinicId, [id])).get(id)!;
   }
 
-  /** A list can show the visit as soon as the doctor name is available. Startup warms positions. */
+  /** A list can show the visit as soon as the doctor name is available. Detailed doctor views load positions on demand. */
   async doctorSummary(clinicId: string, id: number): Promise<DoctorRef> {
     const names = await this.userNames(clinicId);
     return {
@@ -201,14 +201,13 @@ export class ClinicDirectory {
   }
 
   /**
-   * Loads names of doctors, positions and services of every clinic at startup, so the first
+   * Loads names of doctors and services of every clinic at startup, so the first
    * patient does not wait for them behind the 1 request / 2 s limit.
    */
   async warmUp(clinicIds: string[]): Promise<void> {
     await Promise.allSettled(
       clinicIds.map(async (id) => {
-        await this.serviceMap(id);
-        await this.doctors(id, []);
+        await Promise.all([this.serviceMap(id), this.userNames(id)]);
       }),
     );
   }

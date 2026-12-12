@@ -19,6 +19,7 @@ export function waitlistOfferDeadline(offer: { day: string; time: string; sentAt
 const OfferStateSchema = z.object({
   expiresAt: z.string(),
   outcome: z.enum(["sent", "booked", "taken"]),
+  previousStart: z.string().optional(),
   retryable: z.boolean(),
 });
 
@@ -150,6 +151,19 @@ export const WaitlistSubscriptionResponseSchema = z.object({
 });
 
 export const WaitlistStatsSchema = z.object({
+  windowHistory: z
+    .object({
+      clinicId: ClinicIdSchema,
+      day: Day,
+      time: Time,
+      releasedAt: z.string().nullable().optional(),
+      sentAt: z.string(),
+      acceptedAt: z.string().nullable(),
+      bookedAt: z.string().nullable(),
+      appointmentId: z.number().int().nullable(),
+    })
+    .nullable()
+    .optional(),
   subscriptions: z.number().int(),
   offersSent: z.number().int(),
   slotsFilled: z.number().int(),

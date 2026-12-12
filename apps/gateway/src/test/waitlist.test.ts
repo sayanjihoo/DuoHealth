@@ -386,11 +386,19 @@ it("offers only the matching evening and counts a race and its retries once", as
       offersAccepted: 2,
       slotsFilled: 1,
       offersExpired: 0,
+      windowHistory: {
+        appointmentId: replay.json().appointment.id,
+        day,
+        time: "18:20",
+        acceptedAt: expect.any(String),
+        bookedAt: expect.any(String),
+      },
       medianTimeToBookSeconds: expect.any(Number),
       source: "demo",
     });
     const beta = (await demo.app.inject({ url: "/v1/meta/waitlist?clinicId=beta" })).json();
     expect(beta).toMatchObject({
+      windowHistory: null,
       subscriptions: 0,
       offersSent: 0,
       offersAccepted: 0,

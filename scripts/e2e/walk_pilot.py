@@ -75,6 +75,7 @@ def patient(phone):
     })["tokens"]["accessToken"]
 
 
+setup_start = monotonic()
 holder = patient("+7 700 000 00 02")
 waiting = patient("+7 700 000 00 01")
 now = datetime.now(timezone(timedelta(hours=5)))
@@ -92,6 +93,9 @@ with sync_playwright() as playwright:
     patient_page = login_ui(browser, "Серикова Динара")
     holder_page = login_ui(browser, "Петров Алексей")
     doctor = login_ui(browser, "Нурланов Ерлан", doctor=True)
+    print(f"Prepared the demo and signed in three roles in {monotonic() - setup_start:.1f} s.", flush=True)
+    patient_page.screenshot(path=OUTPUT / "00-home.png")
+    doctor.screenshot(path=OUTPUT / "00-doctor.png")
     start = monotonic()
 
     button(patient_page, "Подобрать время").click()
@@ -181,4 +185,12 @@ with sync_playwright() as playwright:
         "В списке пока нет вопросов. Их можно собрать в чате этого бланка."
     )).to_be_visible()
     print("The appointment questions did not appear in the unlinked report.")
+    jury = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True)
+    jury.goto(BASE + "/jury/", wait_until="domcontentloaded")
+    history = jury.locator("#window-history")
+    history.locator("summary").click()
+    expect(history.get_by_text(f"Запись №{new['id']}", exact=True)).to_be_visible()
+    expect(history.get_by_text(re.compile("От предложения до подтверждения прошло"))).to_be_visible()
+    history.screenshot(path=OUTPUT / "04-window-history.png")
+    print("Clinic history and doctor schedule agree on the appointment ID.")
     browser.close()

@@ -51,13 +51,31 @@ export async function waitlistReport(
   const to = new Date(deps.now());
   const today = todayInMyDoc(to);
   const from = myDocDayTimeToDate(addDaysToMyDocDate(today, -29), "00:00");
+  const [stats, offer] = await Promise.all([
+    deps.storage.waitlist.stats(clinicIds, from, to),
+    deps.storage.waitlist.latestOffer(clinicIds, from, to),
+  ]);
   return {
-    ...(await deps.storage.waitlist.stats(clinicIds, from, to)),
+    ...stats,
+    windowHistory: offer
+      ? {
+          clinicId: offer.clinicId,
+          day: offer.day,
+          time: offer.time,
+          releasedAt: offer.releasedAt?.toISOString() ?? null,
+          sentAt: offer.sentAt.toISOString(),
+          acceptedAt: offer.acceptedAt?.toISOString() ?? null,
+          bookedAt: offer.bookedAt?.toISOString() ?? null,
+          appointmentId: offer.bookedAppointmentId ?? null,
+        }
+      : null,
     periodFrom: todayInMyDoc(from),
     periodTo: today,
     source,
   };
 }
+
+type ReleasedSlot = { branchId: number; day: string; time: string; at: Date };
 
 export class Waitlist {
   private readonly budget = new Map<string, { windowStart: number; used: number }>();
@@ -200,11 +218,16 @@ export class Waitlist {
   }
 
   /** Called by the sync worker when MyDoc shows a cancelled or moved visit of this doctor. */
-  async onSlotFreed(clinicId: string, doctorId: number, preferredDay?: string): Promise<void> {
+  async onSlotFreed(
+    clinicId: string,
+    doctorId: number,
+    preferredDay?: string,
+    released?: ReleasedSlot,
+  ): Promise<void> {
     const subs = (await this.deps.storage.waitlist.listActive(clinicId)).filter(
       (s) => s.doctorId === doctorId,
     );
-    await this.checkGroup(clinicId, subs, preferredDay);
+    await this.checkGroup(clinicId, subs, preferredDay, released);
   }
 
   /** Periodic sweep (every 10 min): expire old subscriptions, check the rest within budget. */
@@ -228,6 +251,7 @@ export class Waitlist {
     clinicId: string,
     subs: WaitlistSubscription[],
     preferredDay?: string,
+    released?: ReleasedSlot,
   ): Promise<void> {
     if (!subs.length) return Promise.resolve();
     return this.serial(`scan:${clinicId}`, async () => {
@@ -242,7 +266,7 @@ export class Waitlist {
       }
       for (const [key, group] of groups) {
         group.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-        await this.checkDates(key, group, preferredDay);
+        await this.checkDates(key, group, preferredDay, released);
       }
     });
   }
@@ -276,6 +300,7 @@ export class Waitlist {
     key: string,
     group: WaitlistSubscription[],
     preferredDay?: string,
+    released?: ReleasedSlot,
   ): Promise<void> {
     const first = group[0]!;
     const { clinicId, branchId, serviceIds, doctorId } = first;
@@ -344,7 +369,15 @@ export class Waitlist {
           if (history[index]!.some((o) => o.day === day && o.time === time)) continue;
           const active = await this.deps.storage.waitlist.get(s.id);
           if (active?.status !== "active") continue;
-          await this.offer(s, day, time);
+          const releasedAt =
+            released &&
+            released.branchId === branchId &&
+            released.day === day &&
+            released.time === time &&
+            released.at <= now
+              ? released.at
+              : null;
+          await this.offer(s, day, time, releasedAt);
           sent += 1;
         }
         if (sent > initial) {
@@ -356,7 +389,12 @@ export class Waitlist {
     this.scanFrom.delete(key);
   }
 
-  private async offer(s: WaitlistSubscription, day: string, time: string): Promise<void> {
+  private async offer(
+    s: WaitlistSubscription,
+    day: string,
+    time: string,
+    releasedAt: Date | null,
+  ): Promise<void> {
     const offer: WaitlistOffer = {
       id: randomUUID(),
       subscriptionId: s.id,
@@ -364,6 +402,7 @@ export class Waitlist {
       day,
       time,
       sentAt: this.now(),
+      releasedAt,
       outcome: "sent",
     };
     await this.deps.storage.waitlist.addOffer(offer);

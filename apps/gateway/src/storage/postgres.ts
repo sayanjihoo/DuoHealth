@@ -215,6 +215,7 @@ create table snapshots (
           );
           alter table waitlist_offers add column booked_at timestamptz;`,
   },
+  { version: 6, sql: "alter table waitlist_offers add column released_at timestamptz" },
 ];
 
 /** Applies pending migrations once, under a transaction-scoped advisory lock. */
@@ -340,6 +341,7 @@ const offerFrom = (r: Row): WaitlistOffer => ({
   outcome: r.outcome,
   acceptedAt: r.accepted_at,
   bookedAppointmentId: r.booked_appointment_id,
+  releasedAt: r.released_at,
   bookedAt: r.booked_at,
 });
 
@@ -850,9 +852,18 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
         ),
       addOffer: async (o) => {
         await db.query(
-          `insert into waitlist_offers (id, subscription_id, clinic_id, day, time, sent_at, outcome)
-           values ($1,$2,$3,$4,$5,$6,$7)`,
-          [o.id, o.subscriptionId, o.clinicId, o.day, o.time, o.sentAt, o.outcome],
+          `insert into waitlist_offers (id, subscription_id, clinic_id, day, time, sent_at, outcome, released_at)
+           values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [
+            o.id,
+            o.subscriptionId,
+            o.clinicId,
+            o.day,
+            o.time,
+            o.sentAt,
+            o.outcome,
+            o.releasedAt ?? null,
+          ],
         );
       },
       getOffer: (id) => one("select * from waitlist_offers where id = $1", [id], offerFrom),
@@ -880,6 +891,13 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
           [id, appointmentId, at],
         );
       },
+      latestOffer: (ids, from, to) =>
+        one(
+          `select * from waitlist_offers where clinic_id = any($1) and sent_at between $2 and $3
+         order by (outcome = 'booked') desc, coalesce(booked_at,sent_at) desc, id desc limit 1`,
+          [ids, from, to],
+          offerFrom,
+        ),
       offersOf: (subscriptionId) =>
         many(
           "select * from waitlist_offers where subscription_id = $1 order by sent_at desc",

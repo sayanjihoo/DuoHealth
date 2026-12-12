@@ -1,3 +1,4 @@
+import { formatMyDocDateTime } from "@mydoc/shared";
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -22,19 +23,31 @@ export default function PatientHome() {
   const { t } = useTranslation();
   const router = useRouter();
   const me = useSession((s) => s.me);
-  const { query, clinics, accentOf } = useActiveClinic("records");
+  const { query, clinics, clinic, branch, accentOf } = useActiveClinic("records");
   const upcoming = useAppointments("upcoming");
   const inbox = useInbox();
   const unread = inbox.data?.unread ?? 0;
-  const offer = inbox.data?.items.find((i) => i.kind === "waitlist.offer" && !i.read);
-  const results = inbox.data?.items.find((i) => i.kind === "visit.results" && !i.read);
+  const offer = inbox.data?.items.find(
+    (i) =>
+      i.kind === "waitlist.offer" &&
+      i.clinicId === clinic?.id &&
+      i.offerState?.outcome === "sent" &&
+      !!i.offerState.expiresAt &&
+      Date.parse(i.offerState.expiresAt) > Date.now(),
+  );
+  const results = inbox.data?.items.find(
+    (i) => i.kind === "visit.results" && i.clinicId === clinic?.id && !i.read,
+  );
   const firstName = me?.displayName.split(" ")[1] ?? me?.displayName ?? "";
   const list = upcoming.data?.appointments ?? [];
-  const next = list[0];
+  const next = list.find(
+    (a) => a.place.clinicId === clinic?.id && (!branch || a.place.branchId === branch.id),
+  );
 
   const refresh = () => {
     void query.refetch();
     void upcoming.refetch();
+    void inbox.refetch();
   };
 
   return (
@@ -56,8 +69,18 @@ export default function PatientHome() {
         <Notice
           tone="success"
           icon="flash-outline"
-          title={tr("Появилось более раннее время")}
-          body={tr("Нажмите, чтобы записаться или перенести запись в одно касание.")}
+          title={tr("Предложение получено")}
+          body={
+            offer.clinicName +
+            " · " +
+            offer.day +
+            " " +
+            offer.time +
+            "\n" +
+            tr("Предложение действует до {{dateTime}}", {
+              dateTime: formatMyDocDateTime(new Date(offer.offerState!.expiresAt!)).slice(0, 16),
+            })
+          }
           onPress={() => router.push("/notifications")}
         />
       ) : null}
@@ -95,9 +118,9 @@ export default function PatientHome() {
             body={tr("Выберите услугу, врача и время — запись сохранится в МИС клиники.")}
           />
         ) : null}
-        <Button title={t("patient.book")} onPress={() => router.push("/book")} />
+        <Button variant="quiet" title={t("patient.book")} onPress={() => router.push("/book")} />
         <Button
-          variant="secondary"
+          variant={offer || next ? "secondary" : "primary"}
           title={tr("Подобрать время")}
           onPress={() => router.push("/booking-assistant")}
         />

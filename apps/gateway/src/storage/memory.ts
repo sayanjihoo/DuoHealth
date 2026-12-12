@@ -236,6 +236,15 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
         const sub = subscriptions.get(offer.subscriptionId);
         if (sub) sub.status = "fulfilled";
       },
+      latestOffer: async (ids, from, to) =>
+        [...offers.values()]
+          .filter((o) => ids.includes(o.clinicId) && o.sentAt >= from && o.sentAt <= to)
+          .sort(
+            (a, b) =>
+              Number(b.outcome === "booked") - Number(a.outcome === "booked") ||
+              (b.bookedAt ?? b.sentAt).getTime() - (a.bookedAt ?? a.sentAt).getTime() ||
+              b.id.localeCompare(a.id),
+          )[0] ?? null,
       offersOf: async (subscriptionId) =>
         [...offers.values()]
           .filter((o) => o.subscriptionId === subscriptionId)

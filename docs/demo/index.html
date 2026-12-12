@@ -511,6 +511,12 @@
             >Счётчики «Альфы»</a
           >
         </p>
+        <details id="window-history" class="action">
+          <summary>История освободившегося окна</summary>
+          <p>Демо-клиника «Альфа» · время Казахстана (UTC+5)</p>
+          <div id="window-events" aria-live="polite"></div>
+          <button type="button" id="update-window">Обновить историю</button>
+        </details>
       </section>
 
       <section aria-labelledby="what">
@@ -630,6 +636,46 @@
       DuoTech · Саян Нурланов, Адиль Курманбек · Все данные на демо-стенде вымышленные.
     </footer>
 
+    <script>
+      (() => {
+        const panel = document.getElementById("window-history");
+        const output = document.getElementById("window-events");
+        const refresh = document.getElementById("update-window");
+        const clock = new Intl.DateTimeFormat("ru", {timeZone:"Asia/Almaty", day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+        const line = (tag, content) => {
+          const node = document.createElement(tag);
+          node.textContent = content;
+          output.append(node);
+        };
+        async function loadHistory() {
+          if (refresh.disabled) return;
+          refresh.disabled = true;
+          output.textContent = "Загрузка истории…";
+          try {
+            const response = await fetch("/v1/meta/waitlist?clinicId=alpha", {cache:"no-store"});
+            if (!response.ok) throw Error();
+            const data = await response.json();
+            const h = data.windowHistory;
+            output.replaceChildren();
+            if (!h) {
+              line("p","За выбранный период предложений пока нет.");
+              return;
+            }
+            line("h3",h.day + " · " + h.time);
+            for (const [title,time] of [["Окно освободилось",h.releasedAt],["Предложение отправлено",h.sentAt],["Пациент принял предложение",h.acceptedAt],["Запись подтверждена",h.bookedAt]]) {
+              if (time) line("p",clock.format(new Date(time)) + " · " + title);
+            }
+            if (h.appointmentId != null) line("strong","Запись №" + h.appointmentId);
+            if (h.bookedAt) line("p","От предложения до подтверждения прошло " + Math.round((Date.parse(h.bookedAt)-Date.parse(h.sentAt))/1000) + " с.");
+            if (h.releasedAt && h.bookedAt) line("p","От освобождения до заполнения окна прошло " + Math.round((Date.parse(h.bookedAt)-Date.parse(h.releasedAt))/1000) + " с.");
+            if (!h.releasedAt) line("p","Время освобождения окна в этом отчёте не подтверждено.");
+          } catch { output.textContent = "Не удалось загрузить историю. Попробуйте обновить."; }
+          finally { refresh.disabled = false; }
+        }
+        panel.addEventListener("toggle", () => { if (panel.open) loadHistory(); });
+        refresh.addEventListener("click", loadHistory);
+      })();
+    </script>
     <script>
       for (const b of document.querySelectorAll("button.copy")) {
         b.addEventListener("click", async () => {

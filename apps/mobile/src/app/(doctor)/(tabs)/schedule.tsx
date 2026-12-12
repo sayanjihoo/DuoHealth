@@ -34,7 +34,6 @@ export default function Schedule() {
       refreshing={schedule.isRefetching}
       onRefresh={() => void schedule.refetch()}
     >
-      <DayStrip value={day} onChange={setDay} {...(accent ? { accent } : {})} />
       <View style={styles.title}>
         <AppText variant="title2" accessibilityRole="header">
           {day === todayInMyDoc() ? `${t("doctor.today")}, ` : ""}
@@ -48,6 +47,7 @@ export default function Schedule() {
         ) : null}
       </View>
 
+      <DayStrip value={day} onChange={setDay} {...(accent ? { accent } : {})} />
       {clinicsQuery.error ? (
         <ErrorState error={clinicsQuery.error} onRetry={() => void clinicsQuery.refetch()} />
       ) : null}
@@ -112,6 +112,9 @@ function Row({
     >
       <View style={[styles.timeCol, { borderRightColor: accent ?? colors.primary }]}>
         <AppText variant="title3">{item.timeFrom}</AppText>
+        <AppText variant="caption" tone="muted">
+          {item.timeTo}
+        </AppText>
         <AppText variant="caption" tone="muted">
           {tr("{{durationMin}} мин", { durationMin: item.durationMin })}
         </AppText>

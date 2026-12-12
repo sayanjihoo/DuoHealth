@@ -40,7 +40,9 @@ export function VisitResults({ appointment }: { appointment: Appointment }) {
 
   return (
     <View style={styles.wrap}>
-      <AppText variant="title3">{tr("Результаты приёма")}</AppText>
+      <AppText variant="title3">
+        {visit ? tr("Заключение опубликовано") : tr("Результаты приёма")}
+      </AppText>
       {visit ? (
         <ListGroup>
           <ListRow

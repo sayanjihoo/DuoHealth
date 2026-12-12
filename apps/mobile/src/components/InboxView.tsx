@@ -170,6 +170,13 @@ function Item({ item }: { item: MobileInboxItemDto }) {
     ? `${formatDay(item.day, { withWeekday: true })}${item.time ? `, ${item.time}` : ""}`
     : null;
 
+  const previous = item.offerState?.previousStart;
+  const daysEarlier =
+    previous && item.day
+      ? (Date.parse(previous.slice(0, 10) + "T00:00:00+05:00") -
+          Date.parse(item.day + "T00:00:00+05:00")) /
+        86400000
+      : 0;
   const open = () => {
     if (!item.appointmentId) return;
     if (role === "doctor") {
@@ -224,9 +231,16 @@ function Item({ item }: { item: MobileInboxItemDto }) {
             icon="checkmark-circle-outline"
             title={item.appointmentId ? tr("Запись перенесена") : tr("Вы записаны")}
             body={
-              accept.data
-                ? `${formatDay(accept.data.appointment.day, { withWeekday: true })}, ${accept.data.appointment.timeFrom} · ${accept.data.appointment.doctor.name}`
-                : tr("Запись доступна в разделе «Мои записи».")
+              previous && when
+                ? previous +
+                  " → " +
+                  when +
+                  (daysEarlier > 0
+                    ? " · " + tr("Дней раньше: {{days}}", { days: daysEarlier })
+                    : "")
+                : accept.data
+                  ? `${formatDay(accept.data.appointment.day, { withWeekday: true })}, ${accept.data.appointment.timeFrom} · ${accept.data.appointment.doctor.name}`
+                  : tr("Запись доступна в разделе «Мои записи».")
             }
           />
         ) : (

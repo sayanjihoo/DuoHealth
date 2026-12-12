@@ -46,6 +46,10 @@ export function registerInboxRoutes(app: FastifyInstance, deps: GatewayDeps): vo
         items: await Promise.all(
           items.map(async (i) => {
             const offer = i.offerId ? await deps.storage.waitlist.getOffer(i.offerId) : null;
+            const previous =
+              offer && i.appointmentId
+                ? await deps.storage.waitlist.get(offer.subscriptionId)
+                : null;
             return {
               id: i.id,
               clinicId: i.clinicId,
@@ -60,6 +64,12 @@ export function registerInboxRoutes(app: FastifyInstance, deps: GatewayDeps): vo
                     offerState: {
                       expiresAt: waitlistOfferDeadline(offer).toISOString(),
                       outcome: offer.outcome,
+                      ...(previous?.appointmentStart &&
+                      previous.userId === auth.user.id &&
+                      previous.appointmentId === i.appointmentId &&
+                      previous.clinicId === i.clinicId
+                        ? { previousStart: previous.appointmentStart }
+                        : {}),
                       retryable: Boolean(offer.acceptedAt),
                     },
                   }

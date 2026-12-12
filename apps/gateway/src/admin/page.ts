@@ -198,6 +198,24 @@ export const ADMIN_JS = `"use strict";
           w.slotsFilled + " подтверждено · " + w.offersExpired + " истекло. " +
           "Медиана от отправки до записи: " + median + ". " + w.periodFrom + " – " + w.periodTo +
           " · " + (w.source === "demo" ? "События демо-МИС" : "События шлюза MyDoc")));
+        var h = w.windowHistory;
+        if (h) {
+          var history = document.createElement("details");
+          var label = document.createElement("summary");
+          label.textContent = "История освободившегося окна · " + h.day + " " + h.time;
+          history.appendChild(label);
+          [["Окно освободилось",h.releasedAt],["Предложение отправлено",h.sentAt], ["Пациент принял предложение",h.acceptedAt],
+           ["Запись подтверждена",h.bookedAt]].forEach(function(event) {
+            if (!event[1]) return;
+            var line = document.createElement("p");
+            line.textContent = event[0] + " · " + new Date(event[1]).toLocaleString("ru",{timeZone:"Asia/Almaty"}) + " (UTC+5)";
+            history.appendChild(line);
+          });
+          if (h.appointmentId != null) history.appendChild(document.createTextNode("Запись №" + h.appointmentId));
+          if (h.bookedAt) history.appendChild(document.createTextNode(" · От предложения до подтверждения прошло " + Math.round((Date.parse(h.bookedAt)-Date.parse(h.sentAt))/1000) + " с."));
+          if (h.releasedAt && h.bookedAt) history.appendChild(document.createTextNode(" От освобождения до заполнения окна прошло " + Math.round((Date.parse(h.bookedAt)-Date.parse(h.releasedAt))/1000) + " с."));
+          tr.lastElementChild.appendChild(history);
+        }
         body.appendChild(tr);
       });
       $("clinics").hidden = false;
