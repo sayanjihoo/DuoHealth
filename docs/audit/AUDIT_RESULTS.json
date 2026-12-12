@@ -1,103 +1,125 @@
 {
   "project": "DuoHealth",
-  "initial_commit": "f95876320017318d28bcb64c133153adc037cb50",
-  "final_commit": "5c1ccfca4185105f0142d422e1c32c5a29b19b94",
+  "initial_commit": "2faed242b45c0ef9357808580e9db16adcbde2a2",
+  "final_commit": "883876ca25dc1d1ed2fcfe823dc91d2810b40df0",
   "branch": "codex/final-mvp-hardening",
-  "public_deployment_commit": "f95876320017318d28bcb64c133153adc037cb50",
-  "mobile_source_commit": "5ae30eb4da4d1ea56690fc1bac6df10d19e2f7c9",
+  "publication_branch": "codex/mobile-notification-compat",
   "tests": {
-    "passed": 321,
+    "passed": 323,
     "failed": 0,
     "skipped": 1,
-    "not_run": null,
-    "skip_reason": "PostgreSQL-specific test; also executed in the separate suite",
-    "postgres": {
-      "version": 16,
-      "passed": 149,
-      "failed": 0,
-      "skipped": 0,
-      "independent_run_with_overlapping_tests": true
-    },
-    "browser": {
-      "scenario_scripts_passed": 10,
-      "a11y_audit": "FAIL",
-      "a11y_violations": 2,
-      "a11y_unique_components": 1,
-      "environment": "mobile Chromium with a synthetic MyDoc server"
-    },
     "lint": "PASS",
     "typecheck": "PASS",
-    "frozen_install": "PASS"
-  },
-  "builds": {
-    "android": "PASS_LOCAL_SIGNED_APK",
-    "ios": "PASS_LOCAL_EXPO_EXPORT_AND_ASSET_VALIDATION",
-    "gateway": "PASS_LOCAL_STARTUP",
-    "gateway_clean_docker": "BLOCKED_REGISTRY_ACCESS_FROM_BUILD_CONTAINER"
+    "postgres": {
+      "passed": 151,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browser": {
+      "scenarios_passed": 10,
+      "accessibility": "PASS",
+      "violations": 0
+    }
   },
   "integration": {
-    "real_mydoc_auth": "API_BLOCKED",
-    "real_booking": "BLOCKED_APPROVED_SYNTHETIC_PATIENT_AND_WRITE_PERMISSION",
-    "mis_readback": "BLOCKED_NO_CONTROL_BOOKING",
-    "real_protocol_save": "API_BLOCKED",
-    "multi_clinic": "VERIFIED_DEMO_AND_LIVE_CATALOG_READ",
-    "live_catalog_endpoints": [
-      "/branches", "/patientsources", "/bookingservices", "/bookingstaff", "/bookingavailability"
+    "read_only": "PASS",
+    "read_verified_endpoints": [
+      "/branches",
+      "/patientsources",
+      "/bookingservices",
+      "/bookingstaff",
+      "/bookingavailability",
+      "/worktime"
     ],
-    "live_test_branches": 2,
-    "selected_live_source_id": 54,
+    "branches": [
+      {
+        "code": "MD",
+        "day": "2026-12-14",
+        "slots": 39
+      },
+      {
+        "code": "MD-2",
+        "day": "2026-12-15",
+        "slots": 40
+      }
+    ],
+    "worktime": "HTTP/API succeeded; both tested filters returned zero rows",
+    "available_source_ids": [
+      53,
+      54,
+      55,
+      56,
+      57
+    ],
+    "control_booking": "BLOCKED_NO_APPROVED_SYNTHETIC_CARD_SLOT_AND_WRITE_PERMISSION",
     "live_write_count": 0,
-    "local_model_fallback": "VERIFIED_DEMO",
-    "new_live_model_run": "NOT_RUN"
+    "desktop_mis": "NOT_RUN",
+    "synthetic_runner": {
+      "writes": 1,
+      "journal_readback": "PASS",
+      "same_key_replay": "PASS"
+    },
+    "realtime_auth": "API_BLOCKED",
+    "official_portal_login": "NOT_RUN",
+    "protocol_save": "VERIFIED_DEMO",
+    "published_protocol_status": 1
   },
   "security": {
-    "critical_open": 0,
-    "high_open": 0,
-    "medium_open": 2,
-    "low_open": 0,
-    "count_scope": "Production dependency audit and confirmed unresolved vulnerabilities in reviewed code. Excludes operational prerequisites and untested external systems."
+    "live_patient_link_ttl_minutes": 30,
+    "failed_live_lookup_revokes_previous_access": true,
+    "credential_scan": "PASS"
   },
-  "physical_device_tests": {
-    "android": "NOT_RUN",
-    "ios": "NOT_RUN"
+  "performance": {
+    "p95_ms": {
+      "first": [
+        8072.1,
+        8085.3
+      ],
+      "repeat": [
+        2120.9,
+        2028.4
+      ],
+      "after_service_cache_expiry": [
+        4027.5,
+        2046.7
+      ]
+    },
+    "repetitions_per_variant": 6
   },
   "requirements": {
-    "total": 61,
-    "enumerated_including_excluded": 65,
+    "enumerated": 65,
+    "included": 61,
     "mandatory": 35,
-    "mandatory_confirmed_in_any_environment": 23,
-    "mandatory_confirmed_in_live_target": 0,
-    "verified_live": 1,
-    "verified_demo": 17,
+    "mandatory_confirmed_available_environment": 24,
+    "verified_any_environment": 41,
+    "verified_live_rows": 1,
+    "verified_demo": 25,
     "verified_local": 15,
-    "mock": 10,
-    "partial": 9,
+    "customer_approved_and_demo_verified": 10,
+    "partial": 11,
+    "implemented_unverified": 6,
     "api_blocked": 3,
-    "unverified": 6
+    "optional_excluded": 4
   },
-  "remaining_blockers": [
-    "Official real patient and doctor authorization with verifiable claims and branch permissions",
-    "Official protocol write and exact MyDoc encounter-to-journal linkage contracts",
-    "Explicitly approved synthetic patient, appointment slot and desktop MyDoc readback",
-    "Physical Android and iOS acceptance and an HTTPS deployment for the candidate",
-    "Registry access from the clean Docker build environment",
-    "Approved offsite backup and alert delivery for restricted pilot"
-  ],
-  "evidence_files": [
-    "evidence/checks/final-tests.log",
-    "evidence/checks/final-pg.log",
-    "evidence/checks/baseline-reproductions.json",
-    "evidence/checks/dependency-audit-summary.json",
-    "evidence/checks/mydoc-catalog-read.jsonl",
-    "evidence/checks/mobile-assets.log",
-    "evidence/checks/android-signature.log",
-    "evidence/checks/performance-before.log",
-    "evidence/checks/performance-final.log",
-    "evidence/checks/final-docker.log",
-    "evidence/browser/walk_pilot/test.log",
-    "evidence/browser/a11y_audit/test.log",
-    "source/docs/audit/E2E_RESULTS.md",
-    "source/docs/audit/REQUIREMENTS_TRACEABILITY_MATRIX.md",
-    "SHA256SUMS"
-  ]
+  "release": {
+    "android": "PUBLISHED_AND_ANONYMOUS_DOWNLOAD_VERIFIED",
+    "android_sha256": "60ed4cbcc89b2a8c23537b5e3df1455adefe926163752df6c7e4b3f864ceb702",
+    "ios_export": "LOCAL_MANIFEST_AND_ASSETS_VERIFIED",
+    "ios_export_zip_sha256": "a85b5d33b29816fc803f4ec82f98227ed9e8a878478f91da3ca297edbab21171",
+    "public_deployment": "PUBLISHED_VERIFIED",
+    "candidate_docker_local": "BLOCKED_VFS_DISK_SPACE",
+    "public_revision": "883876ca25dc1d1ed2fcfe823dc91d2810b40df0",
+    "railway_docker_deployment": "SUCCESS",
+    "public_ios": "PUBLISHED_AND_HASHES_VERIFIED",
+    "public_ios_files_per_manifest": 49,
+    "public_ios_manifest_sha256": "0befafefabb2cf04f31efb500919c3066aa804ad3bc804185a62d2e1a4db9ad4",
+    "public_ios_preview_manifest_sha256": "8d8f5f664abfc7eab3bb58bc3bd806cab88dcbe13adef0ab88b2851bfb3945d6",
+    "public_ios_js_matches_local_export": true,
+    "android_release_workflow": "https://github.com/sayanjihoo/DuoHealth/actions/runs/49023746286",
+    "railway_deployment_id": 8501768406
+  },
+  "physical_devices": {
+    "android": "NOT_RUN",
+    "ios": "NOT_RUN"
+  }
 }
