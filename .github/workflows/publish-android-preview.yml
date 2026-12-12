@@ -1,0 +1,22 @@
+name: Publish Android preview
+on:
+  push:
+    branches: [codex/publish-android-v3]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: release-assets/DuoHealth-Android-0.1.0-v3-arm64.apk
+          SHA256: 60ed4cbcc89b2a8c23537b5e3df1455adefe926163752df6c7e4b3f864ceb702
+          TAG: android-preview-0.1.0-v3
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$SHA256" "$APK" | sha256sum --check
+          gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --draft=false --prerelease --repo "$GITHUB_REPOSITORY"
