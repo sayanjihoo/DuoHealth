@@ -111,7 +111,11 @@ export interface IdempotencyRecord {
   /** Hash of the request body: the same key with another body is a CONFLICT. */
   requestHash: string;
   clinicId: string;
-  appointmentId: number;
+  appointmentId: number | null;
+  /** Present on reservations created by the gateway before sending the write to MyDoc. */
+  attemptId?: string;
+  startedAt?: Date;
+  operation?: "existing" | "first";
   /** First booking (scenario B): the card the visit was booked on and whether it was linked. */
   patientId?: number;
   linked?: boolean;
@@ -223,6 +227,9 @@ export interface Storage {
   idempotency: {
     get(userId: string, key: string): Promise<IdempotencyRecord | null>;
     put(record: IdempotencyRecord): Promise<void>;
+    claim(record: IdempotencyRecord): Promise<boolean>;
+    resolve(record: IdempotencyRecord, appointmentId: number, patientId: number): Promise<boolean>;
+    release(record: IdempotencyRecord): Promise<void>;
   };
   inbox: {
     add(item: InboxItem): Promise<void>;

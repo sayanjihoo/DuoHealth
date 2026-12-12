@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
+  ApiErrorSchema,
   AppError,
   AppointmentParamsSchema,
   AppointmentResponseSchema,
@@ -54,6 +55,9 @@ export const IdempotencyHeadersSchema = z.object({
     .max(100)
     .regex(/^[A-Za-z0-9_.:-]+$/),
 });
+export const BookingWriteErrors = { 409: ApiErrorSchema, 503: ApiErrorSchema };
+export const BookingRetryDescription =
+  " При 503 с fields.bookingStatus=unknown повторите проверку с тем же ключом и теми же данными. Шлюз сверяет журнал и повторно не создаёт запись.";
 
 /**
  * Patient cabinet (ТЗ п. 4). Rules on every route: active role = patient; the clinic must be one
@@ -150,12 +154,17 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
         description:
           "POST /appointments по карточке пациента (cl_id). Заголовок Idempotency-Key обязателен: " +
           "повтор с тем же ключом возвращает ту же запись, дубль не создаётся. При обрыве связи шлюз " +
-          "не повторяет запрос вслепую, а ищет запись в /journal.",
+          "не повторяет запрос вслепую, а ищет запись в /journal." +
+          BookingRetryDescription,
         security: secured,
         params: ClinicParamsSchema,
         headers: IdempotencyHeadersSchema,
         body: CreateAppointmentBodySchema,
-        response: { 200: AppointmentResponseSchema, 201: AppointmentResponseSchema },
+        response: {
+          200: AppointmentResponseSchema,
+          201: AppointmentResponseSchema,
+          ...BookingWriteErrors,
+        },
       },
     },
     async (req, reply) => {
@@ -184,12 +193,17 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
           "согласие. MyDoc находит карточку по ИИН или создаёт её; cl_need_update=0 — данные " +
           "существующей карточки приложение не меняет. Для привязки аккаунт должен иметь право на " +
           "данные клиники, а карточка должна быть новой или с тем же телефоном (linked=true). " +
-          "Idempotency-Key обязателен.",
+          "Idempotency-Key обязателен." +
+          BookingRetryDescription,
         security: secured,
         params: ClinicParamsSchema,
         headers: IdempotencyHeadersSchema,
         body: FirstAppointmentBodySchema,
-        response: { 200: FirstAppointmentResponseSchema, 201: FirstAppointmentResponseSchema },
+        response: {
+          200: FirstAppointmentResponseSchema,
+          201: FirstAppointmentResponseSchema,
+          ...BookingWriteErrors,
+        },
       },
     },
     async (req, reply) => {

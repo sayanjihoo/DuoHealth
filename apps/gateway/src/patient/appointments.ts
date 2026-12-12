@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isMyDocError, PRIORITY, type MyDocJournalRecord } from "@mydoc/mydoc-client";
+import { isMyDocError, MyDocError, PRIORITY, type MyDocJournalRecord } from "@mydoc/mydoc-client";
 import {
   AppError,
   generateStartTimes,
@@ -7,6 +7,7 @@ import {
   myDocDayTimeToDate,
   normalizeMyDocDay,
   normalizeMyDocTime,
+  parseMyDocDateTime,
   secondsSinceMyDocMidnight,
   todayInMyDoc,
   type Appointment,
@@ -18,6 +19,7 @@ import {
 import type { AuthContext } from "../auth/sessions";
 import { audit, type GatewayDeps } from "../http/context";
 import type { MembershipRecord } from "../storage/types";
+import { runBookingAttempt, uncertainMyDocWrite, unknownBookingStatus } from "./bookingAttempt";
 
 /**
  * How close to the visit a patient may still cancel or move it in the app. MyDoc API exposes no
@@ -26,7 +28,6 @@ import type { MembershipRecord } from "../storage/types";
 export const CHANGE_CUTOFF_MINUTES = 120;
 /** Earliest start offered today: the patient needs time to get there. */
 const SAME_DAY_LEAD_MINUTES = 30;
-export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
 const STATUS: Record<number, AppointmentStatus> = {
   1: "waiting",
@@ -254,88 +255,112 @@ export async function createAppointment(
       "В этой клинике нет вашей карточки. Для первой записи обратитесь в регистратуру.",
     );
   }
-  const hash = bodyHash(body);
-  const previous = await deps.storage.idempotency.get(auth.user.id, idempotencyKey);
-  if (previous) {
-    if (previous.requestHash !== hash || previous.clinicId !== clinicId) {
-      throw new AppError("CONFLICT", "Этот запрос уже отправлялся с другими данными.");
-    }
-    const row = await loadOwnAppointment(deps, membership, previous.appointmentId);
-    return { appointment: await toAppointment(deps, clinicId, row, now), replayed: true };
-  }
-
-  const start = myDocDayTimeToDate(body.day, body.time);
-  if (start.getTime() <= now.getTime()) {
-    throw new AppError("NO_WINDOW", "Это время уже прошло. Выберите другое.");
-  }
-
-  const record = await deps.registry.get(clinicId);
-  const client = await deps.registry.client(clinicId);
-  const source = await deps.registry.bookingSource(record, client);
-  const serviceCsv = body.serviceIds.join(",");
-  let appointmentId: number;
-  try {
-    const created = await client.createAppointment({
-      branch_id: body.branchId,
-      master_id: body.doctorId,
-      service_ids: serviceCsv,
-      day: body.day,
-      time_from: body.time,
-      country_id: record.defaultCountryId,
-      source,
-      cl_id: patientId,
+  const result = await runBookingAttempt(
+    deps.storage.idempotency,
+    {
+      userId: auth.user.id,
+      key: idempotencyKey,
+      requestHash: bodyHash(body),
+      clinicId,
+      operation: "existing",
+      patientId,
+    },
+    async () => {
+      if (myDocDayTimeToDate(body.day, body.time).getTime() <= now.getTime()) {
+        throw new AppError("NO_WINDOW", "Это время уже прошло. Выберите другое.");
+      }
+      const record = await deps.registry.get(clinicId);
+      const client = await deps.registry.client(clinicId);
+      const source = await deps.registry.bookingSource(record, client);
+      return async () => {
+        const created = await client.createAppointment({
+          branch_id: body.branchId,
+          master_id: body.doctorId,
+          service_ids: body.serviceIds.join(","),
+          day: body.day,
+          time_from: body.time,
+          country_id: record.defaultCountryId,
+          source,
+          cl_id: patientId,
+        });
+        if (!validAppointmentId(created?.id) || created.patient_id !== patientId) {
+          throw new MyDocError({ kind: "bad_response", method: "POST", path: "/appointments" });
+        }
+        return { appointmentId: created.id, patientId };
+      };
+    },
+    async (startedAt) => {
+      const row = await findBooked(deps, clinicId, patientId, body, startedAt);
+      return row ? { appointmentId: row.id, patientId } : null;
+    },
+    () => deps.directory.invalidateDoctorSlots(clinicId, body.doctorId),
+  );
+  if (result.committed) {
+    await audit(deps, auth, "appointment.create", {
+      clinicId,
+      entity: "appointment",
+      entityId: result.appointmentId,
     });
-    appointmentId = created.id;
-  } catch (error) {
-    if (!isMyDocError(error) || (error.kind !== "timeout" && error.kind !== "network")) throw error;
-    // The request may have reached MyDoc. Look before anyone repeats it.
-    const found = await findBooked(deps, clinicId, patientId, body);
-    if (!found) throw error;
-    appointmentId = found.id;
   }
 
-  await deps.storage.idempotency.put({
-    userId: auth.user.id,
-    key: idempotencyKey,
-    requestHash: hash,
-    clinicId,
-    appointmentId,
-    expiresAt: new Date(now.getTime() + IDEMPOTENCY_TTL_MS),
-  });
-  deps.directory.invalidateDoctorSlots(clinicId, body.doctorId);
-  await audit(deps, auth, "appointment.create", {
-    clinicId,
-    entity: "appointment",
-    entityId: appointmentId,
-  });
-
-  const row = await loadOwnAppointment(deps, membership, appointmentId);
-  return { appointment: await toAppointment(deps, clinicId, row, now), replayed: false };
+  const row = await loadOwnAppointment(deps, membership, result.appointmentId).catch(
+    (error: unknown) => {
+      throw unknownBookingStatus(error);
+    },
+  );
+  return { appointment: await toAppointment(deps, clinicId, row, now), replayed: result.replayed };
 }
 
-/** Active visit of this patient with the same doctor, day and start — the one we tried to book. */
+export function validAppointmentId(value: number | undefined): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function createdInAttempt(value: MyDocJournalRecord["dateadd"], startedAt: Date): boolean {
+  const ms = /^\d+$/u.test(String(value))
+    ? Number(value) * 1000
+    : parseMyDocDateTime(String(value)).getTime();
+  return ms >= Math.floor(startedAt.getTime() / 1000) * 1000;
+}
+
+/** Recover only a unique matching visit added during this attempt. Missing data is inconclusive. */
 export async function findBooked(
   deps: GatewayDeps,
   clinicId: string,
   patientId: number,
   body: CreateAppointmentBody,
+  startedAt: Date,
 ): Promise<MyDocJournalRecord | null> {
   try {
     const client = await deps.registry.client(clinicId);
     const res = await client.journal(
-      { patient_id: patientId, day: body.day, limit: 50 },
+      {
+        patient_id: patientId,
+        branch_id: body.branchId,
+        master_id: body.doctorId,
+        day: body.day,
+        limit: 50,
+      },
       { maxPages: 1, priority: PRIORITY.interactive },
     );
     const wanted = hhmmToSeconds(body.time);
-    return (
-      res.items.find(
-        (r) =>
-          r.patient_id === patientId &&
-          r.master_id === body.doctorId &&
-          statusOf(r) !== "cancelled" &&
-          hhmmToSeconds(timesOf(r).timeFrom) === wanted,
-      ) ?? null
+    if (res.truncated) return null;
+    const services = [...body.serviceIds].sort((a, b) => a - b).join(",");
+    const matching = res.items.filter(
+      (row) =>
+        row.patient_id === patientId &&
+        row.branch_id === body.branchId &&
+        row.master_id === body.doctorId &&
+        validAppointmentId(row.id) &&
+        ["waiting", "confirmed", "prepaid"].includes(statusOf(row)) &&
+        normalizeMyDocDay(row.day) === body.day &&
+        hhmmToSeconds(normalizeMyDocTime(row.timefrom)) === wanted &&
+        row.details
+          .map((detail) => detail.service_id)
+          .sort((a, b) => a - b)
+          .join(",") === services &&
+        createdInAttempt(row.dateadd, startedAt),
     );
+    return matching.length === 1 ? matching[0]! : null;
   } catch {
     return null;
   }
@@ -363,18 +388,32 @@ export async function rescheduleAppointment(
   now: Date,
 ): Promise<Appointment> {
   const row = await loadOwnAppointment(deps, membership, id);
+  const doctorId = body.doctorId ?? row.master_id;
+  const isTarget = (candidate: MyDocJournalRecord) =>
+    statusOf(candidate) !== "cancelled" &&
+    candidate.master_id === doctorId &&
+    timesOf(candidate).day === body.day &&
+    timesOf(candidate).timeFrom === body.time;
+  if (isTarget(row)) return toAppointment(deps, membership.clinicId, row, now);
   assertChangeable(row, now, "move");
   if (myDocDayTimeToDate(body.day, body.time).getTime() <= now.getTime()) {
     throw new AppError("NO_WINDOW", "Это время уже прошло. Выберите другое.");
   }
   const client = await deps.registry.client(membership.clinicId);
-  const doctorId = body.doctorId ?? row.master_id;
-  await client.rescheduleAppointment(id, {
-    day: body.day,
-    time_from: body.time,
-    master_id: doctorId,
-    service_ids: row.details.map((d) => d.service_id).join(","),
-  });
+  let confirmed: MyDocJournalRecord | undefined;
+  try {
+    await client.rescheduleAppointment(id, {
+      day: body.day,
+      time_from: body.time,
+      master_id: doctorId,
+      service_ids: row.details.map((d) => d.service_id).join(","),
+    });
+  } catch (error) {
+    deps.directory.invalidateDoctorSlots(membership.clinicId, doctorId);
+    if (!uncertainMyDocWrite(error)) throw error;
+    confirmed = await loadOwnAppointment(deps, membership, id).catch(() => undefined);
+    if (!confirmed || !isTarget(confirmed)) throw unknownBookingStatus(error);
+  }
   deps.directory.invalidateDoctorSlots(membership.clinicId, row.master_id);
   deps.directory.invalidateDoctorSlots(membership.clinicId, doctorId);
   await audit(deps, auth, "appointment.reschedule", {
@@ -382,7 +421,7 @@ export async function rescheduleAppointment(
     entity: "appointment",
     entityId: id,
   });
-  const updated = await loadOwnAppointment(deps, membership, id);
+  const updated = confirmed ?? (await loadOwnAppointment(deps, membership, id));
   return toAppointment(deps, membership.clinicId, updated, now);
 }
 

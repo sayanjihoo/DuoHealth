@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { AppError } from "@mydoc/shared";
 import type {
   ClinicRecord,
   DeviceRecord,
@@ -144,6 +145,32 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
           const oldest = idempotency.keys().next().value;
           if (oldest !== undefined) idempotency.delete(oldest);
         }
+      },
+      claim: async (record) => {
+        const key = `${record.userId}:${record.key}`;
+        if ((idempotency.get(key)?.expiresAt.getTime() ?? 0) > Date.now()) return false;
+        if (idempotency.size >= 10_000) {
+          for (const [existingKey, existing] of idempotency) {
+            if (existing.expiresAt.getTime() <= Date.now()) idempotency.delete(existingKey);
+          }
+          if (idempotency.size >= 10_000) throw new AppError("RATE_LIMITED");
+        }
+        idempotency.set(key, record);
+        return true;
+      },
+      resolve: async (record, appointmentId, patientId) => {
+        const key = `${record.userId}:${record.key}`;
+        const current = idempotency.get(key);
+        if (!current || current.attemptId !== record.attemptId || current.appointmentId !== null)
+          return false;
+        idempotency.set(key, { ...current, appointmentId, patientId });
+        return true;
+      },
+      release: async (record) => {
+        const key = `${record.userId}:${record.key}`;
+        const current = idempotency.get(key);
+        if (current?.attemptId === record.attemptId && current?.appointmentId === null)
+          idempotency.delete(key);
       },
     },
     inbox: {

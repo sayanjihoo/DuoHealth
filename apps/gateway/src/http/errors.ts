@@ -1,6 +1,6 @@
 import type { FastifyError, FastifyInstance } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
-import { isMyDocError, matchMyDocErrorText, toAppError } from "@mydoc/mydoc-client";
+import { isMyDocError, toAppError } from "@mydoc/mydoc-client";
 import { AppError, isAppError } from "@mydoc/shared";
 
 /** Every error leaves the gateway as { error: { code, message (Russian), retryable } }. */
@@ -14,8 +14,6 @@ export function registerErrorHandling(app: FastifyInstance): void {
 
     if (isMyDocError(error)) {
       const mapped = toAppError(error);
-      const unknownText =
-        error.kind === "api" && error.apiMessage && !matchMyDocErrorText(error.apiMessage);
       req.log.warn(
         {
           mydoc: {
@@ -24,8 +22,6 @@ export function registerErrorHandling(app: FastifyInstance): void {
             method: error.method,
             path: error.path,
           },
-          // Unknown business texts are logged (truncated) so the mapping table can be extended.
-          ...(unknownText ? { mydocText: error.apiMessage!.slice(0, 120) } : {}),
           code: mapped.code,
         },
         "mydoc error",
@@ -49,7 +45,10 @@ export function registerErrorHandling(app: FastifyInstance): void {
     if (status >= 400 && status < 500) {
       return reply.code(400).send(new AppError("VALIDATION").toBody());
     }
-    req.log.error({ err: error }, "unhandled error");
+    req.log.error(
+      { errorType: error instanceof Error ? error.name : undefined },
+      "unhandled error",
+    );
     return reply.code(500).send(new AppError("INTERNAL").toBody());
   });
 
@@ -57,5 +56,5 @@ export function registerErrorHandling(app: FastifyInstance): void {
 }
 
 function describeCause(cause: unknown): string | undefined {
-  return cause instanceof Error ? `${cause.name}: ${cause.message}` : undefined;
+  return isMyDocError(cause) ? cause.kind : cause instanceof Error ? cause.name : undefined;
 }

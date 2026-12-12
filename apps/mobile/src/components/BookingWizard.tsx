@@ -550,6 +550,7 @@ function ConfirmStep(props: {
   const first = useFirstAppointment(clinicId, props.idempotencyKey);
   const mutation = hasCard ? byCard : first;
   const error = mutation.error;
+  const checkingStatus = isApiError(error) && error.fields.bookingStatus === "unknown";
   const submitting = useRef(false);
   const onSettled = () => {
     submitting.current = false;
@@ -644,11 +645,15 @@ function ConfirmStep(props: {
       ) : null}
       <Button
         title={
-          error && isApiError(error) && error.retryable ? tr("Повторить запись") : tr("Записаться")
+          checkingStatus
+            ? tr("Проверить статус записи")
+            : isApiError(error) && error.retryable
+              ? tr("Повторить запись")
+              : tr("Записаться")
         }
         loading={mutation.isPending}
         onPress={submit}
-        hint={tr("Запись сразу сохранится в МИС клиники")}
+        hint={checkingStatus ? undefined : tr("Запись сразу сохранится в МИС клиники")}
       />
       <AppText variant="caption" tone="muted" style={styles.center}>
         {tr("Клиника пришлёт подтверждение в WhatsApp.")}

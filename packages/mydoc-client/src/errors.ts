@@ -57,8 +57,7 @@ export function isMyDocError(value: unknown): value is MyDocError {
 
 /**
  * MyDoc business errors come as free Russian text. The documentation lists them but not their
- * exact wording, so we match lower-cased substrings. Unknown texts are logged (without PII) by
- * the gateway so this table can be extended. TODO(verify): wording against live responses.
+ * exact wording, so we match lower-cased substrings. TODO(verify): wording against live responses.
  */
 export const MYDOC_ERROR_SUBSTRINGS: ReadonlyArray<readonly [string, ErrorCode]> = [
   ["время занято", "SLOT_TAKEN"],

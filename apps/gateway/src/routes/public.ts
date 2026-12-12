@@ -16,7 +16,7 @@ import type { GatewayDeps } from "../http/context";
 import { availability } from "../patient/appointments";
 import { assertBookingClinic, bookingDoctors, bookingServices } from "../patient/catalog";
 import { bookFirstVisit } from "../patient/firstVisit";
-import { IdempotencyHeadersSchema } from "./patient";
+import { BookingRetryDescription, BookingWriteErrors, IdempotencyHeadersSchema } from "./patient";
 
 const READ_LIMIT = { rateLimit: { max: 60, timeWindow: "1 minute" } };
 
@@ -112,11 +112,16 @@ export function registerPublicRoutes(app: FastifyInstance, deps: GatewayDeps): v
         summary: "Запись без аккаунта",
         description:
           "Сценарий Б POST /appointments с анкетой и согласием, cl_need_update=0. Ответ — только сама " +
-          "запись. Ограничение: 5 записей за 10 минут с одного адреса. Idempotency-Key обязателен.",
+          "запись. Ограничение: 5 записей за 10 минут с одного адреса. Idempotency-Key обязателен." +
+          BookingRetryDescription,
         params: ClinicParamsSchema,
         headers: IdempotencyHeadersSchema,
         body: FirstAppointmentBodySchema,
-        response: { 200: AppointmentResponseSchema, 201: AppointmentResponseSchema },
+        response: {
+          200: AppointmentResponseSchema,
+          201: AppointmentResponseSchema,
+          ...BookingWriteErrors,
+        },
       },
     },
     async (req, reply) => {

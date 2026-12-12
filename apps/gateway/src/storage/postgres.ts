@@ -192,6 +192,13 @@ create table snapshots (
             add column booked_appointment_id integer;
           create index waitlist_offers_report on waitlist_offers (clinic_id, sent_at);`,
   },
+  {
+    version: 4,
+    sql: `alter table idempotency alter column appointment_id drop not null,
+            add column attempt_id text,
+            add column started_at timestamptz,
+            add column operation text;`,
+  },
 ];
 
 /** Applies pending migrations once, under a transaction-scoped advisory lock. */
@@ -656,6 +663,9 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
             requestHash: r.request_hash,
             clinicId: r.clinic_id,
             appointmentId: r.appointment_id,
+            ...(r.attempt_id !== null ? { attemptId: r.attempt_id } : {}),
+            ...(r.started_at !== null ? { startedAt: r.started_at } : {}),
+            ...(r.operation !== null ? { operation: r.operation } : {}),
             ...(r.patient_id !== null ? { patientId: r.patient_id } : {}),
             ...(r.linked !== null ? { linked: r.linked } : {}),
             expiresAt: r.expires_at,
@@ -680,6 +690,41 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
             r.linked ?? null,
             r.expiresAt,
           ],
+        );
+      },
+      claim: async (r) => {
+        await db.query("delete from idempotency where expires_at <= now()");
+        const claimed = await db.query(
+          `insert into idempotency (user_id, key, request_hash, clinic_id, patient_id,
+             expires_at, attempt_id, started_at, operation)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (user_id, key) do nothing`,
+          [
+            r.userId,
+            r.key,
+            r.requestHash,
+            r.clinicId,
+            r.patientId ?? null,
+            r.expiresAt,
+            r.attemptId,
+            r.startedAt,
+            r.operation,
+          ],
+        );
+        return claimed.rowCount === 1;
+      },
+      resolve: async (r, appointmentId, patientId) => {
+        const result = await db.query(
+          `update idempotency set appointment_id = $4, patient_id = $5
+           where user_id = $1 and key = $2 and attempt_id = $3 and appointment_id is null`,
+          [r.userId, r.key, r.attemptId, appointmentId, patientId],
+        );
+        return result.rowCount === 1;
+      },
+      release: async (r) => {
+        await db.query(
+          `delete from idempotency where user_id = $1 and key = $2
+           and attempt_id = $3 and appointment_id is null`,
+          [r.userId, r.key, r.attemptId],
         );
       },
     },
