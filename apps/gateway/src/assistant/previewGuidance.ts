@@ -140,6 +140,42 @@ const briefs = {
       /(?:бланк|нәтиж|сұра)/,
     ],
   },
+  requirement: {
+    ru: [
+      "Обязательно ли соблюдать эти условия перед анализом?",
+      "Подготовка зависит от исследования. Лаборатория уточнит, нужно ли сдавать этот анализ натощак.",
+      /завис|лаборатор/,
+    ],
+    kk: [
+      "Талдау шарттарын сақтау міндетті ме?",
+      "Дайындық талдауға байланысты. Ашқарынға тапсыру керек пе екенін зертханадан сұраңыз.",
+      /байланысты|зертхан/,
+    ],
+  },
+  consumed: {
+    ru: [
+      "Что делать, если условия подготовки уже не удалось соблюсти?",
+      "Скажите в лаборатории, что и когда вы ели или пили. Возможность сдачи зависит от конкретного исследования.",
+      /лаборатор/,
+    ],
+    kk: [
+      "Дайындық шарттарын сақтай алмасам не істеймін?",
+      "Не ішкеніңізді немесе не жегеніңізді және уақытын зертханаға айтыңыз. Талдауды тапсыру мүмкіндігі зерттеу түріне байланысты.",
+      /зертхан/,
+    ],
+  },
+  visitIron: {
+    ru: [
+      "Как подготовиться к приёму после обсуждения запасов железа?",
+      "Спросите, нужно ли проверить запасы железа. Возьмите прошлые анализы на приём.",
+      /спрос|обсуд/,
+    ],
+    kk: [
+      "Нәтижелер мен темір қоры туралы дәрігерден не сұраймын?",
+      "Темір қорын бағалау қажет пе екенін және қандай алдыңғы нәтижелерді көрсету керегін дәрігерден сұраңыз.",
+      /сұра|талқыла/,
+    ],
+  },
 } satisfies Record<string, LocalizedBrief>;
 
 const markerNames: Record<LabMarker, readonly [string, string]> = {
@@ -209,7 +245,7 @@ const genitiveMarker: Record<LabMarker, string> = {
 
 function evidence(request: LabChatRequest, reply: LabChatResponse): Brief | undefined {
   const {
-    intent: { marker, topic, detail },
+    intent: { marker, topic, detail, followUp },
     focus,
     rows,
   } = reply;
@@ -231,6 +267,8 @@ function evidence(request: LabChatRequest, reply: LabChatResponse): Brief | unde
   if (topic === "explain" && marker && rows.length) return markerNotes[marker][locale];
   if (topic === "iron-cause") return briefs.iron[locale];
   if (topic === "recheck") {
+    if (followUp === "requirement") return briefs.requirement[locale];
+    if (followUp === "consumed" && focus !== "coffee") return briefs.consumed[locale];
     if (focus === "coffee") return (detail ? briefs.preparation : briefs.coffee)[locale];
     if (focus === "exercise") return briefs.exercise[locale];
     return briefs.preparation[locale];
@@ -249,7 +287,11 @@ function evidence(request: LabChatRequest, reply: LabChatResponse): Brief | unde
   if (topic === "compare" && rows.every((row) => row.status !== "unavailable")) {
     return briefs.reference[locale];
   }
-  if (topic === "visit") return briefs.visit[locale];
+  if (topic === "visit") {
+    return (
+      request.history.some((turn) => turn.topic === "iron-cause") ? briefs.visitIron : briefs.visit
+    )[locale];
+  }
   return undefined;
 }
 

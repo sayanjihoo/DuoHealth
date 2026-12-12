@@ -105,6 +105,33 @@ describe("local lab chat understanding", () => {
       rows: [],
     });
   });
+
+  it("resolves short preparation follow-ups on the same example and leaves an ambiguous one open", () => {
+    const base = { example: "blood-count", locale: "ru" } as const;
+    const first = parseLabChat("Кофе ішіп қойсам, повлияет на анализ?");
+    const required = groundLabChat(
+      { ...base, history: [first], current: parseLabChat("А это обязательно?") },
+      [],
+    );
+    expect(required).toMatchObject({
+      focus: "coffee",
+      intent: { topic: "recheck", followUp: "requirement" },
+    });
+    const after = groundLabChat(
+      { ...base, history: [first, required.intent], current: parseLabChat("А если я уже выпил?") },
+      [],
+    );
+    expect(after).toMatchObject({
+      focus: "coffee",
+      intent: { topic: "recheck", followUp: "consumed" },
+    });
+    expect(
+      groundLabChat({ ...base, history: [], current: parseLabChat("Бұл міндетті ме?") }, []).intent
+        .topic,
+    ).toBe("clarify");
+    expect(parseLabChat("А что из этого спросить у врача?").topic).toBe("visit");
+    expect(parseLabChat("А если уже выпил 40 мг железа?").topic).toBe("clinical");
+  });
 });
 
 describe("learned topics on questions held out from the examples", () => {

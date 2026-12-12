@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { LabExampleResponseSchema, type LabExampleId } from "@mydoc/shared";
@@ -13,13 +13,18 @@ import { ErrorState } from "@/components/States";
 import { tr } from "@/i18n/tr";
 import { EXAMPLES, QUESTIONS, LabFactCard } from "@/components/labContent";
 import { LabChat } from "@/components/LabChat";
+import { LabVisitQuestions } from "@/components/LabVisitQuestions";
 import { api } from "@/lib/api";
+import { useSession } from "@/state/session";
 import { space } from "@/theme/tokens";
 
 export default function LabAssistant() {
+  const router = useRouter();
+  const owner = useSession((session) => session.me?.userId);
   const { i18n } = useTranslation();
   const locale = i18n.language === "kk" ? "kk" : "ru";
   const [chatOpen, setChatOpen] = useState(false);
+  const [visitDraft, setVisitDraft] = useState<string[] | null>(null);
   const preview =
     Constants.expoConfig?.extra?.labChatPreview === true ||
     process.env.EXPO_PUBLIC_LAB_CHAT_PREVIEW === "1";
@@ -33,77 +38,105 @@ export default function LabAssistant() {
   });
 
   const showChat = preview || example.data?.chatAvailable;
+  const visitQuestions =
+    preview && owner && example.variables && visitDraft ? (
+      <LabVisitQuestions
+        key={example.variables}
+        example={example.variables}
+        owner={owner}
+        suggested={visitDraft}
+        onClose={() => setVisitDraft(null)}
+        onBook={() => {
+          setVisitDraft(null);
+          router.push("/book");
+        }}
+      />
+    ) : null;
 
   if (chatOpen && showChat && example.data && example.variables) {
     return (
-      <LabChat
-        key={example.variables}
-        example={example.variables}
-        facts={example.data.rows}
-        locale={locale}
-        preview={preview}
-        localOnly={preview && !example.data.labModelPreview}
-        onClose={() => setChatOpen(false)}
-      />
+      <>
+        <LabChat
+          key={example.variables}
+          example={example.variables}
+          facts={example.data.rows}
+          locale={locale}
+          preview={preview}
+          localOnly={preview && !example.data.labModelPreview}
+          onVisitQuestions={preview && owner ? setVisitDraft : undefined}
+          onClose={() => setChatOpen(false)}
+        />
+        {visitQuestions}
+      </>
     );
   }
 
   return (
-    <Screen topInset={false}>
-      <Stack.Screen options={{ title: tr("Пояснить анализ") }} />
-      <Notice
-        title={tr("Учебный пример · вымышленные данные")}
-        body={tr(
-          "Экран поясняет показатели учебного бланка. По нему нельзя определить диагноз, прогноз или лечение.",
-        )}
-      />
-      <View style={styles.group}>
-        {(Object.keys(EXAMPLES) as LabExampleId[]).map((id) => (
-          <Button
-            key={id}
-            variant={example.variables === id ? "primary" : "secondary"}
-            title={tr(EXAMPLES[id])}
-            loading={example.isPending && example.variables === id}
-            disabled={example.isPending}
-            onPress={() => example.mutate(id)}
-          />
-        ))}
-      </View>
-      {example.error ? (
-        <ErrorState
-          error={example.error}
-          onRetry={example.variables ? () => example.mutate(example.variables!) : undefined}
+    <>
+      <Screen topInset={false}>
+        <Stack.Screen options={{ title: tr("Пояснить анализ") }} />
+        <Notice
+          title={tr("Учебный пример · вымышленные данные")}
+          body={tr(
+            "Экран поясняет показатели учебного бланка. По нему нельзя определить диагноз, прогноз или лечение.",
+          )}
         />
-      ) : null}
-      {example.data ? (
-        <>
-          <StatusChip
-            tone="info"
-            label={
-              example.data.mode === "model"
-                ? tr("Демо · формулировки подобраны ИИ")
-                : tr("Демо · готовые пояснения")
-            }
-          />
-          {showChat ? (
-            <Button title={tr("Обсудить анализ")} onPress={() => setChatOpen(true)} />
-          ) : null}
-          {example.data.rows.map((row) => (
-            <LabFactCard key={row.marker} row={row} wording={row.wording} />
+        <View style={styles.group}>
+          {(Object.keys(EXAMPLES) as LabExampleId[]).map((id) => (
+            <Button
+              key={id}
+              variant={example.variables === id ? "primary" : "secondary"}
+              title={tr(EXAMPLES[id])}
+              loading={example.isPending && example.variables === id}
+              disabled={example.isPending}
+              onPress={() => example.mutate(id)}
+            />
           ))}
-          <Card>
-            <AppText variant="title3" accessibilityRole="header">
-              {tr("Что спросить у врача")}
-            </AppText>
-            {example.data.questions.map((key, index) => (
-              <AppText key={key}>
-                {index + 1}. {tr(QUESTIONS[key])}
-              </AppText>
+        </View>
+        {example.error ? (
+          <ErrorState
+            error={example.error}
+            onRetry={example.variables ? () => example.mutate(example.variables!) : undefined}
+          />
+        ) : null}
+        {example.data ? (
+          <>
+            <StatusChip
+              tone="info"
+              label={
+                example.data.mode === "model"
+                  ? tr("Демо · формулировки подобраны ИИ")
+                  : tr("Демо · готовые пояснения")
+              }
+            />
+            {showChat ? (
+              <Button title={tr("Обсудить анализ")} onPress={() => setChatOpen(true)} />
+            ) : null}
+            {preview && owner ? (
+              <Button
+                title={tr("Вопросы к приёму")}
+                variant="secondary"
+                onPress={() => setVisitDraft([])}
+              />
+            ) : null}
+            {example.data.rows.map((row) => (
+              <LabFactCard key={row.marker} row={row} wording={row.wording} />
             ))}
-          </Card>
-        </>
-      ) : null}
-    </Screen>
+            <Card>
+              <AppText variant="title3" accessibilityRole="header">
+                {tr("Что спросить у врача")}
+              </AppText>
+              {example.data.questions.map((key, index) => (
+                <AppText key={key}>
+                  {index + 1}. {tr(QUESTIONS[key])}
+                </AppText>
+              ))}
+            </Card>
+          </>
+        ) : null}
+      </Screen>
+      {visitQuestions}
+    </>
   );
 }
 

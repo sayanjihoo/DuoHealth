@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { LabComparisonReason, LabFact } from "@mydoc/shared";
+import type { LabChatResponse, LabComparisonReason, LabFact } from "@mydoc/shared";
 import { N_, tr } from "@/i18n/tr";
 import { AppText } from "./AppText";
 import { Card, StatusChip } from "./Pieces";
@@ -57,6 +57,36 @@ export const QUESTIONS = {
   repeat: N_("Есть ли смысл повторить измерение, и когда это лучше обсудить?"),
   units: N_("В каких единицах нужно сравнивать результат и референс?"),
 };
+
+export function suggestVisitQuestions(replies: LabChatResponse[], facts: readonly LabFact[]) {
+  if (!replies.length) return [];
+  const questions: string[] = [];
+  const discussedIron = replies.some(
+    ({ intent }) =>
+      intent.topic === "iron-cause" ||
+      intent.marker === "ferritin" ||
+      intent.marker === "iron" ||
+      (intent.marker === "hemoglobin" && (intent.topic === "improve" || intent.filter === "below")),
+  );
+  if (discussedIron) {
+    questions.push(N_("Стоит ли обсудить оценку запасов железа?"));
+    if (!facts.some((fact) => fact.marker === "ferritin")) {
+      questions.push(N_("Что можно узнать без результата ферритина?"));
+    }
+  }
+  if (replies.some((reply) => reply.rows.some((row) => row.reason === "unit-mismatch"))) {
+    questions.push(QUESTIONS.units);
+  }
+  if (replies.some(({ intent }) => intent.topic === "recheck")) {
+    questions.push(N_("Как подготовиться, если понадобится повторить этот анализ?"));
+  }
+  questions.push(
+    N_("Какие прошлые результаты взять на приём?"),
+    QUESTIONS.context,
+    QUESTIONS.repeat,
+  );
+  return questions.slice(0, 3).map((question) => tr(question));
+}
 const UNIT_NAMES: Record<string, string> = {
   "g/L": N_("г/л"),
   "g/dL": N_("г/дл"),

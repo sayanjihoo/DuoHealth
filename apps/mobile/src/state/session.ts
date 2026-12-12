@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { AuthResponse, AuthTokens, Me, Role } from "@mydoc/shared";
 import { REFRESH_TOKEN_KEY, secureStorage } from "@/lib/secureStorage";
+import { clearVisitQuestions } from "@/lib/visitQuestions";
 
 export type SessionStatus = "booting" | "signedOut" | "signedIn" | "expired";
 
@@ -72,7 +73,7 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   async signOut() {
-    await secureStorage.remove(REFRESH_TOKEN_KEY);
+    const cleanup = Promise.all([secureStorage.remove(REFRESH_TOKEN_KEY), clearVisitQuestions()]);
     set({
       status: "signedOut",
       accessToken: null,
@@ -81,6 +82,7 @@ export const useSession = create<SessionState>((set, get) => ({
       activeClinic: { patient: null, doctor: null, booking: null },
       activeBranch: {},
     });
+    await cleanup;
   },
 
   expire() {

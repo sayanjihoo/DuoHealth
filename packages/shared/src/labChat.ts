@@ -42,6 +42,10 @@ const concern =
   /опасно|срочно|критич\p{L}*|переживат\p{L}*|қауіп\p{L}*|шұғыл|қорқыныш\p{L}*|алаңда\p{L}*|уайымда\p{L}*/iu;
 const causes =
   /из.?за\s+чего|что\s+(?:могло\s+)?повлия\p{L}*|в\s+ч[её]м\s+причина|отчего|себеб\p{L}*|не\s+әсер|ықпал\s+ет/iu;
+const asksRequirement =
+  /^(?:а\s+)?(?:это\s+)?обязательно\s*(?:ли)?[?!. ]*$|^(?:ал\s+)?(?:бұл\s+)?міндетті\s*ме[?!. ]*$/iu;
+const alreadyConsumed =
+  /^(?:а\s+)?(?:что\s+)?если\s+(?:я\s+)?уже\s+(?:выпил\p{L}*|пил\p{L}*|поел\p{L}*)[?!. ]*$|^(?:ал\s+)?(?:ішіп|жеп)\s+қойсам\s*(?:ше)?[?!. ]*$/iu;
 
 const cuePatterns: ReadonlyArray<readonly [LabQuestionCue, RegExp]> = [
   ["ferritin", /фер(?:р)?итин|ferritin/iu],
@@ -74,6 +78,8 @@ export function parseLabChat(text: string): LabChatIntent {
     ...(cues.length ? { cues } : {}),
   });
   if (clinical.test(query)) return intent("clinical");
+  if (asksRequirement.test(query.trim())) return { ...intent("clarify"), followUp: "requirement" };
+  if (alreadyConsumed.test(query.trim())) return { ...intent("clarify"), followUp: "consumed" };
   if (ironCause.test(query)) return intent("iron-cause");
   if (cues.includes("trend") && /сравни|отлич|измен|динамик|салыстыр|өзгер/iu.test(query))
     return intent("compare");
@@ -125,6 +131,13 @@ export function groundLabChat(request: LabChatRequest, facts: readonly LabFact[]
       .find((turn) => turn.marker !== null)?.marker ?? null;
   const focused = current.marker ?? previous;
   const intent = { ...current };
+  if (intent.followUp && last?.topic === "recheck") {
+    const preparation = last.cues?.filter((cue) => cue === "coffee" || cue === "fasting");
+    if (intent.followUp === "requirement" || preparation?.length === 1) {
+      intent.topic = "recheck";
+      intent.cues = last.cues;
+    }
+  }
   if (
     intent.topic === "explain" &&
     !current.marker &&
@@ -164,7 +177,10 @@ export function groundLabChat(request: LabChatRequest, facts: readonly LabFact[]
     else if (intent.topic === "compare") rows = [...facts];
     else if (intent.topic === "explain" || intent.topic === "presence") intent.topic = "clarify";
   }
-  const focus = intent.cues?.find((cue) => cue !== "reference");
+  const focus =
+    (intent.topic === "recheck"
+      ? intent.cues?.find((cue) => cue === "coffee" || cue === "fasting" || cue === "exercise")
+      : undefined) ?? intent.cues?.find((cue) => cue !== "reference");
   return {
     mode: "local",
     provider: "skipped",

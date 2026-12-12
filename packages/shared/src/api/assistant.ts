@@ -97,6 +97,7 @@ export const LabChatIntentSchema = z.strictObject({
   filter: LabStatusSchema.nullable(),
   detail: z.boolean(),
   cues: z.array(LabQuestionCueSchema).max(4).optional(),
+  followUp: z.enum(["requirement", "consumed"]).optional(),
 });
 export type LabChatIntent = z.infer<typeof LabChatIntentSchema>;
 

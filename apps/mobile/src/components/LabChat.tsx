@@ -21,7 +21,7 @@ import { Button } from "./Button";
 import { Field } from "./Field";
 import { Card, StatusChip } from "./Pieces";
 import { Screen } from "./Screen";
-import { EXAMPLES, LabFactCard, MARKERS, QUESTIONS } from "./labContent";
+import { EXAMPLES, LabFactCard, MARKERS, QUESTIONS, suggestVisitQuestions } from "./labContent";
 
 const STARTERS = [
   N_("Что в моём бланке ниже интервала?"),
@@ -42,11 +42,20 @@ type Props = {
   locale: LabChatRequest["locale"];
   facts: readonly LabFact[];
   onClose: () => void;
+  onVisitQuestions?: (suggested: string[]) => void;
   preview?: boolean;
   localOnly?: boolean;
 };
 
-export function LabChat({ example, locale, facts, onClose, preview, localOnly }: Props) {
+export function LabChat({
+  example,
+  locale,
+  facts,
+  onClose,
+  onVisitQuestions,
+  preview,
+  localOnly,
+}: Props) {
   const router = useRouter();
   const offline = useOffline();
   const [draft, setDraft] = useState("");
@@ -57,6 +66,11 @@ export function LabChat({ example, locale, facts, onClose, preview, localOnly }:
   const nextId = useRef(0);
   const historyView = useRef<ComponentRef<typeof ScrollView>>(null);
   const followEnd = useRef(true);
+  const discussion = turns
+    .slice(-LAB_CHAT_MAX_CONTEXT)
+    .flatMap(({ reply }) =>
+      reply && reply.intent.topic !== "clarify" && reply.intent.topic !== "clinical" ? [reply] : [],
+    );
 
   function writeReply(id: number, reply: LabChatResponse) {
     setTurns((existing) => existing.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
@@ -194,6 +208,7 @@ export function LabChat({ example, locale, facts, onClose, preview, localOnly }:
           {turn.reply ? (
             <ChatReply
               reply={turn.reply}
+              discussedIron={turn.request.history.some((intent) => intent.topic === "iron-cause")}
               retry={
                 index === turns.length - 1 && !pending && turn.reply.provider === "fallback"
                   ? () => void answer(turn)
@@ -208,14 +223,32 @@ export function LabChat({ example, locale, facts, onClose, preview, localOnly }:
           )}
         </View>
       ))}
+      {onVisitQuestions && discussion.length > 0 && !pending ? (
+        <Button
+          title={tr("Собрать вопросы врачу")}
+          variant="secondary"
+          onPress={() => onVisitQuestions(suggestVisitQuestions(discussion, facts))}
+        />
+      ) : null}
     </Screen>
   );
 }
 
-function describeReply(reply: LabChatResponse): string {
+function describeReply(reply: LabChatResponse, discussedIron: boolean): string {
   const { intent, rows } = reply;
   const marker = intent.marker ? MARKERS[intent.marker] : null;
   const fact = rows[0];
+  if (intent.followUp === "requirement" && intent.topic === "recheck") {
+    return tr("Правила зависят от анализа. Уточните в лаборатории, нужно ли сдавать его натощак.");
+  }
+  if (intent.followUp === "consumed" && intent.topic === "recheck" && reply.focus !== "coffee") {
+    return tr("Скажите в лаборатории, что и когда вы ели или пили перед анализом.");
+  }
+  if (intent.followUp && intent.topic === "clarify") {
+    return intent.followUp === "consumed"
+      ? tr("Что именно вы уже выпили или съели перед анализом?")
+      : tr("Какое условие или действие вы имеете в виду?");
+  }
   if (intent.topic === "recheck" && (reply.focus === "coffee" || reply.focus === "fasting")) {
     if (intent.detail) {
       return tr(
@@ -328,6 +361,11 @@ function describeReply(reply: LabChatResponse): string {
         "По одному показателю нельзя установить причину изменения. Спросите врача, какие другие результаты помогут разобраться.",
       );
     case "visit":
+      if (discussedIron) {
+        return tr(
+          "Спросите врача, стоит ли оценить запасы железа и какие прошлые результаты взять на приём.",
+        );
+      }
       return tr(
         "Возьмите этот бланк и прошлые результаты, если они есть. Вот что можно обсудить с врачом.",
       );
@@ -362,10 +400,12 @@ function describeReply(reply: LabChatResponse): string {
 
 function ChatReply({
   reply,
+  discussedIron,
   retry,
   book,
 }: {
   reply: LabChatResponse;
+  discussedIron: boolean;
   retry: (() => void) | undefined;
   book: () => void;
 }) {
@@ -383,9 +423,11 @@ function ChatReply({
       <Card>
         <StatusChip
           tone="info"
-          label={modelAnswer || guidance ? tr("С использованием ИИ") : tr("Локальный режим")}
+          label={modelAnswer ? tr("С использованием ИИ") : tr("Локальный режим")}
         />
-        <AppText accessibilityLiveRegion="polite">{modelAnswer ?? describeReply(reply)}</AppText>
+        <AppText accessibilityLiveRegion="polite">
+          {modelAnswer ?? describeReply(reply, discussedIron)}
+        </AppText>
         {guidance ? <AppText variant="bodyStrong">{guidance}</AppText> : null}
         {showVisit ? (
           <>
