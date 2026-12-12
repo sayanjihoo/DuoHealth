@@ -1,0 +1,27 @@
+name: Upload signed pilot APK
+on:
+  push:
+    branches: [codex/mobile-notification-compat]
+    paths: [.github/workflows/publish-pilot-apk.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APK: DuoHealth-Android-0.1.0-4bc6137-arm64.apk
+      TAG: android-preview-0.1.0-4bc6137
+      CHECKSUM: 7ec38eb5b7297b18efba41edfca7fe151d4255aa10b83dae7c740f70898d17f0
+      BLOBS: 7b95fe200c950a9de28eb5f8621cd8dbcdda9080 0165c9497a9b491d287f4d982e7e7c914864e69a eb1872f8599bf9b056e224e5a99c42a0a56f3dfa 84244f0773f81759d38b1b10db14fe9a724405b6 c8460ca97222c6077201113a35609374e61b5724 b29f1e21aa7c2b4a9ecd6a7a7007c9fee59516af f8ed4b403c7a0671f1273597a2a1adc02a6aba97 25f68023301c5d112d3e4ed8d3186c03f0e9a8e0 c04addaa502cc72a402f432970e34348e729ad66 ce276a4618e62c2bef3f7018a57f00bf1bd33c1a ff18beffe2db1ce63a8a67eee690308eb6f91d35 3f8bdca465e829278aa54686644f52062d4a4b00
+    steps:
+      - name: Verify and publish APK
+        run: |
+          set -euo pipefail
+          for blob in $BLOBS; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$blob" --jq .content | base64 --decode >> "$APK"
+          done
+          printf '%s  %s\n' "$CHECKSUM" "$APK" | sha256sum --check
+          gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --draft=false --prerelease --repo "$GITHUB_REPOSITORY"
