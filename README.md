@@ -8,7 +8,7 @@
 
 [Страница жюри](https://mydocgateway-production.up.railway.app/jury/) с инструкцией, QR Expo Go и демо-аккаунтами.
 
-**Сборки для проверки.** [Android (GitHub)](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-27d9211) · [Резервный APK](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-f26ac33) · [iOS (Expo Go)](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json) · [Веб-стенд](https://mydocgateway-production.up.railway.app/) · [Отчёт](docs/moderation-report.md) · [Презентация](docs/demo/presentation.pdf). Открытый стенд использует демо-данные. Манифест и все ресурсы Expo Go проверены по публичному HTTPS. Проход обеих ролей на физических Android и iPhone ожидает проверки. Для контрольной записи в MyDoc нужна согласованная тестовая карточка пациента и доступ к сверке в МИС.
+**Сборки для проверки.** [Android (GitHub)](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-c7e821d) · [Резервный APK](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-f26ac33) · [iOS (Expo Go)](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json) · [Веб-стенд](https://mydocgateway-production.up.railway.app/) · [Отчёт](docs/moderation-report.md) · [Презентация](docs/demo/presentation.pdf). Открытый стенд использует демо-данные. Манифест и все ресурсы Expo Go проверены по публичному HTTPS. Проход обеих ролей на физических Android и iPhone ожидает проверки. Для контрольной записи в MyDoc нужна согласованная тестовая карточка пациента и доступ к сверке в МИС.
 
 ## Что умеет
 

@@ -6,8 +6,8 @@
 
 | Материал | Доступ |
 | --- | --- |
-| Android (GitHub) | [Пилотный релиз с исходниками и APK](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-27d9211) |
-| APK для пересылки | [Прямая загрузка APK](https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-27d9211/DuoHealth-Android-0.1.0-27d9211-arm64.apk) |
+| Android (GitHub) | [Пилотный релиз с исходниками и APK](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-c7e821d) |
+| APK для пересылки | [Прямая загрузка APK](https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-c7e821d/DuoHealth-Android-0.1.0-c7e821d-arm64.apk) |
 | Исходники | [Рабочая ветка для проверки](https://github.com/sayanjihoo/DuoHealth/tree/codex/mobile-notification-compat) |
 | iOS (Expo Go) | [Открыть в Expo Go](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json). Публичный HTTPS проверен, запуск на физическом iPhone ещё не проверен |
 | iOS, учебный чат | [Отдельный предпросмотр Expo Go](https://mydocgateway-production.up.railway.app/expo-go-ios/lab-chat-preview) |
@@ -18,12 +18,12 @@
 | Описание требований | [Матрица покрытия ТЗ](tz-coverage.md) и [ограничения](limitations.md) |
 
 APK предназначен для Android 7 и новее на ARM64 и подписан тестовым ключом.
-Опубликованный файл скачался без авторизации. Размер 35 094 056 байт.
-SHA-256 `9e4df7e3e067191a77c19dc2ec01aee6e57d8d52ad2b64d9b7cc00e2f9ea13d7`.
+Опубликованный файл скачался без авторизации. Размер 35 096 312 байт.
+SHA-256 `0e311f094b1a3736df67a8a5121f0157233e762df524cbc2b4e8f0de06ab5643`.
 
 ## Что проверили
 
-На открытом стенде доступны две демо-клиники и PostgreSQL. Пилотный APK собран из `27d92113f61011788c73b1a06a9902397d57bf94`. Подписанный резервный APK доступен в [релизе f26ac33](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-f26ac33) и [предыдущем релизе для жюри](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-jury). Сквозные проверки выполнялись
+На открытом стенде доступны две демо-клиники и PostgreSQL. Пилотный APK собран из `c7e821de41eb3b8890db62d5e52bc1e6d37cd0ee`. Подписанный резервный APK доступен в [релизе f26ac33](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-f26ac33) и [предыдущем релизе для жюри](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-jury). Сквозные проверки выполнялись
 на вымышленных данных. В мобильном размере браузера прошли следующие сценарии:
 
 - При записи поиск фильтрует услуги по названию, врачей по имени и специальности. Проверены категории, запрос из нескольких слов, казахские буквы, очистка запроса и подтверждение записи.
