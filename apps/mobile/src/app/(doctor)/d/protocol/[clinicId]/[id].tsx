@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   validateProtocolValues,
@@ -43,6 +43,7 @@ export default function ProtocolScreen() {
   const [values, setValues] = useState<ProtocolValues>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loadedFor, setLoadedFor] = useState<number | null>(null);
+  const submitting = useRef(false);
 
   const existing = saved.data?.protocol ?? null;
   // Certificates are issued in «Справки и документы» (ТЗ 5.10), not as the visit's protocol.
@@ -72,16 +73,21 @@ export default function ProtocolScreen() {
 
   const submit = (status: "draft" | "final") => {
     const t = template.data?.template;
-    if (!t) return;
+    if (!t || readOnly || submitting.current) return;
     const clean = Object.fromEntries(
       Object.entries(values).filter(([, v]) => v !== null && v !== ""),
     );
     const local = validateProtocolValues(t, clean, status);
     setErrors(local);
     if (Object.keys(local).length) return;
+    Keyboard.dismiss();
+    submitting.current = true;
     save.mutate(
       { templateId: t.id, values: clean as SaveProtocolBody["values"], status },
       {
+        onSettled: () => {
+          submitting.current = false;
+        },
         onError: (e) => {
           if (isApiError(e) && e.code === "VALIDATION" && Object.keys(e.fields).length) {
             setErrors(e.fields);
@@ -102,7 +108,14 @@ export default function ProtocolScreen() {
   if (loadError) {
     return (
       <Screen topInset={false}>
-        <ErrorState error={loadError} onRetry={() => void saved.refetch()} />
+        <ErrorState
+          error={loadError}
+          onRetry={() => {
+            if (saved.error) void saved.refetch();
+            if (appointment.error) void appointment.refetch();
+            if (templates.error) void templates.refetch();
+          }}
+        />
       </Screen>
     );
   }
@@ -147,7 +160,9 @@ export default function ProtocolScreen() {
       {templateId !== null && awaitingData(template) ? (
         <LoadingState label={tr("Открываем шаблон…")} />
       ) : null}
-      {template.error ? <ErrorState error={template.error} /> : null}
+      {template.error ? (
+        <ErrorState error={template.error} onRetry={() => void template.refetch()} />
+      ) : null}
 
       {template.data && loadedFor === template.data.template.id ? (
         <>
@@ -182,7 +197,7 @@ export default function ProtocolScreen() {
             template={template.data.template}
             values={values}
             errors={errors}
-            readOnly={readOnly}
+            readOnly={readOnly || save.isPending}
             onChange={(id, v) => {
               setValues((prev) => ({ ...prev, [id]: v }));
               if (errors[id]) setErrors((prev) => withoutKey(prev, id));
@@ -223,12 +238,14 @@ export default function ProtocolScreen() {
               <Button
                 title={tr("Сохранить итоговый протокол")}
                 loading={save.isPending && save.variables?.status === "final"}
+                disabled={save.isPending}
                 onPress={() => submit("final")}
               />
               <Button
                 title={tr("Сохранить черновик")}
                 variant="secondary"
                 loading={save.isPending && save.variables?.status === "draft"}
+                disabled={save.isPending}
                 onPress={() => submit("draft")}
               />
               {done?.status === "final" ? (

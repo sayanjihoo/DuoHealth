@@ -121,8 +121,15 @@ export function useSignOut() {
   const queryClient = useQueryClient();
   const signOut = useSession((s) => s.signOut);
   return async () => {
-    // Best effort: revoke on the server, but never keep the user signed in if it fails.
-    await api("/v1/auth/logout", { method: "POST" }).catch(() => undefined);
+    const token = useSession.getState().accessToken;
+    if (token) {
+      // Use the old token without refreshing. Local logout works while the server is unreachable.
+      void api("/v1/auth/logout", {
+        method: "POST",
+        auth: false,
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => undefined);
+    }
     queryClient.clear();
     await signOut();
   };

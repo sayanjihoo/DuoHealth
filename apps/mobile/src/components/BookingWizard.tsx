@@ -1,7 +1,14 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { type ReactNode, useContext, useRef, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { Appointment, BookingDoctor, BookingService, Branch, Clinic } from "@mydoc/shared";
+import type {
+  Appointment,
+  BookingDoctor,
+  BookingService,
+  Branch,
+  Clinic,
+  FirstAppointmentBody,
+} from "@mydoc/shared";
 import {
   BookingScope,
   newIdempotencyKey,
@@ -14,6 +21,7 @@ import { isApiError } from "@/lib/api";
 import { formatDayLong, formatDuration, formatMoney, formatPriceRange } from "@/lib/format";
 import { colors, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
+import { Screen } from "./Screen";
 import { Button } from "./Button";
 import { Field } from "./Field";
 import { ListGroup } from "./ListRow";
@@ -57,19 +65,7 @@ const BACK_TO_TIME = new Set(["SLOT_TAKEN", "NO_WINDOW"]);
  * (AGENTS.md §9.2: ≤ 6). In a clinic without the patient's card (and for a guest) the confirm
  * step also asks for the first-visit form (ТЗ 2.4). Catalog hooks follow <BookingScope>.
  */
-export function BookingWizard({
-  clinic,
-  initialBranchId,
-  selection,
-  accent,
-  hasCard,
-  canLinkCard = true,
-  refreshClinics,
-  loginPhoneMasked,
-  onMine,
-  onSelectionUnavailable,
-  mineTitle = N_("Мои записи"),
-}: {
+type BookingWizardProps = {
   clinic: Clinic;
   initialBranchId: number | null;
   selection?: BookingSelection;
@@ -85,41 +81,73 @@ export function BookingWizard({
   onMine: () => void;
   onSelectionUnavailable?: (message: string) => void;
   mineTitle?: string;
-}) {
+  header?: ReactNode;
+  intro?: ReactNode;
+  after?: ReactNode;
+  topInset?: boolean;
+};
+
+export function BookingWizard(props: BookingWizardProps) {
+  const { clinic, initialBranchId, selection } = props;
+  const scope = [
+    clinic.id,
+    initialBranchId,
+    selection?.branch.id,
+    selection?.service.id,
+    selection?.doctor.id,
+    selection?.day,
+    selection?.time,
+  ].join(":");
+  return <BookingFlow key={scope} {...props} />;
+}
+
+function BookingFlow({
+  clinic,
+  initialBranchId,
+  selection,
+  accent,
+  hasCard,
+  canLinkCard = true,
+  refreshClinics,
+  loginPhoneMasked,
+  onMine,
+  onSelectionUnavailable,
+  mineTitle = N_("Мои записи"),
+  header,
+  intro,
+  after,
+  topInset = true,
+}: BookingWizardProps) {
   const scope = useContext(BookingScope);
-  const [branch, setBranch] = useState<Branch | null>(selection?.branch ?? null);
+  const initialBranch =
+    clinic.branches.find((item) => item.id === initialBranchId) ??
+    (clinic.branches.length === 1 ? clinic.branches[0]! : null);
+  const [branch, setBranch] = useState<Branch | null>(selection?.branch ?? initialBranch);
   const [service, setService] = useState<BookingService | null>(selection?.service ?? null);
   const [doctor, setDoctor] = useState<BookingDoctor | null>(selection?.doctor ?? null);
   const [day, setDay] = useState<string | null>(selection?.day ?? null);
   const [time, setTime] = useState<string | null>(selection?.time ?? null);
-  const [step, setStep] = useState<Step>(selection ? "confirm" : "service");
+  const [step, setStep] = useState<Step>(
+    selection ? "confirm" : initialBranch ? "service" : "branch",
+  );
   const [notice, setNotice] = useState<string | null>(null);
   const [key, setKey] = useState(newIdempotencyKey);
   const [booked, setBooked] = useState<{ appointment: Appointment; linked: boolean } | null>(null);
 
-  const clinicId = clinic.id;
-  const branches = clinic.branches;
-
-  const reset = useCallback(() => {
-    const only = branches.length === 1 ? branches[0]! : null;
-    const initial = branches.find((b) => b.id === initialBranchId) ?? only;
-    setBranch(initial);
+  const reset = () => {
+    setBranch(initialBranch);
     setService(null);
     setDoctor(null);
     setDay(null);
     setTime(null);
     setNotice(null);
     setBooked(null);
-    setStep(initial ? "service" : "branch");
-    // Restart only when the ids change, not on every refetch of the clinic list.
-  }, [clinicId, initialBranchId]);
-
-  // A new clinic or branch starts the wizard over: data of clinics never mix.
-  useEffect(() => {
-    if (!selection) reset();
-  }, [reset, selection]);
+    setKey(newIdempotencyKey());
+    setStep(initialBranch ? "service" : "branch");
+  };
 
   const back = () => {
+    Keyboard.dismiss();
     setNotice(null);
     const i = ORDER.indexOf(step);
     let prev = ORDER[i - 1];
@@ -132,7 +160,8 @@ export function BookingWizard({
   const canGoBack = step !== "done" && step !== (clinic.branches.length > 1 ? "branch" : "service");
 
   return (
-    <>
+    <Screen header={header} topInset={topInset} scrollKey={step}>
+      {intro}
       {refreshClinics && step !== "done" ? (
         <Notice
           tone="warning"
@@ -163,13 +192,15 @@ export function BookingWizard({
           <AppText variant="title2" accessibilityRole="header">
             {tr(TITLES[step])}
           </AppText>
-          <Breadcrumbs
-            items={[
-              branch && clinic.branches.length > 1 ? (branch.shortName ?? branch.name) : null,
-              service?.name ?? null,
-              doctor?.name ?? null,
-            ]}
-          />
+          {step !== "confirm" ? (
+            <Breadcrumbs
+              items={[
+                branch && step !== "branch" ? (branch.shortName ?? branch.name) : null,
+                step === "doctor" || step === "time" ? (service?.name ?? null) : null,
+                step === "time" ? (doctor?.name ?? null) : null,
+              ]}
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -191,6 +222,7 @@ export function BookingWizard({
           clinicId={clinic.id}
           branchId={branch.id}
           onPick={(s) => {
+            Keyboard.dismiss();
             setService(s);
             setDoctor(null);
             setDay(null);
@@ -207,6 +239,7 @@ export function BookingWizard({
           branchId={branch.id}
           serviceId={service.id}
           onPick={(d) => {
+            Keyboard.dismiss();
             setDoctor(d);
             setDay(null);
             setTime(null);
@@ -225,13 +258,14 @@ export function BookingWizard({
           time={time}
           accent={accent}
           onDay={(d) => {
+            if (d === day) return;
             setDay(d);
             setTime(null);
           }}
           onTime={(t) => {
             setTime(t);
             setNotice(null);
-            setKey(newIdempotencyKey());
+            if (t !== time) setKey(newIdempotencyKey());
             setStep("confirm");
           }}
         />
@@ -288,7 +322,8 @@ export function BookingWizard({
           onAgain={reset}
         />
       ) : null}
-    </>
+      {after}
+    </Screen>
   );
 }
 
@@ -296,7 +331,7 @@ function Breadcrumbs({ items }: { items: (string | null)[] }) {
   const shown = items.filter((x): x is string => Boolean(x));
   if (!shown.length) return null;
   return (
-    <AppText variant="caption" tone="muted" numberOfLines={2}>
+    <AppText variant="caption" tone="muted">
       {shown.join(" · ")}
     </AppText>
   );
@@ -550,7 +585,12 @@ function ConfirmStep(props: {
   const first = useFirstAppointment(clinicId, props.idempotencyKey);
   const mutation = hasCard ? byCard : first;
   const error = mutation.error;
-  const checkingStatus = isApiError(error) && error.fields.bookingStatus === "unknown";
+  const checkingStatus =
+    isApiError(error) &&
+    (error.fields.bookingStatus === "unknown" ||
+      error.code === "NETWORK" ||
+      error.code === "TIMEOUT");
+  const sentFirstVisit = useRef<FirstAppointmentBody | null>(null);
   const submitting = useRef(false);
   const onSettled = () => {
     submitting.current = false;
@@ -566,6 +606,7 @@ function ConfirmStep(props: {
   const submit = () => {
     if (submitting.current) return;
     if (hasCard) {
+      Keyboard.dismiss();
       submitting.current = true;
       byCard.mutate(visit, {
         onSuccess: (res) => props.onBooked({ appointment: res.appointment, linked: true }),
@@ -574,17 +615,20 @@ function ConfirmStep(props: {
       });
       return;
     }
-    const checked = validatePatient(draft, props.loginPhoneMasked !== null);
-    if ("errors" in checked) {
-      setErrors(checked.errors);
-      return;
+    let payload = checkingStatus ? sentFirstVisit.current : null;
+    if (!payload) {
+      const checked = validatePatient(draft, props.loginPhoneMasked !== null);
+      if ("errors" in checked) {
+        setErrors(checked.errors);
+        return;
+      }
+      payload = { ...visit, patient: checked.patient };
+      sentFirstVisit.current = payload;
     }
     setErrors({});
+    Keyboard.dismiss();
     submitting.current = true;
-    first.mutate(
-      { ...visit, patient: checked.patient },
-      { onSuccess: props.onBooked, onError, onSettled },
-    );
+    first.mutate(payload, { onSuccess: props.onBooked, onError, onSettled });
   };
 
   return (
@@ -615,7 +659,7 @@ function ConfirmStep(props: {
           />
         </View>
       </Card>
-      {hasCard ? null : (
+      {hasCard || checkingStatus ? null : (
         <Card>
           <AppText variant="title3" accessibilityRole="header">
             {tr("Данные пациента")}
@@ -640,7 +684,13 @@ function ConfirmStep(props: {
           }
         />
       ) : null}
-      {error && !(isApiError(error) && BACK_TO_TIME.has(error.code)) ? (
+      {checkingStatus ? (
+        <Notice
+          tone="warning"
+          title={tr("Статус записи уточняется")}
+          body={tr("Проверьте статус, чтобы узнать, сохранилась ли запись.")}
+        />
+      ) : error && !(isApiError(error) && BACK_TO_TIME.has(error.code)) ? (
         <ErrorState error={error} />
       ) : null}
       <Button
@@ -653,12 +703,12 @@ function ConfirmStep(props: {
         }
         loading={mutation.isPending}
         onPress={submit}
-        hint={checkingStatus ? undefined : tr("Запись сразу сохранится в МИС клиники")}
       />
-      <AppText variant="caption" tone="muted" style={styles.center}>
-        {tr("Клиника пришлёт подтверждение в WhatsApp.")}
-        {hasCard ? tr(" Отменить или перенести запись можно в «Мои записи».") : ""}
-      </AppText>
+      {!props.demo && !checkingStatus ? (
+        <AppText variant="caption" tone="muted" style={styles.center}>
+          {tr("Клиника пришлёт подтверждение в WhatsApp.")}
+        </AppText>
+      ) : null}
     </View>
   );
 }

@@ -74,39 +74,52 @@ async function toApiError(res: Response): Promise<ApiError> {
   );
 }
 
-let refreshing: Promise<boolean> | null = null;
+let refreshing: { generation: number; promise: Promise<boolean> } | null = null;
 
 /** One refresh at a time, however many requests got 401 together. */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
-    const refreshToken = await secureStorage.get(REFRESH_TOKEN_KEY);
-    if (!refreshToken) return false;
+  const generation = useSession.getState().generation;
+  if (refreshing?.generation === generation) return refreshing.promise;
+  const promise = (async () => {
     try {
+      const refreshToken = await secureStorage.get(REFRESH_TOKEN_KEY);
+      if (!refreshToken || useSession.getState().generation !== generation) return false;
       const res = await send("/v1/auth/refresh", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken }),
       });
       if (!res.ok) {
-        if (res.status === 401) await secureStorage.remove(REFRESH_TOKEN_KEY);
+        if (res.status === 401) await useSession.getState().discardRefreshToken(generation);
         return false;
       }
       const json = (await res.json()) as { tokens: unknown };
-      await useSession.getState().setTokens(AuthTokensSchema.parse(json.tokens));
-      return true;
+      return await useSession.getState().setTokens(AuthTokensSchema.parse(json.tokens), generation);
     } catch {
       return false;
     }
   })().finally(() => {
-    refreshing = null;
+    if (refreshing?.promise === promise) refreshing = null;
   });
-  return refreshing;
+  refreshing = { generation, promise };
+  return promise;
 }
 
 export async function api<S extends z.ZodType>(
   path: string,
   { method = "GET", body, schema, auth = true, headers = {} }: RequestOptions<S> = {},
 ): Promise<z.infer<S>> {
+  const generation = useSession.getState().generation;
+  const sameSession = () => !auth || useSession.getState().generation === generation;
+  const assertSession = () => {
+    if (!sameSession())
+      throw new ApiError(
+        "UNAUTHORIZED",
+        tr("Сессия изменилась. Откройте экран заново."),
+        false,
+        401,
+      );
+  };
   const run = async () => {
     const token = useSession.getState().accessToken;
     return send(path, {
@@ -122,11 +135,14 @@ export async function api<S extends z.ZodType>(
   };
 
   let res = await run();
+  assertSession();
   if (res.status === 401 && auth) {
     if (await refreshSession()) {
+      assertSession();
       res = await run();
+      assertSession();
     } else {
-      useSession.getState().expire();
+      if (sameSession()) useSession.getState().expire();
       throw await toApiError(res);
     }
   }
@@ -134,6 +150,7 @@ export async function api<S extends z.ZodType>(
   if (res.status === 204) return undefined as z.infer<S>;
 
   const json: unknown = await res.json();
+  assertSession();
   if (!schema) return json as z.infer<S>;
   const parsed = schema.safeParse(json);
   if (!parsed.success) {

@@ -57,17 +57,16 @@ export default function Book() {
     (m) => m.clinicId === clinic.id && m.role === "patient",
   );
   return (
-    <Screen header={header}>
-      <BookingWizard
-        clinic={clinic}
-        initialBranchId={branch?.id ?? null}
-        accent={accent}
-        hasCard={Boolean(hasCard)}
-        {...(query.data?.unavailableCount ? { refreshClinics: () => void query.refetch() } : {})}
-        loginPhoneMasked={phoneMasked}
-        canLinkCard={!(me.data?.demo && clinic.source === "mydoc")}
-        onMine={() => router.dismissTo("/appointments")}
-      />
-    </Screen>
+    <BookingWizard
+      header={header}
+      clinic={clinic}
+      initialBranchId={branch?.id ?? null}
+      accent={accent}
+      hasCard={Boolean(hasCard)}
+      {...(query.data?.unavailableCount ? { refreshClinics: () => void query.refetch() } : {})}
+      loginPhoneMasked={phoneMasked}
+      canLinkCard={!(me.data?.demo && clinic.source === "mydoc")}
+      onMine={() => router.dismissTo("/appointments")}
+    />
   );
 }

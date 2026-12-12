@@ -7,6 +7,7 @@ export type SessionStatus = "booting" | "signedOut" | "signedIn" | "expired";
 
 interface SessionState {
   status: SessionStatus;
+  generation: number;
   accessToken: string | null;
   me: Me | null;
   /** A person with two roles picks one right after login (ТЗ 2.3). */
@@ -17,7 +18,8 @@ interface SessionState {
   /** Active branch per clinic. */
   activeBranch: Record<string, number | null>;
   signIn(auth: AuthResponse): Promise<void>;
-  setTokens(tokens: AuthTokens): Promise<void>;
+  setTokens(tokens: AuthTokens, generation: number): Promise<boolean>;
+  discardRefreshToken(generation: number): Promise<void>;
   setMe(me: Me): void;
   /** App start: refresh succeeded and /v1/me loaded. */
   restore(me: Me): void;
@@ -28,8 +30,18 @@ interface SessionState {
   expire(): void;
 }
 
+let refreshWrites: Promise<unknown> = Promise.resolve();
+
+/** Token rotation, sign-in and sign-out share the same SecureStore key. */
+function queueRefreshWrite<T>(write: () => Promise<T>): Promise<T> {
+  const result = refreshWrites.then(write);
+  refreshWrites = result.catch(() => undefined);
+  return result;
+}
+
 export const useSession = create<SessionState>((set, get) => ({
   status: "booting",
+  generation: 0,
   accessToken: null,
   me: null,
   roleChosen: false,
@@ -37,18 +49,34 @@ export const useSession = create<SessionState>((set, get) => ({
   activeBranch: {},
 
   async signIn(auth) {
-    await secureStorage.set(REFRESH_TOKEN_KEY, auth.tokens.refreshToken);
+    const previous = get();
+    const write = queueRefreshWrite(() =>
+      secureStorage.set(REFRESH_TOKEN_KEY, auth.tokens.refreshToken),
+    );
     set({
       status: "signedIn",
+      generation: previous.generation + 1,
       accessToken: auth.tokens.accessToken,
       me: auth.me,
-      roleChosen: get().status === "signedIn" ? true : auth.me.roles.length < 2,
+      roleChosen: previous.status === "signedIn" ? true : auth.me.roles.length < 2,
+    });
+    await write;
+  },
+
+  setTokens(tokens, generation) {
+    return queueRefreshWrite(async () => {
+      if (get().generation !== generation) return false;
+      await secureStorage.set(REFRESH_TOKEN_KEY, tokens.refreshToken);
+      if (get().generation !== generation) return false;
+      set({ accessToken: tokens.accessToken });
+      return true;
     });
   },
 
-  async setTokens(tokens) {
-    await secureStorage.set(REFRESH_TOKEN_KEY, tokens.refreshToken);
-    set({ accessToken: tokens.accessToken });
+  discardRefreshToken(generation) {
+    return queueRefreshWrite(async () => {
+      if (get().generation === generation) await secureStorage.remove(REFRESH_TOKEN_KEY);
+    });
   },
 
   setMe(me) {
@@ -73,9 +101,13 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   async signOut() {
-    const cleanup = Promise.all([secureStorage.remove(REFRESH_TOKEN_KEY), clearVisitQuestions()]);
+    const cleanup = Promise.all([
+      queueRefreshWrite(() => secureStorage.remove(REFRESH_TOKEN_KEY)),
+      clearVisitQuestions(),
+    ]);
     set({
       status: "signedOut",
+      generation: get().generation + 1,
       accessToken: null,
       me: null,
       roleChosen: false,

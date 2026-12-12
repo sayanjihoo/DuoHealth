@@ -130,28 +130,29 @@ export default function BookingAssistant() {
 
   if (selection) {
     return (
-      <Screen topInset={false}>
-        <BookingWizard
-          clinic={selection.clinic}
-          selection={selection}
-          initialBranchId={selection.branch.id}
-          accent={accentOf(selection.clinic.id)}
-          hasCard={cardIn(selection.clinic.id)}
-          loginPhoneMasked={me?.phoneMasked ?? null}
-          canLinkCard={!(me?.demo && selection.clinic.source === "mydoc")}
-          onMine={() => router.dismissTo("/appointments")}
-          onSelectionUnavailable={(message) => {
-            setRetryNotice(message);
-            setUnavailable(selection);
-            setSelection(null);
-          }}
-        />
-        <Button
-          variant="quiet"
-          title={tr("Вернуться к подбору")}
-          onPress={() => setSelection(null)}
-        />
-      </Screen>
+      <BookingWizard
+        topInset={false}
+        clinic={selection.clinic}
+        selection={selection}
+        initialBranchId={selection.branch.id}
+        accent={accentOf(selection.clinic.id)}
+        hasCard={cardIn(selection.clinic.id)}
+        loginPhoneMasked={me?.phoneMasked ?? null}
+        canLinkCard={!(me?.demo && selection.clinic.source === "mydoc")}
+        onMine={() => router.dismissTo("/appointments")}
+        onSelectionUnavailable={(message) => {
+          setRetryNotice(message);
+          setUnavailable(selection);
+          setSelection(null);
+        }}
+        after={
+          <Button
+            variant="quiet"
+            title={tr("Вернуться к подбору")}
+            onPress={() => setSelection(null)}
+          />
+        }
+      />
     );
   }
 

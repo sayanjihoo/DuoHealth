@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import type { ClinicsQuery } from "@mydoc/shared";
@@ -39,7 +39,10 @@ export function ClinicRibbon({
   return (
     <>
       <Pressable
-        onPress={() => switchable && setOpen(true)}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
         disabled={!switchable}
         accessibilityRole="button"
         accessibilityLabel={`${title}. ${subtitle ?? ""}`}

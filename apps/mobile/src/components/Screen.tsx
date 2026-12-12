@@ -20,6 +20,7 @@ interface ScreenProps {
   footer?: ReactNode;
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   scrollEvents?: Pick<ScrollViewProps, "onContentSizeChange" | "onScroll" | "scrollEventThrottle">;
+  scrollKey?: string;
   scroll?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -33,6 +34,7 @@ export function Screen({
   footer,
   scrollRef,
   scrollEvents,
+  scrollKey,
   scroll = true,
   refreshing,
   onRefresh,
@@ -50,6 +52,7 @@ export function Screen({
       >
         {scroll ? (
           <ScrollView
+            key={scrollKey}
             ref={scrollRef}
             {...scrollEvents}
             style={styles.flex}

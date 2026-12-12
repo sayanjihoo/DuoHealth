@@ -44,38 +44,40 @@ export default function GuestBook() {
 
   return (
     <BookingScope.Provider value="guest">
-      <Screen>
-        <View style={styles.head}>
-          <AppText variant="title2" accessibilityRole="header">
-            {tr("Запись без аккаунта")}
-          </AppText>
-          <AppText variant="caption" tone="muted">
-            {tr("Выберите клинику. Если вы уже лечились в ней, запись добавится в вашу карточку.")}
-          </AppText>
-          {clinics.length > 1 ? (
-            <View style={styles.chips}>
-              {clinics.map((c) => (
-                <Chip
-                  key={c.id}
-                  label={c.source === "mock" ? tr("{{name}} · демо", { name: c.name }) : c.name}
-                  selected={c.id === clinic.id}
-                  onPress={() => setClinicId(c.id)}
-                />
-              ))}
-            </View>
-          ) : null}
-        </View>
-        <BookingWizard
-          clinic={clinic}
-          initialBranchId={null}
-          accent={clinicAccent(clinic.id, order)}
-          hasCard={false}
-          {...(query.data?.unavailableCount ? { refreshClinics: () => void query.refetch() } : {})}
-          loginPhoneMasked={null}
-          mineTitle={tr("Войти в приложение")}
-          onMine={() => router.replace("/patient-login")}
-        />
-      </Screen>
+      <BookingWizard
+        intro={
+          <View style={styles.head}>
+            <AppText variant="title2" accessibilityRole="header">
+              {tr("Запись без аккаунта")}
+            </AppText>
+            <AppText variant="caption" tone="muted">
+              {tr(
+                "Выберите клинику. Если вы уже лечились в ней, запись добавится в вашу карточку.",
+              )}
+            </AppText>
+            {clinics.length > 1 ? (
+              <View style={styles.chips}>
+                {clinics.map((c) => (
+                  <Chip
+                    key={c.id}
+                    label={c.source === "mock" ? tr("{{name}} · демо", { name: c.name }) : c.name}
+                    selected={c.id === clinic.id}
+                    onPress={() => setClinicId(c.id)}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        }
+        clinic={clinic}
+        initialBranchId={null}
+        accent={clinicAccent(clinic.id, order)}
+        hasCard={false}
+        {...(query.data?.unavailableCount ? { refreshClinics: () => void query.refetch() } : {})}
+        loginPhoneMasked={null}
+        mineTitle={tr("Войти в приложение")}
+        onMine={() => router.replace("/patient-login")}
+      />
     </BookingScope.Provider>
   );
 }
