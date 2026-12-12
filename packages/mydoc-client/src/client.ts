@@ -23,6 +23,7 @@ export interface MyDocClientOptions {
   timeoutMs?: number;
   fetch?: typeof fetch;
   logger?: MyDocLogger;
+  onFailure?: (kind: MyDocError["kind"], httpStatus: number | null) => void;
   /** Backoff before retry n (1-based), ms. */
   retryDelayMs?: (attempt: number) => number;
 }
@@ -104,8 +105,9 @@ export class MyDocClient {
       try {
         return await this.scheduleOnce<D>(method, path, query, body, priority);
       } catch (error) {
-        if (!(error instanceof MyDocError) || !error.transient || attempt >= maxRetries)
-          throw error;
+        if (!(error instanceof MyDocError)) throw error;
+        this.options.onFailure?.(error.kind, error.httpStatus);
+        if (!error.transient || attempt >= maxRetries) throw error;
         attempt += 1;
         this.options.logger?.warn(
           {

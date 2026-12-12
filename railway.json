@@ -6,7 +6,7 @@
   },
   "deploy": {
     "startCommand": "node --import tsx src/demo-server.ts",
-    "healthcheckPath": "/health",
+    "healthcheckPath": "/ready",
     "healthcheckTimeout": 300,
     "numReplicas": 1,
     "sleepApplication": false,

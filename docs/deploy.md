@@ -79,7 +79,7 @@
 Railway может распознать монорепозиторий и предложить несколько сервисов (`@mydoc/mobile`,
 `@mydoc/gateway`). Нужен **один**: лишние удалить (карточка → **Settings** → внизу **Delete
 Service**), у оставшегося в **Settings** очистить **Root Directory**, **Custom Build Command** и
-**Watch Paths**. Сборку, команду запуска, `/health` и одну реплику задаёт `railway.json` в корне.
+**Watch Paths**. Сборку, команду запуска, `/ready` и одну реплику задаёт `railway.json` в корне.
 
 ### 3. Ветка
 В существующем сервисе шлюза открыть **Settings** → **Source** → **Branch** и выбрать
@@ -137,7 +137,7 @@ Service**), у оставшегося в **Settings** очистить **Root Di
 3. **Variables** → **New Variable**: `PUBLIC_URL` = этот адрес **без `/` в конце** → **Deploy**.
 
 ### 6. Настройки сервиса
-- **Settings** → **Deploy** → **Healthcheck Path**: `/health` (Railway переключит трафик, только
+- **Settings** → **Deploy** → **Healthcheck Path**: `/ready` (Railway переключит трафик, только
   когда новая версия ответит).
 - Реплик — **1** (**Settings** → **Deploy** → Replicas): мок «Демо-МИС», кэш и лимитер запросов к
   MyDoc живут в процессе, две копии разойдутся даже с общей базой.
@@ -149,7 +149,8 @@ Service**), у оставшегося в **Settings** очистить **Root Di
 
 | Открыть | Ожидаем |
 | --- | --- |
-| `https://<адрес>/health` | `{"status":"ok",...}` |
+| `https://<адрес>/health` | `{"status":"ok",...}`, живость и ревизия |
+| `https://<адрес>/ready` | `{"status":"ready"}`, доступ к БД и версии схемы |
 | `https://<адрес>/` | приложение; вход `+7 700 000 00 01` / `demo1234` |
 | `https://<адрес>/` → «Записаться без аккаунта» | мастер записи |
 | `https://<адрес>/docs` | Swagger API |
@@ -278,3 +279,5 @@ cd ../gateway && WEB_DIST_DIR=../../.web-dist PUBLIC_URL=http://localhost:8080 p
 Страница и PDF лежат в `docs/demo/`. Демо-образ отдаёт страницу по адресу `/jury/`, PDF по `/jury/presentation.pdf`. Обновляйте сведения о проверке на устройствах по фактическим результатам.
 При публикации в GitHub Pages укажите ветку с актуальными материалами и папку `/docs`.
 Адрес страницы после включения Pages — `https://sayanjihoo.github.io/DuoHealth/demo/`.
+
+[Миграция, резервирование и мониторинг пилота](pilot-operations.md).

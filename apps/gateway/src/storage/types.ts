@@ -196,6 +196,7 @@ export type PushPreferences = Partial<Record<NotificationEvent, boolean>>;
 
 export interface Storage {
   readonly kind: "memory" | "postgres";
+  ready(): Promise<boolean>;
   clinics: {
     list(): Promise<ClinicRecord[]>;
     get(id: string): Promise<ClinicRecord | null>;

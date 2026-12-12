@@ -22,7 +22,7 @@ USER node
 FROM base AS gateway
 WORKDIR /app/apps/gateway
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:8080/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:8080/ready || exit 1
 CMD ["node", "--import", "tsx", "src/server.ts"]
 
 FROM base AS mock
@@ -93,5 +93,5 @@ WORKDIR /app/apps/gateway
 ENV WEB_DIST_DIR=/app/web EXPO_GO_IOS_DIR=/app/expo-go-ios JURY_DIST_DIR=/app/jury AUTH_PROVIDER=demo DEMO_SEED_CLINICS=true
 ENV LAB_PREVIEW_BINARY=/opt/lab-preview/llama-server LAB_PREVIEW_WEIGHTS=/opt/lab-preview/compact.gguf LAB_PREVIEW_COMPACT=1
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:${PORT:-8080}/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:${PORT:-8080}/ready || exit 1
 CMD ["node", "--import", "tsx", "src/demo-server.ts"]

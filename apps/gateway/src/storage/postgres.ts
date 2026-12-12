@@ -224,6 +224,8 @@ export async function migrate(pool: pg.Pool): Promise<number[]> {
   const applied: number[] = [];
   try {
     await client.query("begin");
+    await client.query("set local lock_timeout = '10s'");
+    await client.query("set local statement_timeout = '60s'");
     await client.query("select pg_advisory_xact_lock(724519001)");
     await client.query(
       "create table if not exists schema_migrations (version integer primary key, applied_at timestamptz not null default now())",
@@ -421,6 +423,7 @@ export interface PostgresOptions {
   /** Tests: a schema of their own (created if missing), so runs never see each other's rows. */
   schema?: string;
   max?: number;
+  migrateOnStart?: boolean;
   /** Tries to reach the server on startup: a fresh container may start before the database. */
   connectAttempts?: number;
 }
@@ -459,14 +462,25 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
     connectionString: options.connectionString,
     max: options.max ?? 5,
     idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 2_500,
     ...(options.schema ? { options: `-c search_path=${options.schema}` } : {}),
   });
+  const schemaIsCurrent = async () => {
+    const query = { text: "select version from schema_migrations", query_timeout: 1_500 };
+    const result = await pool.query<{ version: number }>(query);
+    const applied = new Set(result.rows.map((row) => row.version));
+    return MIGRATIONS.every(({ version }) => applied.has(version));
+  };
   // An idle client losing its connection must not crash the process; the next query reconnects.
   pool.on("error", () => undefined);
   try {
     await withConnectRetry(options.connectAttempts ?? 8, async () => {
-      if (options.schema) await pool.query(`create schema if not exists ${options.schema}`);
-      await migrate(pool);
+      if (options.migrateOnStart !== false) {
+        if (options.schema) await pool.query(`create schema if not exists ${options.schema}`);
+        await migrate(pool);
+      } else if (!(await schemaIsCurrent())) {
+        throw new Error("Database schema requires migration");
+      }
     });
   } catch (error) {
     await pool.end().catch(() => undefined);
@@ -483,6 +497,7 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
 
   return {
     kind: "postgres",
+    ready: () => schemaIsCurrent().catch(() => false),
     pool,
     close: () => pool.end(),
 

@@ -56,6 +56,7 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
 
   return {
     kind: "memory",
+    ready: async () => true,
     clinics: {
       list: async () => [...clinics.values()].sort((a, b) => a.name.localeCompare(b.name, "ru")),
       get: async (id) => clinics.get(id) ?? null,

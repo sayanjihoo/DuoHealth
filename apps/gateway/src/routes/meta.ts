@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { fullCapabilities } from "../clinics/registry";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -29,6 +30,25 @@ export function registerMetaRoutes(app: FastifyInstance, deps: GatewayDeps): voi
         authProvider: deps.config.authProvider,
         storage: deps.storage.kind,
       };
+    },
+  );
+
+  r.get(
+    "/ready",
+    {
+      schema: {
+        tags: ["meta"],
+        summary: "Готовность шлюза и схемы хранилища",
+        response: {
+          200: z.object({ status: z.literal("ready") }),
+          503: z.object({ status: z.literal("unavailable") }),
+        },
+      },
+    },
+    async (_req, reply) => {
+      reply.header("cache-control", "no-store");
+      if (!(await deps.storage.ready())) return reply.code(503).send({ status: "unavailable" });
+      return reply.code(200).send({ status: "ready" });
     },
   );
 

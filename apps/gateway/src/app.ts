@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { LogController, type FastifyInstance } from "fastify";
 import {
   jsonSchemaTransform,
   serializerCompiler,
@@ -18,6 +19,7 @@ import { seedDemoAccounts, seedDemoClinics } from "./demo/seed";
 import { onboardClinic } from "./clinics/onboarding";
 import type { GatewayDeps } from "./http/context";
 import { registerErrorHandling } from "./http/errors";
+import { registerOperations } from "./http/operations";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerAssistantRoutes } from "./routes/assistant";
 import type { AssistantModelConfig } from "./assistant/model";
@@ -71,7 +73,10 @@ const REDACT = [
 export async function createStorage(config: GatewayConfig): Promise<Storage> {
   if (config.storage === "postgres") {
     if (!config.databaseUrl) throw new Error("DATABASE_URL is required when STORAGE=postgres");
-    return createPostgresStorage({ connectionString: config.databaseUrl });
+    return createPostgresStorage({
+      connectionString: config.databaseUrl,
+      migrateOnStart: config.databaseMigrate,
+    });
   }
   return createMemoryStorage({ clinicsFile: config.clinicsFile });
 }
@@ -86,6 +91,9 @@ export async function buildGateway(
         ? false
         : { level: config.logLevel, redact: { paths: REDACT, censor: "[redacted]" } },
     trustProxy: true,
+    logController: new LogController({ disableRequestLogging: true }),
+    requestIdHeader: false,
+    genReqId: () => randomUUID(),
     bodyLimit: 256 * 1024,
   });
   app.setValidatorCompiler(validatorCompiler);
@@ -98,12 +106,14 @@ export async function buildGateway(
     const closable = storage as { close(): Promise<void> };
     app.addHook("onClose", async () => closable.close());
   }
+  const operations = registerOperations(app, config, options.now ?? Date.now);
   const registry = new ClinicRegistry({
     accountSource: config.authProvider === "demo" ? "mock" : "mydoc",
     storage,
     tokenKey: config.clinicTokenKey,
     minTimeMs: config.mydocMinTimeMs,
     timeoutMs: config.mydocTimeoutMs,
+    onFailure: operations.recordMyDocFailure,
     ...(options.mydocFetch ? { fetch: options.mydocFetch } : {}),
     logger: { debug: (o, m) => app.log.debug(o, m), warn: (o, m) => app.log.warn(o, m) },
   });
@@ -185,7 +195,7 @@ export async function buildGateway(
   registerMetaRoutes(app, deps);
   registerWaitlistStats(app, deps);
   registerAuthRoutes(app, deps);
-  registerAdminRoutes(app, deps, options.mydocFetch);
+  registerAdminRoutes(app, deps, operations, options.mydocFetch);
   registerPublicRoutes(app, deps);
 
   // Everything below requires a valid session.

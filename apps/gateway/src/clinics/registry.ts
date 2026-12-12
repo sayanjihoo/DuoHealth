@@ -4,6 +4,7 @@ import {
   PRIORITY,
   type MyDocBranch,
   type MyDocLogger,
+  type MyDocClientOptions,
 } from "@mydoc/mydoc-client";
 import {
   AppError,
@@ -33,6 +34,7 @@ export interface RegistryOptions {
   timeoutMs: number;
   fetch?: typeof fetch;
   logger?: MyDocLogger;
+  onFailure?: NonNullable<MyDocClientOptions["onFailure"]>;
 }
 
 /**
@@ -81,6 +83,7 @@ export class ClinicRegistry {
       timeoutMs: this.options.timeoutMs,
       ...(this.options.fetch ? { fetch: this.options.fetch } : {}),
       ...(this.options.logger ? { logger: this.options.logger } : {}),
+      ...(this.options.onFailure ? { onFailure: this.options.onFailure } : {}),
     });
     this.clients.set(id, { client, limiter });
     return client;

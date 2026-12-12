@@ -53,6 +53,12 @@ const EnvSchema = z.object({
 
   STORAGE: z.enum(["memory", "postgres"]).default("memory"),
   DATABASE_URL: z.string().optional(),
+  DATABASE_MIGRATE: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  BACKUP_RECEIPT_PATH: z.string().min(1).optional(),
+  BACKUP_MAX_AGE_HOURS: z.coerce.number().int().positive().default(26),
   /** JSON file with clinics added by `pnpm clinic:add` (used with STORAGE=memory). */
   CLINICS_FILE: z.string().optional(),
 
@@ -98,6 +104,9 @@ export interface GatewayConfig {
   push: { provider: Env["PUSH_PROVIDER"]; expoAccessToken: string | undefined };
   storage: Env["STORAGE"];
   databaseUrl: string | undefined;
+  databaseMigrate: boolean;
+  backupReceiptPath: Env["BACKUP_RECEIPT_PATH"];
+  backupMaxAgeHours: number;
   clinicsFile: string | undefined;
   demoSeedClinics: boolean;
   /** Live clinics from MYDOC_CLINIC_<ID>_* variables, registered at startup. */
@@ -164,6 +173,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     push: { provider: env.PUSH_PROVIDER, expoAccessToken: env.EXPO_ACCESS_TOKEN || undefined },
     storage: env.STORAGE,
     databaseUrl: env.DATABASE_URL,
+    databaseMigrate: env.DATABASE_MIGRATE,
+    backupReceiptPath: env.BACKUP_RECEIPT_PATH,
+    backupMaxAgeHours: env.BACKUP_MAX_AGE_HOURS,
     clinicsFile: env.CLINICS_FILE,
     demoSeedClinics: env.DEMO_SEED_CLINICS,
     envClinics: clinicsFromEnv(source),

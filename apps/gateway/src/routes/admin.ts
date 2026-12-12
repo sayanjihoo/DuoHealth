@@ -5,6 +5,7 @@ import { AppError, ClinicSchema, ClinicSourceSchema, WaitlistStatsSchema } from 
 import { ADMIN_CSP, ADMIN_HTML, ADMIN_JS } from "../admin/page";
 import { NewClinicSchema, onboardClinic } from "../clinics/onboarding";
 import { safeEqual } from "../lib/crypto";
+import type { registerOperations } from "../http/operations";
 import { audit, type GatewayDeps } from "../http/context";
 import { waitlistReport } from "../waitlist/service";
 
@@ -28,6 +29,7 @@ const AdminClinicSchema = z.object({
 export function registerAdminRoutes(
   app: FastifyInstance,
   deps: GatewayDeps,
+  operations: ReturnType<typeof registerOperations>,
   fetchImpl?: typeof fetch,
 ): void {
   const requireAdmin = (req: FastifyRequest) => {
@@ -37,6 +39,16 @@ export function registerAdminRoutes(
     if (typeof given !== "string" || !safeEqual(given, key)) throw new AppError("FORBIDDEN");
   };
   const typed = app.withTypeProvider<ZodTypeProvider>();
+
+  app.get(
+    "/v1/admin/operations",
+    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      requireAdmin(req);
+      reply.header("cache-control", "no-store");
+      return operations.snapshot();
+    },
+  );
 
   typed.get(
     "/v1/admin/clinics",
