@@ -30,8 +30,11 @@ const base = loadConfig({
   ...process.env,
   DEPLOYMENT_PROFILE: process.env.DEPLOYMENT_PROFILE ?? "demo",
 });
-if (!["demo", "development", "test"].includes(base.profile)) {
-  throw new Error("The demo entrypoint cannot use a live deployment profile");
+if (
+  !["demo", "development", "test"].includes(base.profile) ||
+  (base.env === "production" && base.profile !== "demo")
+) {
+  throw new Error("The deployed demo entrypoint requires the demo profile");
 }
 const publicUrl = (process.env.PUBLIC_URL ?? `http://localhost:${base.port}`).replace(/\/+$/, "");
 const webDir = process.env.WEB_DIST_DIR ? resolve(process.env.WEB_DIST_DIR) : null;
