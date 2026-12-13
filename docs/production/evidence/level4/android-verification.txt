@@ -1,0 +1,14 @@
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+package: name='kz.duotech.mydoc.staging' versionCode='1' versionName='0.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+jar verified.
+This jar contains entries whose signer certificate is self-signed.
+This JAR file contains internal inconsistencies that may result in different contents when reading via JarFile and JarInputStream:
+No errors detected in compressed data of /dev/shm/duo-level4-native.3MHI53Ma/repo/apps/mobile/android/app/build/outputs/bundle/release/app-release.aab.
+Both bundles contain the staging URL and timeline view.
+e37f74fee97d4663f053fcd7e6dbbfef29b0c1df3b45236876402fbeac346b01  DuoHealth-Level4-Staging-arm64.apk
+b2e16e36d4ef33286a9bf7fc73fbf64854aa8f476375f7093a386576c5bc3ad5  DuoHealth-Level4-Staging-arm64.aab
+Bundletool 1.18.3 validate: PASS

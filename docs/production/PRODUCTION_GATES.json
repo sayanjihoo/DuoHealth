@@ -46,6 +46,7 @@
     "restored_database_browser": "PASS",
     "gateway_benchmark_30_per_variant": "PASS",
     "browser_render_benchmark_30_per_variant": "PASS",
-    "android_local_apk_aab": "IN_PROGRESS"
+    "android_local_apk_aab": "PASS",
+    "android_production_signing": "BLOCKED"
   }
 }

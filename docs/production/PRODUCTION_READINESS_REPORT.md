@@ -80,7 +80,7 @@ MD и MD‑2 снова ответили на чтение каталога. Д�
 
 ### Сборки и выпуск
 
-На `eca1ac3` Expo подготовил отдельный Android-проект `kz.duotech.mydoc.staging`. Локальная сборка APK и AAB для ARM64 выполняется с тестовой подписью и адресом `https://staging.example.test`. Подтверждение итоговых пакетов требует завершения Gradle и проверки подписи. Подключённых Android-устройств нет.
+Из чистого дерева `eca1ac3` собраны APK и AAB для ARM64 со стандартной минификацией R8 и идентификатором `kz.duotech.mydoc.staging`. Проверены подпись APK v2, JAR-подпись AAB, контрольные суммы и наличие staging URL и маршрута timeline в пакетах. Bundletool 1.18.3 подтвердил структуру AAB. Jarsigner отметил самоподписанный ключ и расхождение между JarFile и потоковым чтением. Приёмка Google Play вне объёма проверки. Сборки используют тестовый ключ Android и адрес `https://staging.example.test`. Для клинической проверки требуется пересобрать с утверждённым HTTPS-адресом и подписью владельца. Подключённых Android-устройств нет. [Проверка пакетов](evidence/level4/android-verification.txt) · [SHA-256](evidence/level4/android-artifacts.sha256)
 
 Конфигурация `staging-testflight` собирает iOS с идентификатором `kz.duotech.mydoc.staging` для распространения через TestFlight. Expo экспортировал JS по staging-профилю. Для подписанной сборки владелец должен связать приложение с проектом EAS, задать утверждённый HTTPS-адрес staging, создать запись приложения в App Store Connect и предоставить права на сертификаты, provisioning и загрузку. Команды после подключения проекта — `eas build --platform ios --profile staging-testflight`, затем `eas submit --platform ios --profile staging-testflight`. На рабочей машине нет Xcode и доступных учётных данных владельца.
 
