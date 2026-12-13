@@ -1,7 +1,7 @@
-name: Build Android App Bundle for the verified jury release
+name: Build the ARM Universal APK from contest source
 on:
   push:
-    branches: [codex/build-jury-aab-010]
+    branches: [codex/build-jury-arm-compat]
     paths: [.github/workflows/build-jury-aab-010.yml]
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$DUOHEALTH_SOURCE_REVISION"
           pnpm install --frozen-lockfile
           sdkmanager --channel=3 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
-      - name: Compile the Android App Bundle
+      - name: Compile the ARM Universal APK
         working-directory: apps/mobile
         run: |
           pnpm exec expo prebuild --platform android --no-install
@@ -51,13 +51,13 @@ jobs:
           gradle.write_text(text[:release] + text[release:].replace(target, 'signingConfig null', 1))
           PYTHON
           chmod +x gradlew
-          ./gradlew :app:bundleRelease --no-daemon --max-workers=3 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86,x86_64
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=3 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Pexpo.useLegacyPackaging=true
           mkdir -p "$RUNNER_TEMP/aab"
-          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/aab/DuoHealth-Android-jury-from-source-unsigned.aab"
-          chmod 0644 "$RUNNER_TEMP/aab/DuoHealth-Android-jury-from-source-unsigned.aab"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aab/DuoHealth-Android-jury-arm-universal-unsigned.apk"
+          chmod 0644 "$RUNNER_TEMP/aab/DuoHealth-Android-jury-arm-universal-unsigned.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: jury-aab-c9dcb12-from-source-unsigned
-          path: ${{ runner.temp }}/aab/DuoHealth-Android-jury-from-source-unsigned.aab
+          name: jury-arm-universal-c9dcb12-unsigned
+          path: ${{ runner.temp }}/aab/DuoHealth-Android-jury-arm-universal-unsigned.apk
           if-no-files-found: error
           retention-days: 3
