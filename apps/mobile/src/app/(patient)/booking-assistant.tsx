@@ -15,6 +15,13 @@ import {
   normalizeCatalogText,
   parseBookingRequest,
   todayInMyDoc,
+  NAVIGATION_TOOLS,
+  INFINITY_REQUEST_LIMIT,
+  readAssistantCommand,
+  resolveAssistantFilters,
+  withinAssistantBudget,
+  type AssistantCommand,
+  type CatalogTool,
   type BookingExampleId,
   type BookingFilters,
   type BookingQuestion,
@@ -26,13 +33,20 @@ import { AppText } from "@/components/AppText";
 import { BookingWizard, type BookingSelection } from "@/components/BookingWizard";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import {
+  InfinityAction,
+  InfinityHistory,
+  InfinityIntro,
+  type AssistantTurn,
+} from "@/components/InfinityAssistant";
 import { Card, Notice, StatusChip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { WaitlistJoin } from "@/components/WaitlistJoin";
 import { N_, tr } from "@/i18n/tr";
+import { setLanguage } from "@/i18n/language";
 import { api } from "@/lib/api";
-import { formatDay } from "@/lib/format";
+import { formatDay, formatMoney, formatPriceRange } from "@/lib/format";
 import { awaitingData } from "@/lib/queryState";
 import { formatWaitlistConditions } from "@/lib/waitlist";
 import { useSession } from "@/state/session";
@@ -47,13 +61,27 @@ const DAY_BUDGET = 3;
 
 type Place = { clinic: Clinic; branch: Branch };
 type Choice = BookingSelection & { clinic: Clinic };
-type Search = { filters: BookingFilters; places: Place[]; mode: "local" | "model" };
+type Search = {
+  filters: BookingFilters;
+  places: Place[];
+  mode: "local" | "model";
+  tool?: CatalogTool;
+  maxPrice?: number;
+};
 
 export default function BookingAssistant() {
   const router = useRouter();
   const { i18n } = useTranslation();
   const { clinics, clinic, branch, query, accentOf } = useActiveClinic("booking");
   const me = useSession((session) => session.me);
+  const generation = useSession((session) => session.generation);
+  const infinity =
+    process.env.EXPO_PUBLIC_INFINITY_PREVIEW === "1" && me?.demo && me.activeRole === "patient";
+  const [command, setCommand] = useState<AssistantCommand | null>(null);
+  const [history, setHistory] = useState<{ generation: number; turns: AssistantTurn[] }>({
+    generation,
+    turns: [],
+  });
   const [text, setText] = useState("");
   const [search, setSearch] = useState<Search | null>(null);
   const [revision, setRevision] = useState(0);
@@ -102,8 +130,29 @@ export default function BookingAssistant() {
   });
 
   const submit = () => {
-    const location = resolveBookingPlaces(text, clinics, clinic?.id, branch?.id);
-    const filters = parseBookingRequest(text, location.names);
+    const request = infinity ? readAssistantCommand(text) : null;
+    setCommand(request?.kind !== "catalog" ? request : null);
+    if (request && request.kind !== "unsupported" && request.kind !== "clarify") {
+      setHistory((prior) => ({
+        generation,
+        turns: [...(prior.generation === generation ? prior.turns : []), { request: text.trim(), command: request }].slice(-4),
+      }));
+    }
+    if (request?.kind === "clarify") {
+      setQuestion(request.question);
+      return;
+    }
+    if (request && request.kind !== "catalog") {
+      setQuestion(null);
+      setSearch(null);
+      if (request.kind === "language") void setLanguage(request.language).catch(() => setCommand({ kind: "unsupported" }));
+      return;
+    }
+    const catalog = infinity ? clinics.filter((item) => item.source === "mock") : clinics;
+    const location = resolveBookingPlaces(request?.query ?? text, catalog, clinic?.id, branch?.id);
+    const filters = request
+      ? resolveAssistantFilters(request, location.names)
+      : parseBookingRequest(text, location.names);
     if (typeof filters === "string") {
       setQuestion(filters);
       return;
@@ -115,12 +164,23 @@ export default function BookingAssistant() {
     setQuestion(null);
     setRetryNotice(undefined);
     setUnavailable(undefined);
-    start({ filters, places: location.places, mode: "local" });
+    const places =
+      request?.tool === "search_clinics"
+        ? catalog.flatMap((item) => item.branches.map((site) => ({ clinic: item, branch: site })))
+        : location.places;
+    start({
+      filters,
+      places,
+      mode: "local",
+      ...(request ? { tool: request.tool } : {}),
+      ...(request?.maxPrice !== undefined ? { maxPrice: request.maxPrice } : {}),
+    });
   };
   const cardIn = (id: string) =>
     Boolean(me?.memberships.some((m) => m.clinicId === id && m.role === "patient"));
   const clear = () => {
     demo.reset();
+    setCommand(null);
     setSelection(null);
     setSearch(null);
     setQuestion(null);
@@ -158,12 +218,20 @@ export default function BookingAssistant() {
 
   return (
     <Screen topInset={false}>
+      {infinity ? (
+        <InfinityIntro
+          onPrompt={(prompt) => {
+            clear();
+            setText(prompt);
+          }}
+        />
+      ) : null}
       <Card>
         <Field
           label={tr("К кому и когда хотите записаться?")}
           placeholder={tr("Кардиолог завтра после 15:00, филиал Центр")}
           autoComplete="off"
-          maxLength={180}
+          maxLength={INFINITY_REQUEST_LIMIT}
           value={text}
           editable={!demo.isPending}
           onChangeText={(value) => {
@@ -171,15 +239,18 @@ export default function BookingAssistant() {
             clear();
           }}
           onSubmitEditing={() => {
-            if (text.trim() && clinics.length) submit();
+            if (text.trim() && (infinity || clinics.length)) submit();
           }}
         />
         <Button
           title={tr("Найти свободное время")}
-          disabled={!text.trim() || !clinics.length || demo.isPending}
+          disabled={!text.trim() || (!infinity && !clinics.length) || demo.isPending}
           onPress={submit}
         />
       </Card>
+      {infinity && command ? (
+        <InfinityAction command={command} onNavigate={(tool) => router.push(NAVIGATION_TOOLS[tool])} />
+      ) : null}
       {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {question ? (
@@ -236,6 +307,9 @@ export default function BookingAssistant() {
           ))}
         </View>
       )}
+      {infinity && history.generation === generation ? (
+        <InfinityHistory turns={history.turns} onClear={() => setHistory({ generation, turns: [] })} />
+      ) : null}
       <Button variant="quiet" title={tr("Обычная запись")} onPress={() => router.push("/book")} />
     </Screen>
   );
@@ -252,7 +326,11 @@ function SearchResults({
   hasCard: (id: string) => boolean;
   onPick: (selection: Choice) => void;
 }) {
-  const { filters, places } = search;
+  const { filters, places, tool, maxPrice } = search;
+  const enhanced = tool !== undefined;
+  const [browsing, setBrowsing] = useState(
+    tool === "search_clinics" || tool === "search_services" || tool === "get_service_price",
+  );
   const waitingRange = assistantWaitingRange(filters);
   const [pickedPlace, setPickedPlace] = useState<Place | undefined>(unavailable);
   const [serviceId, setServiceId] = useState(unavailable?.service.id);
@@ -261,20 +339,23 @@ function SearchResults({
   const services = useBookingServices(place?.clinic.id ?? null, place?.branch.id ?? null);
   const all = services.data?.services ?? [];
   const matches = all.filter((item) =>
-    filters.serviceTerms.every((term) => normalizeCatalogText(item.name).includes(term)),
+    filters.serviceTerms.every((term) => normalizeCatalogText(item.name).includes(term)) &&
+    withinAssistantBudget(item.minCost, maxPrice),
   );
   const service =
     matches.find((item) => item.id === serviceId) ??
-    (matches.length === 1 && filters.serviceTerms.length ? matches[0] : undefined);
+    (!browsing && matches.length === 1 && filters.serviceTerms.length ? matches[0] : undefined);
   const doctors = useBookingDoctors(
     place?.clinic.id ?? null,
     place?.branch.id ?? null,
-    service ? [service.id] : [],
+    service && !browsing ? [service.id] : [],
   );
-  const foundDoctors = doctors.data?.doctors ?? [];
+  const foundDoctors = (doctors.data?.doctors ?? []).filter((item) =>
+    withinAssistantBudget(item.cost, maxPrice),
+  );
   const doctor =
     foundDoctors.find((item) => item.id === doctorId) ??
-    (foundDoctors.length === 1 ? foundDoctors[0] : undefined);
+    (foundDoctors.length === 1 && tool !== "search_doctors" ? foundDoctors[0] : undefined);
   const user = useSession((session) => session.me?.userId);
   const params = {
     clinicId: place?.clinic.id ?? null,
@@ -311,7 +392,7 @@ function SearchResults({
         .sort((a, b) => a.day.localeCompare(b.day) || a.time.localeCompare(b.time))
         .slice(0, 4);
     },
-    enabled: Boolean(place && service && doctor),
+    enabled: Boolean(place && service && doctor && !browsing),
     retry: false,
     staleTime: 0,
   });
@@ -329,7 +410,9 @@ function SearchResults({
   return (
     <View style={styles.group}>
       <StatusChip
-        label={search.mode === "model" ? tr("Демо · обработано ИИ") : tr("Локальный подбор")}
+        label={enhanced
+          ? tr("Локальные правила · демо")
+          : search.mode === "model" ? tr("Демо · обработано ИИ") : tr("Локальный подбор")}
         tone="info"
       />
       {place ? (
@@ -338,7 +421,9 @@ function SearchResults({
         </AppText>
       ) : places.length ? (
         <>
-          <AppText variant="title3">{tr("Какой филиал проверить?")}</AppText>
+          <AppText variant="title3">
+            {enhanced ? tr("Выберите клинику и филиал") : tr("Какой филиал проверить?")}
+          </AppText>
           {places.map((item) => (
             <Button
               key={`${item.clinic.id}:${item.branch.id}`}
@@ -367,22 +452,34 @@ function SearchResults({
       (doctor && (awaitingData(slots) || slots.isFetching)) ? (
         <LoadingState />
       ) : null}
-      {place && services.isSuccess && !service ? (
+      {place && services.isSuccess && (!service || browsing) ? (
         <>
           <AppText variant="title3">
-            {matches.length ? tr("Какую услугу проверить?") : tr("Уточните название услуги.")}
+            {matches.length
+              ? tr("Какую услугу проверить?")
+              : enhanced
+                ? tr("Среди найденных услуг нет подходящей. Проверьте название или ограничение по стоимости.")
+                : tr("Уточните название услуги.")}
           </AppText>
           {matches.map((item) => (
             <Button
               key={item.id}
               variant="secondary"
               title={item.name}
-              onPress={() => setServiceId(item.id)}
+              hint={enhanced
+                ? item.minCost > 0 || item.maxCost > 0
+                  ? formatPriceRange(item.minCost, item.maxCost)
+                  : tr("Стоимость уточняйте в клинике")
+                : undefined}
+              onPress={() => {
+                setServiceId(item.id);
+                setBrowsing(false);
+              }}
             />
           ))}
         </>
       ) : null}
-      {service && doctors.isSuccess && !doctor ? (
+      {service && doctors.isSuccess && !doctor && !browsing ? (
         <>
           <AppText variant="title3">
             {foundDoctors.length
@@ -394,13 +491,15 @@ function SearchResults({
               key={item.id}
               variant="secondary"
               title={item.name}
-              hint={item.position ?? undefined}
+              hint={enhanced && item.cost > 0
+                ? [item.position, formatMoney(item.cost)].filter(Boolean).join(" · ")
+                : item.position ?? undefined}
               onPress={() => setDoctorId(item.id)}
             />
           ))}
         </>
       ) : null}
-      {place && service && doctor && slots.isSuccess && !slots.isFetching && !error ? (
+      {place && service && doctor && !browsing && slots.isSuccess && !slots.isFetching && !error ? (
         <>
           <AppText variant="bodyStrong">
             {service.name} · {doctor.name}
@@ -410,6 +509,11 @@ function SearchResults({
               <AppText variant="caption" tone="muted">
                 {formatWaitlistConditions(filters.from, filters.to, filters)}
               </AppText>
+              {enhanced ? (
+                <AppText variant="caption" tone="muted">
+                  {tr("Филиал и время будут проверены при подтверждении.")}
+                </AppText>
+              ) : null}
               {options.map(({ day, time }) => (
                 <Button
                   key={`${day}:${time}`}
@@ -434,6 +538,11 @@ function SearchResults({
                 title={tr("Среди проверенных дат нет подходящего времени")}
                 body={tr("Можно изменить запрос или посмотреть другие даты в обычной записи.")}
               />
+              {enhanced ? (
+                <AppText variant="caption" tone="muted">
+                  {tr("Окно остаётся доступным другим пациентам до подтверждения. Срок предложения виден во входящих.")}
+                </AppText>
+              ) : null}
               {hasCard(place.clinic.id) && waitingRange ? (
                 <WaitlistJoin
                   clinicId={place.clinic.id}
