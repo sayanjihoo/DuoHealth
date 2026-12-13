@@ -648,10 +648,7 @@ function ConfirmStep(props: {
             label={tr("Врач")}
             value={`${doctor.name}${doctor.position ? `, ${doctor.position}` : ""}`}
           />
-          <InfoRow
-            label={tr("Услуга")}
-            value={`${service.name}, ${formatDuration(service.durationMin)}`}
-          />
+          <InfoRow label={tr("Услуга")} value={service.name} />
           <InfoRow label={tr("Клиника")} value={props.clinicName} />
           <InfoRow
             label={tr("Филиал")}
