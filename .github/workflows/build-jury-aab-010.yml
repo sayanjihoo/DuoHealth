@@ -28,6 +28,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install the locked workspace and Android SDK components
         run: |
           test "$(git rev-parse HEAD)" = "$DUOHEALTH_SOURCE_REVISION"
