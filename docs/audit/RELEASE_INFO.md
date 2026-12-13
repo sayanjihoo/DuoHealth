@@ -1,15 +1,16 @@
 # Замороженный конкурсный релиз DuoHealth
 
-Дата приёмки — 13 декабря 2026 года. Конкурсный тег `jury-mvp-0.1.0` закреплён за `c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d`. Та же ревизия указана в GitHub `main`, заголовке Gateway, метаданных APK и обоих манифестах Expo Go. Конкурсный Gateway использует вымышленные данные.
+Дата приёмки — 13 декабря 2026 года. Конкурсный тег `jury-mvp-0.1.0`, GitHub `main` и исходники APK закреплены за `c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d`. Публичный Gateway развернул `9b290727bd5214dcfc2708a2b07a7e81f9ad0160` с новой ссылкой Android на странице жюри. Код приложения и серверная логика совпадают с конкурсной ревизией, хэши JS и ресурсов Expo Go совпали до и после. Конкурсный Gateway использует вымышленные данные.
 
 | Артефакт | Проверенный источник |
 | --- | --- |
-| Android 0.1.0, ARM64, Android 7+ | [APK](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk) · [SHA‑256](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-jury-SHA256SUMS.txt) |
+| Android 0.1.0, Android 7+ | [Universal APK](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-universal.apk) · [SHA‑256 Universal](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-universal.sha256) |
+| Android, резерв ARM64 | [APK](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk) · [SHA‑256](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-jury-SHA256SUMS.txt) |
 | Android App Bundle конкурсной сборки | [AAB](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.aab) · [SHA‑256](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-AAB.sha256) |
 | Expo Go SDK 58 | [Страница запуска и QR](https://mydocgateway-production.up.railway.app/jury/) · [Основной манифест](https://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json) · [Учебный предпросмотр](https://mydocgateway-production.up.railway.app/expo-go-ios/lab-chat-preview) |
 | Gateway и материалы | [Демо](https://mydocgateway-production.up.railway.app/) · [Готовность](https://mydocgateway-production.up.railway.app/ready) · [PDF жюри](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-jury-presentation.pdf) · [Конкурсные исходники](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-jury-source.zip) |
 
-APK содержит мобильный бандл `c9dcb12` и проверенную нативную основу V3 `883876ca25dc1d1ed2fcfe823dc91d2810b40df0`. APK проверен по SHA‑256 `d2fbc506e2c4e10f08b8cecacdd0d5197c9d59db5c6b3bdc6a1c0075fe6e301c` и схемам Android v2 и v3. Для обоих манифестов Expo Go проверено по 49 файлов. Публичный AAB был собран из опубликованного APK и подписан конкурсным ключом. Сборка непосредственно из исходников и подпись владельца относятся к отдельной подготовке магазина.
+Резервный APK ARM64 содержит мобильный бандл `c9dcb12` и проверенную нативную основу V3 `883876ca25dc1d1ed2fcfe823dc91d2810b40df0`. APK проверен по SHA‑256 `d2fbc506e2c4e10f08b8cecacdd0d5197c9d59db5c6b3bdc6a1c0075fe6e301c` и схемам Android v2 и v3. Для обоих манифестов Expo Go проверено по 49 файлов. Публичный AAB был собран из опубликованного APK и подписан конкурсным ключом. Сборка непосредственно из исходников и подпись владельца относятся к отдельной подготовке магазина.
 
 ## Подпись сборки из исходников
 
@@ -27,4 +28,4 @@ jarsigner -verify DuoHealth-Android-owner.aab
 
 - Код инженерного кандидата `4c00e5b7cd5abda8cdd1030521cb0ea2b0d69fe0`. Срез передачи с тем же кодом и прежними отчётами `b333f415ba7fb0c046f5fa7e74abf9e9856b194d`. Статус `PILOT_CANDIDATE_BLOCKED`. [Условия согласования пилота](../production/CUSTOMER_PILOT_APPROVAL.md) · [Доказательства MyDoc](../production/PILOT_ACCEPTANCE_REPORT.md)
 - Резерв V3 закреплён за `883876ca25dc1d1ed2fcfe823dc91d2810b40df0`. SHA‑256 APK `60ed4cbcc89b2a8c23537b5e3df1455adefe926163752df6c7e4b3f864ceb702`. Сертификат совпадает с текущим конкурсным APK. Для отката Gateway владелец выбирает деплой этой ревизии в Railway. [Резервный APK](https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-v3/DuoHealth-Android-0.1.0-v3-arm64.apk) · [Откат](../INSTALL.md#резерв-и-откат)
-- На физических Android и iPhone приёмка ещё предстоит. [Короткий чек-лист](MOBILE_ACCEPTANCE.md)
+- Команда сообщила о 32/32 проверках на физическом iPhone и успешном запуске прежнего APK на Vivo Y03 и POCO. Повтор Universal на Galaxy A13 и Honor ожидается. [Матрица устройств](MOBILE_ACCEPTANCE.md)

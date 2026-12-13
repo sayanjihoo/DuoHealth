@@ -1,0 +1,1230 @@
+{
+  "apk": "DuoHealth-Android-jury-universal.apk",
+  "source_revision": "c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d",
+  "checked": {
+    "arm64-v8a": {
+      "libappmodules.so": {
+        "needed": [
+          "libreact_codegen_rngesturehandler_codegen.so",
+          "libreact_codegen_safeareacontext.so",
+          "libreact_codegen_rnscreens.so",
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "070b7876e9553834fe8738914a57a4635beb4ff30e06c8bc57f8d5626278b561"
+      },
+      "libc++_shared.so": {
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "3e852764502d06e0cf1080d532ae7c608b7649d946a3a9d7e84e3d4b7d683214"
+      },
+      "libdatastore_shared_counter.so": {
+        "needed": [
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "d3e48717c9aa147e0ab21063ba0e8e0211cabf8bf40b222640829519edbf58e1"
+      },
+      "libexpo-modules-core.so": {
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libexpo-modules-jsi.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "05b4c2bcccb6f93a5eb10e9314cd05c7f2bda758c68e1fd7befbd6fa8fa8abbd"
+      },
+      "libexpo-modules-jsi.so": {
+        "needed": [
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "3e3e0f66a388be23d443b8dbbb91cd0c71c4c2bf36a8e0be1f3f4f61414b54ae"
+      },
+      "libexpo-modules-v2.so": {
+        "needed": [
+          "liblog.so",
+          "libjsi.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "57bb0b29c4ef0719aaa4537230d9c1e501d984e1cdcc663a832817b7bffe173d"
+      },
+      "libexpo-modules-worklets.so": {
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libexpo-modules-core.so",
+          "libworklets.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libexpo-modules-jsi.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "995d407909c2c91410d657cb20aa86250f7dd1deec1a45cc18793fdd67e6596d"
+      },
+      "libfbjni.so": {
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "a9e35ba55d3f956920281f519385f8a72475ee24819799cb08375fdd4cce2b22"
+      },
+      "libgesturehandler.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libworklets.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "d74dffdb0ddd8d8fdbfd35287900e994b96c11a498f50e66414470a129fb44ef"
+      },
+      "libgifimage.so": {
+        "needed": [
+          "libjnigraphics.so",
+          "liblog.so",
+          "libdl.so",
+          "libandroid.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "sha256": "cfbb51d1fe58ba985ad1f06d4ac0afa70e5323d25517642881f4833d7020e44f"
+      },
+      "libhermestooling.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libhermesvm.so",
+          "libandroid.so",
+          "libfbjni.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "c27e3bf0e14e3e36c5a06a40e63428fc7e5f2f59f0cc54d2796d09d35d7f8cb5"
+      },
+      "libhermesvm.so": {
+        "needed": [
+          "liblog.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "692e6644a32faead01e1a06b8b95d49b1c77c0b7e687e8cf09c26f46ff8bf55d"
+      },
+      "libimagepipeline.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "1b377992e4256fa9398ec057722f84a359c7d588e570c8a41f51d930c19ece7d"
+      },
+      "libjsi.so": {
+        "needed": [
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "3dbec7cab217091260fff92c2bfd712f71265e7ba9cb2359c939fdaf999dc325"
+      },
+      "libnative-filters.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "bb82aec5ab2a8ac4e1968f41c6477824f1f3fff90c0eeb2c90cdeb1923d69833"
+      },
+      "libnative-imagetranscoder.so": {
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "2aed28298a25afd52ac670cf9682398c6c7ba42a57195c01efd565e7ddfe17ca"
+      },
+      "libreact_codegen_rngesturehandler_codegen.so": {
+        "needed": [
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "9a3f8f0ccc7cec7e4857a9dec02369a096d5456c8ec4a63adf96dd6ffbfb7042"
+      },
+      "libreact_codegen_rnscreens.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "57c3a2eb288435af78af55e459bce49609e047c7a24eaa6617e108d065320530"
+      },
+      "libreact_codegen_safeareacontext.so": {
+        "needed": [
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "04ced00b6809e467c6dbfee72d1b572e6d1039dbf20cfd4fc3c8c25ea0031c3a"
+      },
+      "libreactnative.so": {
+        "needed": [
+          "libandroid.so",
+          "libfbjni.so",
+          "libjsi.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "a9713a254fad7c00a1925d33daf76bbb1676cae69f997b4144a257696c498f77"
+      },
+      "libreanimated.so": {
+        "needed": [
+          "liblog.so",
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libandroid.so",
+          "libworklets.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "ccfeaf04bd337bd3ac57680b1e1d5e9c095aca9b81a0abae67b17c173ea9367b"
+      },
+      "librnscreens.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libandroid.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "4142e7e17d3a3975a4a9bec162e9d36f2ffd276552bf70c9cc0637fa30db8250"
+      },
+      "libstatic-webp.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "sha256": "bfce3139342fad716d25623b559d9901fc795d6b7622ebe21a417b4c84e3a92a"
+      },
+      "libworklets.so": {
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libhermesvm.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "aa6fc164015d667828cb704625c3789052b87699d99dabb1a67dfa0e8e69dabd"
+      },
+      "libzstd-kmp.so": {
+        "needed": [
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "10ec47f13bee884450b0911066019ba7aa6b4164a4c1f8c33c9d30dd3fd8868a"
+      }
+    },
+    "armeabi-v7a": {
+      "libappmodules.so": {
+        "needed": [
+          "libreact_codegen_rngesturehandler_codegen.so",
+          "libreact_codegen_safeareacontext.so",
+          "libreact_codegen_rnscreens.so",
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "92487dbb86c9f6c675f3a19b859e13b629c61eaf04fcc05c38b61bc54d18bf81"
+      },
+      "libc++_shared.so": {
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "84e7d99b7b6df960b37c28e43808cc5c2c62d1bb9449e27683fc53309dea5b6c"
+      },
+      "libdatastore_shared_counter.so": {
+        "needed": [
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "716c5d8d2cac8ca0edf65da8f139c7886b726ac79d542a14edeb94994ba6d3dc"
+      },
+      "libexpo-modules-core.so": {
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libexpo-modules-jsi.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "d316afe352c1f9348110babb8fa40365d7aee548575c8eea3158e589c177891a"
+      },
+      "libexpo-modules-jsi.so": {
+        "needed": [
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "9005a89be6ffe98588d393612ac0d8688f9ef8a0bb5d70bc28437bf2043ab9f7"
+      },
+      "libexpo-modules-v2.so": {
+        "needed": [
+          "liblog.so",
+          "libjsi.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "5f24854bbd5fc149e84070eb54d43168e12f006876c32e179f2b9c8743af538d"
+      },
+      "libexpo-modules-worklets.so": {
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libexpo-modules-core.so",
+          "libworklets.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libexpo-modules-jsi.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "e72df366c76cd65d0bf0c1175a3c2cb6d68ed348923be6a994544b40f3f0d6d6"
+      },
+      "libfbjni.so": {
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "6739b4db111283fe0a86a3a5fdd80efe5d963355dd161b95ec179f01cc9685d5"
+      },
+      "libgesturehandler.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libworklets.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "251c846f8c598675314ef9a4a94740cb96c1ef703926b05f150b4a51e1d705fb"
+      },
+      "libgifimage.so": {
+        "needed": [
+          "libjnigraphics.so",
+          "liblog.so",
+          "libdl.so",
+          "libandroid.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "sha256": "eeb7990ba342efd33050fd8fde0a0ca4d75f87c6030bd09d153dbb7880326f4a"
+      },
+      "libhermestooling.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libhermesvm.so",
+          "libandroid.so",
+          "libfbjni.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "ec3f732a79b4e9e4260b0b2b51407ac76e7980d5479c9e81f40d1a1a395294c4"
+      },
+      "libhermesvm.so": {
+        "needed": [
+          "liblog.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "1ef05e2badecc3a6bf9aeba0febe201a5f916a7d8a6b1cd0ac20bdc2cb4be50b"
+      },
+      "libimagepipeline.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "0fb5021bcf1cbb6c10630732560bb80bad7187c8b8391e6c001b3f892fa613d5"
+      },
+      "libjsi.so": {
+        "needed": [
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "56d522dd57f27275c880937a51a379d23b9b68a0ad63a1559b6e65001e78a281"
+      },
+      "libnative-filters.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "fb86dd825eba911eba8f31683052a8ff6904808be09f90184c18f5dcdb7a642b"
+      },
+      "libnative-imagetranscoder.so": {
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "40905f1c50315f66362a8e10e2ac19d1df62c3f1800bc2ee639047d09c9f1bd9"
+      },
+      "libreact_codegen_rngesturehandler_codegen.so": {
+        "needed": [
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "875b9830734e6603a91157293c7276cee335a55f180cf91a52e124c1c7478dea"
+      },
+      "libreact_codegen_rnscreens.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "3f05855f60aa827bd074e51e12239126c3cee49e7a7b06f7cf4e8fe12694789a"
+      },
+      "libreact_codegen_safeareacontext.so": {
+        "needed": [
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "b97a6e6ab4cfc01cb4ebdf7fb503438d32af3295aff0d93accc7549928e75994"
+      },
+      "libreactnative.so": {
+        "needed": [
+          "libandroid.so",
+          "libfbjni.so",
+          "libjsi.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "4094c78d49bf6ccabdc906317a8e467bb54684cb831f980f0d0a76bd5dfdf032"
+      },
+      "libreanimated.so": {
+        "needed": [
+          "liblog.so",
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libandroid.so",
+          "libworklets.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "fcf966875670e74f89d42b6b9cc840c7a8f9ef800dc9cd63f70e88fa81c11070"
+      },
+      "librnscreens.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libandroid.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "a2ed7f6320325344b166dcd605287a10fe7a5a538651ad280a86f81f8f199183"
+      },
+      "libstatic-webp.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "sha256": "c141428a60bcc58ca93e0541a6bd472962630fd716d2baf19db80bad2ca56b6a"
+      },
+      "libworklets.so": {
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libhermesvm.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "79e451323e8a5cd00cf381d5f7bcce65771e50865cc5e47caa20db1f26fbc32a"
+      },
+      "libzstd-kmp.so": {
+        "needed": [
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "4b30671d21e9c6953dc84e4b4602e33b88740d61417af96dbc4ddf44b22a8e15"
+      }
+    },
+    "x86": {
+      "libappmodules.so": {
+        "needed": [
+          "libreact_codegen_rngesturehandler_codegen.so",
+          "libreact_codegen_safeareacontext.so",
+          "libreact_codegen_rnscreens.so",
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "f8b7c52299335494d920b7015019bd984cbaed18962947feb28dddf6f22eafc4"
+      },
+      "libc++_shared.so": {
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "3bd6a3c5d1baa1fac3bdd8452ccc403fd1b464b3f80eb9fa207df5ec2d565129"
+      },
+      "libdatastore_shared_counter.so": {
+        "needed": [
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "cd4a1649e2c8350703146f94a6ee2bf4c3c8c9f172159f805b61a4a2abdf0659"
+      },
+      "libexpo-modules-core.so": {
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libexpo-modules-jsi.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "02599ed47eb86f7b077be39c567366a6790e7649a583c1568600d2434a43a739"
+      },
+      "libexpo-modules-jsi.so": {
+        "needed": [
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "a36523494190a1f27967750a7b69751d427cb4aea3027e2950b7afea60fcbe09"
+      },
+      "libexpo-modules-v2.so": {
+        "needed": [
+          "liblog.so",
+          "libjsi.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "43ec3014f2c4e58fbdd1ce3a8f628852c1e47e0b0b46d58723820df30c5eae01"
+      },
+      "libexpo-modules-worklets.so": {
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libexpo-modules-core.so",
+          "libworklets.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libexpo-modules-jsi.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "a65378cf7bff3280b53ad95aa2afcef6c1ba6741c10cbb6606bfc66a502f4b40"
+      },
+      "libfbjni.so": {
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "735533ea082fe331b293a947f5ac32556ea433c7db1d2fe76e4ac9a440917c65"
+      },
+      "libgesturehandler.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libworklets.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "ca97da1c24155a2ad5890b805ef570aac2fd5a0eea20ca23700cd49aff997c1d"
+      },
+      "libgifimage.so": {
+        "needed": [
+          "libjnigraphics.so",
+          "liblog.so",
+          "libdl.so",
+          "libandroid.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "sha256": "ec126b207076559fd044292cd8fae4fad2ff9bd78fee25f0623aeba27b029640"
+      },
+      "libhermestooling.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libhermesvm.so",
+          "libandroid.so",
+          "libfbjni.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "6346f26ee8c35b0fbf7c0f45e713fbfe87288bc96fe0a400845396c940f2a885"
+      },
+      "libhermesvm.so": {
+        "needed": [
+          "liblog.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "ecc613baa55e9d954eefc63aa9a4cb2579daa4fb1fbd2eea5dda416e9fe723d6"
+      },
+      "libimagepipeline.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "afd22bf7e62e5d08c0ec17ff6c0a273bfc580052c89363c0cb5d72e98d3b4cf4"
+      },
+      "libjsi.so": {
+        "needed": [
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "5a240ad3a909ddfa8983b94173534346fd5c236d5fc3cdc592b57f79211222f0"
+      },
+      "libnative-filters.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "7e3ef5c42b127d87882132b497f36b10cf6ffc31538eece9a2b7c6ae60bd0bf1"
+      },
+      "libnative-imagetranscoder.so": {
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "943c8757e57f59556027d460c0e86738d5969794db905febbe4926fd1d3fa663"
+      },
+      "libreact_codegen_rngesturehandler_codegen.so": {
+        "needed": [
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "1c9a27a84d001466c90d90ba125d2ee7e1194b0bd8d1e19f405eb0ccc2747401"
+      },
+      "libreact_codegen_rnscreens.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "4bfbd9e8ed773549fbb823358a818a6f06b594f94f43bb9814b97dd72e928928"
+      },
+      "libreact_codegen_safeareacontext.so": {
+        "needed": [
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "b1024befca30b22b70cc6b969b2875662d90aa324b9db73bb7da3aafd17e1a7e"
+      },
+      "libreactnative.so": {
+        "needed": [
+          "libandroid.so",
+          "libfbjni.so",
+          "libjsi.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "ac7c281bead9493f82c2cbce40390a40365a37efcd42e74f0b146c44ecc22ed6"
+      },
+      "libreanimated.so": {
+        "needed": [
+          "liblog.so",
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libandroid.so",
+          "libworklets.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "35e6096d4b99e2273c582396f8a8eb91fc2f03a63de86bee17c59125f69c8da1"
+      },
+      "librnscreens.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libandroid.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "e40da27b8eeb890014ab257b992604700a0b76d5b131021e4fd4e42732dc82dc"
+      },
+      "libstatic-webp.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "sha256": "9a15cf8a3fe967f88ae25cad418fe910e2a744437ec0ba49d94ad75b4398c941"
+      },
+      "libworklets.so": {
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libhermesvm.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "d68a8ba70dc405749b89a3090fb1efcf64042a88431c1c8c08016a112367d553"
+      },
+      "libzstd-kmp.so": {
+        "needed": [
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "2daf9a5f2984289b93568a96bc4234a9e405aa4905c990b85ef887c5de7fb010"
+      }
+    },
+    "x86_64": {
+      "libappmodules.so": {
+        "needed": [
+          "libreact_codegen_rngesturehandler_codegen.so",
+          "libreact_codegen_safeareacontext.so",
+          "libreact_codegen_rnscreens.so",
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "0961b607332429bd2ec69561f1132da8f5e318f20b6193e35dcff0473b29ede8"
+      },
+      "libc++_shared.so": {
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "0a2c7afa35b183fdd5a3cb20e2080ad54cbea06c2a4f0bc8f122cb7d1e9e0b9f"
+      },
+      "libdatastore_shared_counter.so": {
+        "needed": [
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "fb6c9208988c49ae94943bc3236fa763ba584722e044fa4ea9a12d2941027105"
+      },
+      "libexpo-modules-core.so": {
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libexpo-modules-jsi.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "916a9aa3801aebb35febc30298a52ec4e782764d58f1d1569d4c69dcf3f9d782"
+      },
+      "libexpo-modules-jsi.so": {
+        "needed": [
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "ec15218e11de4762e3e17a668a1fa5dd60cd761013f1eaa595b6bd4364fd10a5"
+      },
+      "libexpo-modules-v2.so": {
+        "needed": [
+          "liblog.so",
+          "libjsi.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "c7250ba881f23e7ced0e762003622445c86facd77ee824d3a459776b245327df"
+      },
+      "libexpo-modules-worklets.so": {
+        "needed": [
+          "liblog.so",
+          "libandroid.so",
+          "libexpo-modules-core.so",
+          "libworklets.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libreactnative.so",
+          "libexpo-modules-jsi.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "5a61601d4b53ec7b4970501f98a70b5171e037ad132be03390f26a22a9ef5e41"
+      },
+      "libfbjni.so": {
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "a51410366a0394e05bc04052cfb237c70dcf7d4d53a56e1d00a041436cb0b653"
+      },
+      "libgesturehandler.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libworklets.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "3d8776fe20ae6f5fba086166d1c1c4a4dc91d7dfc56e1d48245f3d0f270c7cef"
+      },
+      "libgifimage.so": {
+        "needed": [
+          "libjnigraphics.so",
+          "liblog.so",
+          "libdl.so",
+          "libandroid.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "sha256": "4e85a5d783c589339504481797cef97878d064884f86ed94fa7663743d479fd6"
+      },
+      "libhermestooling.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libhermesvm.so",
+          "libandroid.so",
+          "libfbjni.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "ac312a7da800002713e45dd68e2e947c5ab8eaa04086dfaa3a8704ad37d58d2f"
+      },
+      "libhermesvm.so": {
+        "needed": [
+          "liblog.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "aaff59d9a36ed9aeb933186c24ae1bfd0db65cdf7a63c26c53709485662b643f"
+      },
+      "libimagepipeline.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "2e596f4955f65abaa93c891b49eb58b5416581806a04bde0097cc369ae4dbfb3"
+      },
+      "libjsi.so": {
+        "needed": [
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "bf351b54b72b11e991e12a5a71cf549f406c3f160c70f0135e877b0c93feb4a2"
+      },
+      "libnative-filters.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "9bbab21c6c696d06b0e1da6347e871152cb7e26e0c111a6aaf8805cfac58762f"
+      },
+      "libnative-imagetranscoder.so": {
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "sha256": "f6b92ad7f1c30973f40704c46987504757c3d079c7f4ace6efc8b318dd9c22f3"
+      },
+      "libreact_codegen_rngesturehandler_codegen.so": {
+        "needed": [
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "187b9e26a5d92bc0e749b21e2f6c72aac049d55183ceb02981da2c94a6ae2e9f"
+      },
+      "libreact_codegen_rnscreens.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "00b3ddf18568a5e8b09c025262e756551c318cf2f28917a63b7d463185bca7d4"
+      },
+      "libreact_codegen_safeareacontext.so": {
+        "needed": [
+          "libfbjni.so",
+          "libjsi.so",
+          "libreactnative.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "b55779957364aa0f36425e19d1720f48205f84c3d1cc3971e292378a1ceb85eb"
+      },
+      "libreactnative.so": {
+        "needed": [
+          "libandroid.so",
+          "libfbjni.so",
+          "libjsi.so",
+          "liblog.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "5af6459f3fe1c95e589dbfeb2a3d5a66e4769bf264f34f3d8cf7b9a35a61fd19"
+      },
+      "libreanimated.so": {
+        "needed": [
+          "liblog.so",
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libandroid.so",
+          "libworklets.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "414c376ef2670bcb51c38c6083107d0fd4591cebda1c2cb339b8aa75053123db"
+      },
+      "librnscreens.so": {
+        "needed": [
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libandroid.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "5759bd1af3d1b0900389c67760187096be219483fdc448fcd68b3eff28f74353"
+      },
+      "libstatic-webp.so": {
+        "needed": [
+          "liblog.so",
+          "libjnigraphics.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "sha256": "6cadccaf9b124cc4ce7025752839c85752fe09f9333441b83f1153c8f1083d06"
+      },
+      "libworklets.so": {
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libreactnative.so",
+          "libjsi.so",
+          "libfbjni.so",
+          "libhermesvm.so",
+          "libm.so",
+          "libc++_shared.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "0b8face2fa53496b86245c373f5d0ec4f259fb04cc25d76d5a48cbe8f0ee9e68"
+      },
+      "libzstd-kmp.so": {
+        "needed": [
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "sha256": "fefcbdcd59580a3043c62380a83d92f13c031c278481e22591a2c75112296e28"
+      }
+    }
+  },
+  "common_libraries": [
+    "libappmodules.so",
+    "libc++_shared.so",
+    "libdatastore_shared_counter.so",
+    "libexpo-modules-core.so",
+    "libexpo-modules-jsi.so",
+    "libexpo-modules-v2.so",
+    "libexpo-modules-worklets.so",
+    "libfbjni.so",
+    "libgesturehandler.so",
+    "libgifimage.so",
+    "libhermestooling.so",
+    "libhermesvm.so",
+    "libimagepipeline.so",
+    "libjsi.so",
+    "libnative-filters.so",
+    "libnative-imagetranscoder.so",
+    "libreact_codegen_rngesturehandler_codegen.so",
+    "libreact_codegen_rnscreens.so",
+    "libreact_codegen_safeareacontext.so",
+    "libreactnative.so",
+    "libreanimated.so",
+    "librnscreens.so",
+    "libstatic-webp.so",
+    "libworklets.so",
+    "libzstd-kmp.so"
+  ],
+  "abi_specific_libraries": []
+}
