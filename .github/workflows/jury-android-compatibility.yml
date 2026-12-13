@@ -32,6 +32,9 @@ jobs:
             sleep 8
           done
           printf '%s  %s\n' 89621c6b1530d93cc9e059a78edc2496316d710839b0023d585edbbf5b546e82 "$RUNNER_TEMP/duohealth.apk" | sha256sum -c
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Create disposable ARM-only APK with library extraction
         run: |
           set -euo pipefail
