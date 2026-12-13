@@ -1,0 +1,50 @@
+name: Build Android App Bundle for the verified jury release
+on:
+  push:
+    branches: [codex/build-jury-aab-010]
+    paths: [.github/workflows/build-jury-aab-010.yml]
+permissions:
+  contents: read
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_URL: https://mydocgateway-production.up.railway.app
+      DUOHEALTH_SOURCE_REVISION: c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install the locked workspace and Android SDK components
+        run: |
+          test "$(git rev-parse HEAD)" = "$DUOHEALTH_SOURCE_REVISION"
+          pnpm install --frozen-lockfile
+          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - name: Compile the Android App Bundle
+        working-directory: apps/mobile
+        run: |
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:bundleRelease --no-daemon --max-workers=3 -PreactNativeArchitectures=arm64-v8a
+          mkdir -p "$RUNNER_TEMP/aab"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/aab/DuoHealth-Android-jury-arm64.aab"
+          chmod 0644 "$RUNNER_TEMP/aab/DuoHealth-Android-jury-arm64.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jury-aab-c9dcb12
+          path: ${{ runner.temp }}/aab/DuoHealth-Android-jury-arm64.aab
+          if-no-files-found: error
+          retention-days: 3
