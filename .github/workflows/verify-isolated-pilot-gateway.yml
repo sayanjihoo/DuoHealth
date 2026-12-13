@@ -1,0 +1,45 @@
+name: Verify isolated pilot gateway
+on:
+  push:
+    branches: [codex/verify-final-pilot-docker]
+    paths: [.github/workflows/verify-isolated-pilot-gateway.yml]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4c00e5b7cd5abda8cdd1030521cb0ea2b0d69fe0
+      - name: Build Gateway from the locked dependencies
+        run: docker build --target gateway -t duohealth-pilot-check .
+      - name: Exercise health, readiness, isolation and operator pause
+        run: |
+          set -euo pipefail
+          export JWT_SECRET="$(openssl rand -base64 48)"
+          export CLINIC_TOKEN_ENC_KEY="$(openssl rand -base64 32)"
+          mkdir -m 755 "$RUNNER_TEMP/controls"
+          docker run --network none --detach --name pilot-check \
+            -e JWT_SECRET -e CLINIC_TOKEN_ENC_KEY -e DEPLOYMENT_PROFILE=test-sandbox \
+            -e AUTH_PROVIDER=mydoc -e SYNC_INTERVAL_MS=0 -e STORAGE=memory -e PUSH_PROVIDER=off \
+            -e MYDOC_PAUSE_FILE=/controls/mydoc.pause \
+            --mount "type=bind,src=$RUNNER_TEMP/controls,dst=/controls,readonly" duohealth-pilot-check
+          trap 'docker rm -f pilot-check >/dev/null' EXIT
+          health() { docker exec pilot-check wget -qO- http://127.0.0.1:8080/health ; }
+          for i in {1..40}; do if health; then break; fi; sleep 1; done
+          health
+          status() {
+            docker exec pilot-check node -e 'fetch("http://127.0.0.1:8080" + process.argv[1]).then(r => { console.log(r.status, r.headers.get("x-duohealth-mydoc-paused")); if (String(r.status) !== process.argv[2] || (process.argv[3] && r.headers.get("x-duohealth-mydoc-paused") !== process.argv[3])) process.exit(1) })' "$@"
+          }
+          status /ready 200
+          touch "$RUNNER_TEMP/controls/mydoc.pause"
+          status /ready 503
+          status /health 200 true
+          rm "$RUNNER_TEMP/controls/mydoc.pause"
+          status /ready 200
+          if docker run --rm --network none -e JWT_SECRET -e CLINIC_TOKEN_ENC_KEY -e NODE_ENV=production -e DEPLOYMENT_PROFILE=production -e AUTH_PROVIDER=demo duohealth-pilot-check > "$RUNNER_TEMP/invalid-profile.log" 2>&1; then
+            exit 1
+          fi
+          grep -F 'Live profiles require MyDoc identity' "$RUNNER_TEMP/invalid-profile.log"
