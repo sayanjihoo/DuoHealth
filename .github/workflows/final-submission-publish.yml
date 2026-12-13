@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 16
     env:
-      DUO_SUBMISSION_REVISION: e7d61065002e958f2c20571f6291f3346c12ef9c
+      DUO_SUBMISSION_REVISION: d083b80c827269b015c1d6084fb619eda60adfd1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -123,14 +123,15 @@ jobs:
               f"{zip_hash}  {zip_path.name}\n{pdf_hash}  DuoHealth-Final-Presentation.pdf\n")
           print(f"PASS: {files} files in {zip_path.name}, {zip_path.stat().st_size} bytes, SHA-256 {zip_hash}")
           PY
-      - name: Publish final ZIP, PDF, and hashes without replacing old files
+      - name: Refresh the new submission ZIP and its checksum
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/duo-final"
           sha256sum -c DuoHealth-Final-Submission.sha256
-          gh release upload jury-mvp-0.1.0 DuoHealth-Final-Submission.zip DuoHealth-Final-Presentation.pdf DuoHealth-Final-Submission.sha256 --repo "$GITHUB_REPOSITORY"
+          gh release upload jury-mvp-0.1.0 DuoHealth-Final-Submission.zip DuoHealth-Final-Submission.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          cat DuoHealth-Final-Submission.sha256
       - name: Verify anonymous downloads of the complete package
         run: |
           set -euo pipefail
