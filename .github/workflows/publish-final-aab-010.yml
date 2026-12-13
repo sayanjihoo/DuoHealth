@@ -1,0 +1,30 @@
+name: Publish verified DuoHealth aab artifacts
+on:
+  push:
+    branches: [codex/publish-final-aab-010]
+    paths: [.github/workflows/publish-final-aab-010.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Reconstruct, verify and attach
+        run: |
+          set -euo pipefail
+          recover() {
+            local name="$1"
+            shift
+            : > "$name"
+            for blob in "$@"; do
+              gh api "repos/$GITHUB_REPOSITORY/git/blobs/$blob" --jq .content | base64 --decode >> "$name"
+            done
+          }
+          recover DuoHealth-Android-jury-arm64.aab 57197e58264266df0286fb49f02600da3bde6c99 3381f86017d7c10109e9790614b2e5b7f1e962af 03e124754aa1508fd68be6ec589aeb8f1e8ade0b e7a9be00a200b52fad0631239f3adc62206e5826 cb29f5037cb67b8e707b1097e91584a32a54b687 4814385e12ff7b66a9831cc9128be743cc662716
+          printf "%s  %s\n" 1a1d31686951c2c41487afc41be1b23867ba4754089a407c61c782eb17917435 DuoHealth-Android-jury-arm64.aab | sha256sum --check
+          recover DuoHealth-Android-jury-AAB.sha256 de0bb53c633e29f11e3998737bb0bf8970dbc004
+          printf "%s  %s\n" 948482f63b472bdfd8195b30d1718f23d18881fb0e68583bd74e0979c6f6ab8d DuoHealth-Android-jury-AAB.sha256 | sha256sum --check
+          gh release upload jury-mvp-0.1.0 DuoHealth-Android-jury-arm64.aab DuoHealth-Android-jury-AAB.sha256 --repo "$GITHUB_REPOSITORY"
