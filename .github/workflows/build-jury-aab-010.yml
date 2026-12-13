@@ -34,20 +34,31 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$DUOHEALTH_SOURCE_REVISION"
           pnpm install --frozen-lockfile
-          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          sdkmanager --channel=3 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - name: Compile the Android App Bundle
         working-directory: apps/mobile
         run: |
           pnpm exec expo prebuild --platform android --no-install
           cd android
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import re
+          gradle = Path('app/build.gradle')
+          text, count = re.subn(r'(
+\s*release\s*\{[\s\S]*?
+\s*)signingConfig signingConfigs\.debug', r'signingConfig null', gradle.read_text(), count=1)
+          if count != 1:
+              raise SystemExit("Release debug signing setting not found")
+          gradle.write_text(text)
+          PYTHON
           chmod +x gradlew
-          ./gradlew :app:bundleRelease --no-daemon --max-workers=3 -PreactNativeArchitectures=arm64-v8a
+          ./gradlew :app:bundleRelease --no-daemon --max-workers=3 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86,x86_64
           mkdir -p "$RUNNER_TEMP/aab"
-          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/aab/DuoHealth-Android-jury-arm64.aab"
-          chmod 0644 "$RUNNER_TEMP/aab/DuoHealth-Android-jury-arm64.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/aab/DuoHealth-Android-jury-from-source-unsigned.aab"
+          chmod 0644 "$RUNNER_TEMP/aab/DuoHealth-Android-jury-from-source-unsigned.aab"
       - uses: actions/upload-artifact@v4
         with:
-          name: jury-aab-c9dcb12
-          path: ${{ runner.temp }}/aab/DuoHealth-Android-jury-arm64.aab
+          name: jury-aab-c9dcb12-from-source-unsigned
+          path: ${{ runner.temp }}/aab/DuoHealth-Android-jury-from-source-unsigned.aab
           if-no-files-found: error
           retention-days: 3
