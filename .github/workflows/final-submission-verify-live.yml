@@ -1,0 +1,138 @@
+name: Verify final public DuoHealth submission
+on:
+  push:
+    branches: [codex/verify-jury-arm-final]
+    paths: [.github/workflows/final-submission-verify-live.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      DUO_PAGE_REVISION: d083b80c827269b015c1d6084fb619eda60adfd1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d083b80c827269b015c1d6084fb619eda60adfd1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Verify public APK and checksum without authentication
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          rel=https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0
+          arm=DuoHealth-Android-jury-arm-universal.apk
+          curl -qfsSL --retry 2 --max-time 45 "$rel/$arm" -o "$arm"
+          curl -qfsSL --retry 2 --max-time 20 "$rel/DuoHealth-Android-jury-arm-universal.sha256" -o arm.sha256
+          printf '%s  %s\n' d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840 "$arm" | sha256sum -c
+          sha256sum -c arm.sha256
+          curl -qfsSL --retry 2 --max-time 45 "$rel/DuoHealth-Android-jury-arm64.apk" -o fallback.apk
+          printf '%s  fallback.apk\n' d2fbc506e2c4e10f08b8cecacdd0d5197c9d59db5c6b3bdc6a1c0075fe6e301c | sha256sum -c
+      - name: Verify the new live jury page
+        run: |
+          set -euo pipefail
+          base=https://mydocgateway-production.up.railway.app
+          actual=
+          for attempt in {1..50}; do
+            if curl -qfsS --max-time 10 -H 'Cache-Control: no-cache' -D "$RUNNER_TEMP/health.headers" "$base/health" -o "$RUNNER_TEMP/health.json"; then
+              actual=$(awk 'tolower($1)=="x-duohealth-revision:"{sub(/\r$/,"",$2);print $2}' "$RUNNER_TEMP/health.headers")
+              printf 'Observed public revision %s\n' "$actual"
+              if [[ "$actual" = "$DUO_PAGE_REVISION" ]]; then break; fi
+            fi
+            sleep 12
+          done
+          test "$actual" = "$DUO_PAGE_REVISION"
+          curl -qfsSL --max-time 25 "$base/" -o "$RUNNER_TEMP/web.html"
+          test -s "$RUNNER_TEMP/web.html"
+          curl -qfsS --max-time 18 "$base/jury/" -o "$RUNNER_TEMP/jury.html"
+          for asset in presentation.pdf qr-jury.png qr-android.png expo-go-qr.png; do
+            curl -qfsS --max-time 20 "$base/jury/$asset" -o "$RUNNER_TEMP/$asset"
+            cmp "docs/demo/$asset" "$RUNNER_TEMP/$asset"
+          done
+          printf 'PASS: jury PDF and three public QR files match the frozen repository\n'
+          curl -qfsS --max-time 18 "$base/ready" -o "$RUNNER_TEMP/ready.json"
+          curl -qfsS --max-time 18 "$base/v1/public/clinics" -o "$RUNNER_TEMP/catalog.json"
+          for manifest in manifest lab-chat-preview; do
+            curl -qfsS --max-time 18 "$base/expo-go-ios/$manifest.json" -o "$RUNNER_TEMP/$manifest.json"
+            node scripts/verify-expo-go-ios.mjs "$base/expo-go-ios/$manifest.json"
+          done
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          d=pathlib.Path(os.environ["RUNNER_TEMP"])
+          read=lambda n: json.loads((d/n).read_text())
+          page=(d/"jury.html").read_text()
+          assert page.index("DuoHealth-Android-jury-arm-universal.apk") < page.index("DuoHealth-Android-jury-arm64.apk")
+          assert "DuoHealth-Android-jury-universal.apk" in page
+          assert "DuoHealth-Final-Submission.zip" in page
+          assert "/blob/main/FINAL_SUBMISSION.md" in page
+          assert "/blob/main/docs/audit/MOBILE_ACCEPTANCE.md" in page
+          assert 'href="presentation.pdf"' in page
+          assert "html" in (d/"web.html").read_text().lower()
+          assert "exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json" in page
+          assert read("ready.json")["status"] == "ready"
+          health=read("health.json")
+          assert health["authProvider"]=="demo" and health["storage"]=="postgres" and health["status"]=="ok"
+          clinics=read("catalog.json")["clinics"]
+          assert len(clinics)==2 and all(x["source"]=="mock" for x in clinics)
+          for name in ("manifest.json", "lab-chat-preview.json"):
+              data=read(name)
+              assert data["runtimeVersion"]=="exposdk:58.0.0"
+              assert data["launchAsset"]["hash"]=="BRdZ_-C9C9bMoW_g7uZt8H8nsrWjzrNaebxJjHd6ZjI"
+              rows=sorted([x["key"],x["hash"]] for x in data["assets"])
+              assert hashlib.sha256(json.dumps(rows,separators=(",",":")).encode()).hexdigest()=="47f33d71862b40af342a039fd37b01bd0c7dcec1e4f2eea5c5609a93878e0af5"
+              print(name, "original iOS JS and resources confirmed")
+          print("PASS: signed APKs downloadable, dual ARM first on the jury page, prior iOS resources intact")
+          PY
+      - name: Verify public GitHub, download links and submission revisions
+        run: |
+          set -euo pipefail
+          git ls-remote https://github.com/sayanjihoo/DuoHealth.git refs/heads/main refs/heads/codex/mobile-notification-compat refs/tags/jury-mvp-0.1.0 > "$RUNNER_TEMP/refs"
+          test "$(awk '$2=="refs/heads/main" {print $1}' "$RUNNER_TEMP/refs")" = "$DUO_PAGE_REVISION"
+          test "$(awk '$2=="refs/heads/codex/mobile-notification-compat" {print $1}' "$RUNNER_TEMP/refs")" = "$DUO_PAGE_REVISION"
+          test "$(awk '$2=="refs/tags/jury-mvp-0.1.0" {print $1}' "$RUNNER_TEMP/refs")" = c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d
+          for file in README.md FINAL_SUBMISSION.md docs/INSTALL.md docs/audit/RELEASE_INFO.md docs/audit/MOBILE_ACCEPTANCE.md; do
+            curl -qfsSL --retry 2 --max-time 30 "https://raw.githubusercontent.com/sayanjihoo/DuoHealth/main/$file" -o "$RUNNER_TEMP/download"
+            cmp "$file" "$RUNNER_TEMP/download"
+          done
+          python3 - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import os, re, subprocess
+          from urllib.parse import urldefrag, urljoin
+          base = "https://mydocgateway-production.up.railway.app/jury/"
+          class Links(HTMLParser):
+              urls = set()
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if value and ((tag == "a" and key == "href") or (tag in {"img", "script"} and key == "src") or (tag == "link" and key == "href" and ("rel", "stylesheet") in attrs)):
+                          url = urldefrag(urljoin(base, value)).url
+                          if url.startswith("https://"):
+                              self.urls.add(url)
+          links = Links()
+          links.feed((Path(os.environ["RUNNER_TEMP"])/"jury.html").read_text())
+          for path in ("FINAL_SUBMISSION.md", "docs/audit/RELEASE_INFO.md"):
+              links.urls.update(urldefrag(url).url for url in re.findall(r"\]\((https://[^)\s]+)\)", Path(path).read_text()) if "/artifacts/" not in url)
+          def check(url):
+              p = subprocess.run(["curl","-qfsSL","--retry","2","--max-time","40","--range","0-0","--output","/dev/null","--write-out","%{http_code}",url], text=True,capture_output=True)
+              return url, p.returncode, p.stdout
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              results = list(pool.map(check, sorted(links.urls)))
+          for url, code, http in results:
+              print(http, url)
+          assert all(code == 0 and http in {"200", "206"} for _, code, http in results), "One or more public links failed"
+          print(f"PASS: {len(results)} anonymous public links")
+          PY
+          mkdir "$RUNNER_TEMP/package"
+          cd "$RUNNER_TEMP/package"
+          rel=https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0
+          for file in DuoHealth-Final-Submission.zip DuoHealth-Final-Presentation.pdf DuoHealth-Final-Submission.sha256; do
+            curl -qfsSL --retry 2 --max-time 65 "$rel/$file" -o "$file"
+          done
+          sha256sum -c DuoHealth-Final-Submission.sha256
+          unzip -tq DuoHealth-Final-Submission.zip
+          unzip -p DuoHealth-Final-Submission.zip DuoHealth/REVISIONS.txt | grep -Fx "Submission: $DUO_PAGE_REVISION"
+          cmp DuoHealth-Final-Presentation.pdf "$RUNNER_TEMP/presentation.pdf"
+          cat DuoHealth-Final-Submission.sha256
