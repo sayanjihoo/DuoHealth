@@ -247,7 +247,9 @@ export function registerPatientRoutes(app: FastifyInstance, deps: GatewayDeps): 
         now(),
         req.query.view,
       );
-      const names = new Map((await deps.registry.list()).map((c) => [c.id, c.name]));
+      const names = new Map(
+        unavailable.length ? (await deps.registry.list()).map((c) => [c.id, c.name]) : [],
+      );
       return {
         appointments,
         unavailableClinics: unavailable.map((clinicId) => ({

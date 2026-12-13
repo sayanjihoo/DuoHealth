@@ -27,6 +27,51 @@ let p2: AuthResponse;
 let keySeq = 0;
 const newKey = () => `test-key-${Date.now()}-${(keySeq += 1)}`;
 
+it("returns a timeline without reading the service directory until appointment details are opened", async () => {
+  const upstream: string[] = [];
+  const env = await createHarness({
+    wrapFetch: (fetch) => (input, init) => {
+      upstream.push(new URL(String(input)).pathname);
+      return fetch(input, init);
+    },
+  });
+  try {
+    const { tokens } = await env.login("patient", PHONES.p1);
+    upstream.length = 0;
+    const timeline = () =>
+      env.get("/v1/patient/appointments?scope=upcoming&view=timeline", tokens.accessToken);
+    const result = await timeline();
+    expect(result.statusCode).toBe(200);
+    const { appointments } = AppointmentsResponseSchema.parse(result.json());
+    const appointment = appointments.find((item) => item.services.length > 0)!;
+    expect(appointment.serviceNamesDeferred).toBe(true);
+    expect(upstream.filter((path) => path.endsWith("/journal"))).toHaveLength(2);
+    expect(upstream.some((path) => path.endsWith("/services"))).toBe(false);
+    const details = await env.get(
+      `/v1/patient/clinics/${appointment.place.clinicId}/appointments/${appointment.id}`,
+      tokens.accessToken,
+    );
+    expect(details.statusCode).toBe(200);
+    const loaded = AppointmentResponseSchema.parse(details.json()).appointment;
+    expect(loaded).toMatchObject({
+      id: appointment.id,
+      day: appointment.day,
+      status: appointment.status,
+      totalCost: appointment.totalCost,
+    });
+    expect(loaded.services[0]?.name).not.toMatch(/^Услуга №/);
+    expect(upstream.some((path) => path.endsWith("/services"))).toBe(true);
+    const refreshed = AppointmentsResponseSchema.parse((await timeline()).json());
+    expect(
+      refreshed.appointments.find(
+        (item) => item.id === appointment.id && item.place.clinicId === appointment.place.clinicId,
+      )?.serviceNamesDeferred,
+    ).toBeUndefined();
+  } finally {
+    await env.close();
+  }
+});
+
 beforeAll(async () => {
   h = await createHarness();
   p1 = await h.login("patient", PHONES.p1);

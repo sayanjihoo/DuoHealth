@@ -183,6 +183,7 @@ export const AppointmentSchema = z.object({
   timeTo: Time,
   doctor: DoctorRefSchema,
   services: z.array(z.object({ id: z.number().int(), name: z.string(), cost: z.number() })),
+  serviceNamesDeferred: z.literal(true).optional(),
   totalCost: z.number(),
   status: AppointmentStatusSchema,
   /** Clinic rules allow it right now (ТЗ 4.3); the server checks again on the action. */
@@ -195,7 +196,7 @@ export type Appointment = z.infer<typeof AppointmentSchema>;
 export const AppointmentsQuerySchema = z.object({
   scope: z.enum(["upcoming", "past"]).default("upcoming"),
   clinicId: ClinicIdSchema.optional(),
-  view: z.enum(["summary"]).optional(),
+  view: z.enum(["summary", "timeline"]).optional(),
 });
 
 export const AppointmentsResponseSchema = z.object({

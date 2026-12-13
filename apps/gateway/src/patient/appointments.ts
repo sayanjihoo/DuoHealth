@@ -77,17 +77,19 @@ export async function toAppointment(
   clinicId: string,
   row: MyDocJournalRecord,
   now: Date,
-  view?: "summary",
+  view?: "summary" | "timeline",
 ): Promise<Appointment> {
   const [place, doctor, services] = await Promise.all([
     deps.directory.place(clinicId, row.branch_id),
-    view === "summary"
+    view
       ? deps.directory.doctorSummary(clinicId, row.master_id)
       : deps.directory.doctor(clinicId, row.master_id),
-    (view === "summary"
-      ? deps.directory.summaryServiceMap(clinicId)
-      : deps.directory.serviceMap(clinicId)
-    ).catch(() => new Map()),
+    view === "timeline"
+      ? (deps.directory.cachedServiceMap(clinicId) ?? new Map())
+      : (view === "summary"
+          ? deps.directory.summaryServiceMap(clinicId)
+          : deps.directory.serviceMap(clinicId)
+        ).catch(() => new Map()),
   ]);
   const times = timesOf(row);
   const status = statusOf(row);
@@ -97,6 +99,8 @@ export async function toAppointment(
     cost: Number(d.cost) || 0,
   }));
   const allowed = changeAllowed(status, times.startsAt, now);
+  const deferred =
+    view === "timeline" && row.details.some((detail) => !services.has(detail.service_id));
   return {
     id: row.id,
     place,
@@ -105,6 +109,7 @@ export async function toAppointment(
     timeTo: times.timeTo,
     doctor,
     services: items,
+    ...(deferred ? { serviceNamesDeferred: true as const } : {}),
     totalCost: items.reduce((sum, s) => sum + s.cost, 0),
     status,
     canCancel: allowed,
@@ -174,7 +179,7 @@ export async function listAppointments(
   memberships: MembershipRecord[],
   scope: "upcoming" | "past",
   now: Date,
-  view?: "summary",
+  view?: "summary" | "timeline",
 ): Promise<{ appointments: Appointment[]; unavailable: string[] }> {
   const unavailable: string[] = [];
   const perClinic = await Promise.all(

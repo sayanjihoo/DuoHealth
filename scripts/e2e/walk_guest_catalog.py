@@ -16,33 +16,42 @@ if os.getenv("CHROME_PATH"):
     launch["executable_path"] = os.environ["CHROME_PATH"]
 
 
-def synthetic_live_catalog(route):
+def synthetic_live_catalog(route, with_phone):
     response = route.fetch()
     data = response.json()
     for clinic in data["clinics"]:
         clinic["source"] = "mydoc"
         for branch in clinic["branches"]:
-            branch["phone"] = "+77000000000"
+            if with_phone:
+                branch["phone"] = "+77000000000"
+            else:
+                branch.pop("phone", None)
     route.fulfill(response=response, json=data)
 
 
-with sync_playwright() as p:
-    browser = p.chromium.launch(**launch)
-    page = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True, has_touch=True)
-    page.route("**/v1/public/clinics", synthetic_live_catalog)
-    page.goto(base)
-    booking = page.get_by_role("button", name="Найти врача и время", exact=True)
-    expect(booking).to_be_visible()
-    page.screenshot(path=output / "01-guest-home.png")
-    booking.click()
+def pick_slot(page):
+    page.get_by_role("button", name="Найти врача и время", exact=True).click()
     page.get_by_text("Центр", exact=True).filter(visible=True).last.click()
     page.get_by_role("button", name=re.compile("^Консультация кардиолога")).filter(visible=True).first.click()
     page.get_by_role("button", name=re.compile("^Нурланов")).filter(visible=True).first.click()
     page.get_by_role("button", name=re.compile(r"^\d{2}:\d{2}$")).filter(visible=True).first.click()
-    expect(page.get_by_text("Подтвердите запись через клинику", exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="Позвонить в клинику", exact=True)).to_be_visible()
+    expect(page.get_by_text("Запись ещё не оформлена", exact=True)).to_be_visible()
+    expect(page.get_by_text("Выбранное время", exact=True)).to_be_visible()
     expect(page.get_by_text("Данные пациента", exact=True)).to_have_count(0)
     expect(page.get_by_role("button", name="Записаться", exact=True)).to_have_count(0)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(**launch)
+    requests = []
+    page = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True, has_touch=True)
+    page.on("request", lambda request: requests.append(request))
+    page.route("**/v1/public/clinics", lambda route: synthetic_live_catalog(route, True))
+    page.goto(base)
+    expect(page.get_by_role("button", name="Найти врача и время", exact=True)).to_be_visible()
+    page.screenshot(path=output / "01-guest-home.png")
+    pick_slot(page)
+    expect(page.get_by_role("button", name="Позвонить в клинику", exact=True)).to_be_visible()
     page.screenshot(path=output / "02-guest-confirmation.png")
     page.goto(base + "/records")
     expect(page.get_by_role("button", name="Войти как пациент", exact=True)).to_be_visible()
@@ -52,5 +61,13 @@ with sync_playwright() as p:
     expect(page.get_by_role("button", name="Дәрігер мен уақытты табу", exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.screenshot(path=output / "03-guest-kazakh-large-text.png")
+    no_contact = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True, has_touch=True)
+    no_contact.on("request", lambda request: requests.append(request))
+    no_contact.route("**/v1/public/clinics", lambda route: synthetic_live_catalog(route, False))
+    no_contact.goto(base)
+    pick_slot(no_contact)
+    expect(no_contact.get_by_text(re.compile("Номер филиала в каталоге не указан"))).to_be_visible()
+    expect(no_contact.get_by_role("button", name="Позвонить в клинику", exact=True)).to_have_count(0)
+    assert not [request.url for request in requests if request.method == "POST" and "/v1/" in request.url]
     browser.close()
 print("Guest catalog, time selection, live confirmation boundary and protected route: PASS")

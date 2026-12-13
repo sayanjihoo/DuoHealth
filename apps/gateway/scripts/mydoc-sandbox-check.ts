@@ -29,9 +29,14 @@ const ApprovedBookingSchema = CreateAppointmentBodySchema.extend({
 
 const env = process.env;
 const writes = process.argv.includes("--apply");
+const preflight = process.argv.includes("--preflight");
 const token = env.MYDOC_TEST_TOKEN;
 if (!token) {
   console.error("BLOCKED: configure the authorized test subscriber in MYDOC_TEST_TOKEN");
+  process.exit(2);
+}
+if (preflight && (writes || !env.MYDOC_TEST_APPOINTMENT_FILE)) {
+  console.error("BLOCKED: preflight requires a slot fixture and cannot be combined with --apply");
   process.exit(2);
 }
 if (
@@ -79,7 +84,7 @@ try {
   if (!connected?.branches.length) throw new Error("no sandbox branches");
   const record = await deps.registry.get("sandbox");
   const client = await deps.registry.client("sandbox");
-  if (!writes) {
+  if (!writes && !preflight) {
     const tomorrow = addDaysToMyDocDate(todayInMyDoc(new Date()), 1);
     console.log(
       JSON.stringify({
@@ -149,16 +154,31 @@ try {
           doctorCount: doctors.length,
           checkedDay: availability?.date ?? tomorrow,
           slotCount: availability && availability.date >= tomorrow ? availability.times.length : 0,
+          candidate:
+            service &&
+            doctor &&
+            availability &&
+            availability.date >= tomorrow &&
+            availability.times[0]
+              ? {
+                  branchId: branch.id,
+                  serviceIds: [service.id],
+                  doctorId: doctor.id,
+                  day: availability.date,
+                  time: availability.times[0].time,
+                }
+              : null,
           worktime,
         }),
       );
     }
   }
-  const selection = writes
-    ? ApprovedBookingSchema.parse(
-        JSON.parse(await readFile(env.MYDOC_TEST_APPOINTMENT_FILE!, "utf8")),
-      )
-    : null;
+  const fixture: unknown =
+    writes || preflight
+      ? JSON.parse(await readFile(env.MYDOC_TEST_APPOINTMENT_FILE!, "utf8"))
+      : null;
+  const approved = writes ? ApprovedBookingSchema.parse(fixture) : null;
+  const selection = approved ?? (preflight ? CreateAppointmentBodySchema.parse(fixture) : null);
   if (selection) {
     const branch = connected.branches.find((b) => b.id === selection.branchId);
     if (!branch) throw new Error("branch does not belong to sandbox");
@@ -199,14 +219,19 @@ try {
       !availability.times.some((item) => item.time === selection.time)
     )
       throw new Error("slot not available");
+  }
+  if (preflight) {
+    console.log(JSON.stringify({ preflight: "PASS", patientLookup: false, writes: false }));
+  }
+  if (approved) {
     stage = "approved existing test card";
     const card = await client.patients(
-      { id: selection.syntheticTestCardId, limit: 2 },
+      { id: approved.syntheticTestCardId, limit: 2 },
       { maxPages: 1 },
     );
-    const matching = card.items.filter((patient) => patient.id === selection.syntheticTestCardId);
+    const matching = card.items.filter((patient) => patient.id === approved.syntheticTestCardId);
     if (card.truncated || matching.length !== 1) throw new Error("test card not confirmed");
-    const body = CreateAppointmentBodySchema.parse(selection);
+    const body = CreateAppointmentBodySchema.parse(approved);
     const user = await deps.storage.users.create({
       phone: "77000000000",
       displayName: "Sandbox operator",
@@ -217,7 +242,7 @@ try {
       userId: user.id,
       role: "patient",
       clinicId: "sandbox",
-      mydocPatientId: selection.syntheticTestCardId,
+      mydocPatientId: approved.syntheticTestCardId,
       mydocUserId: null,
       branchIds: [],
       linkedAt: now,
@@ -240,11 +265,11 @@ try {
     function verify(a: Appointment) {
       if (
         a.place.clinicId !== "sandbox" ||
-        a.place.branchId !== selection!.branchId ||
-        a.doctor.id !== selection!.doctorId ||
-        a.day !== selection!.day ||
-        a.timeFrom !== selection!.time ||
-        [...selection!.serviceIds].sort().join(",") !==
+        a.place.branchId !== body.branchId ||
+        a.doctor.id !== body.doctorId ||
+        a.day !== body.day ||
+        a.timeFrom !== body.time ||
+        [...body.serviceIds].sort().join(",") !==
           a.services
             .map((s) => s.id)
             .sort()

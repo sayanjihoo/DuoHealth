@@ -75,7 +75,7 @@ export function useAppointments(scope: "upcoming" | "past", options: { enabled?:
   return useQuery({
     queryKey: patientKeys.appointments(u, scope),
     queryFn: () =>
-      api(`/v1/patient/appointments?scope=${scope}&view=summary`, {
+      api(`/v1/patient/appointments?scope=${scope}&view=timeline`, {
         schema: AppointmentsResponseSchema,
       }),
     enabled: options.enabled ?? true,

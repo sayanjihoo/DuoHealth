@@ -438,7 +438,9 @@ function ActiveTicket({
             {who}
           </AppText>
           <AppText style={ticketType.muted}>
-            {appointment.services.map((service) => service.name).join(" · ")}
+            {appointment.serviceNamesDeferred
+              ? tr("Услуги в деталях приёма")
+              : appointment.services.map((service) => service.name).join(" · ")}
           </AppText>
         </>
       }

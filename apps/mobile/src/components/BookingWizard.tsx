@@ -190,7 +190,9 @@ function BookingFlow({
             {tr("Шаг {{stepIndex}} из {{stepCount}}", { stepIndex, stepCount })}
           </AppText>
           <AppText variant="title2" accessibilityRole="header">
-            {tr(TITLES[step])}
+            {step === "confirm" && !hasCard && clinic.source === "mydoc"
+              ? tr("Выбранное время")
+              : tr(TITLES[step])}
           </AppText>
           {step !== "confirm" ? (
             <Breadcrumbs
@@ -664,8 +666,14 @@ function ConfirmStep(props: {
       </Card>
       {props.readOnly ? (
         <Notice
-          title={tr("Подтвердите запись через клинику")}
-          body={tr("Вы выбрали время. Уточните его доступность в регистратуре.")}
+          title={tr("Запись ещё не оформлена")}
+          body={
+            branch.phone
+              ? tr("Уточните, свободно ли это время, и запишитесь через регистратуру.")
+              : tr(
+                  "Уточните доступность времени в регистратуре. Номер филиала в каталоге не указан.",
+                )
+          }
         />
       ) : null}
       {props.readOnly && branch.phone ? (

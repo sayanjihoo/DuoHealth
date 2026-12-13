@@ -61,6 +61,25 @@ afterAll(async () => {
 });
 
 describe("scenario 11.2 — doctor (ТЗ 5.1–5.9)", () => {
+  it("applies narrowed and revoked branch permissions to an existing session", async () => {
+    const id = d2.me.userId;
+    const token = d2.tokens.accessToken;
+    const original = await h.deps.storage.memberships.listByUser(id, "doctor");
+    const record = original.find((entry) => entry.clinicId === "alpha")!;
+    const schedule = `/v1/doctor/clinics/alpha/schedule?date=${booked.day}&branchId=${booked.place.branchId}`;
+    expect((await h.get(schedule, token)).statusCode).toBe(200);
+    try {
+      await h.deps.storage.memberships.replaceForRole(id, "doctor", [
+        { ...record, branchIds: [booked.place.branchId + 1] },
+      ]);
+      expect((await h.get(schedule, token)).statusCode).toBe(403);
+      await h.deps.storage.memberships.replaceForRole(id, "doctor", []);
+      expect((await h.get(schedule, token)).statusCode).toBe(403);
+    } finally {
+      await h.deps.storage.memberships.replaceForRole(id, "doctor", original);
+    }
+  });
+
   it("sees the visit the patient just booked in the app, with patient and service", async () => {
     const res = await h.get(
       `/v1/doctor/clinics/alpha/schedule?date=${booked.day}`,

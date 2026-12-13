@@ -19,7 +19,9 @@ export function AppointmentCard({
   accent: string | undefined;
   onPress?: () => void;
 }) {
-  const service = a.services.map((s) => s.name).join(", ");
+  const service = a.serviceNamesDeferred
+    ? tr("Услуги в деталях приёма")
+    : a.services.map((s) => s.name).join(", ");
   const when = `${formatDay(a.day, { withWeekday: true })}, ${a.timeFrom}`;
   return (
     <Card

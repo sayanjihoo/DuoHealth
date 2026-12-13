@@ -127,10 +127,14 @@ export class ClinicDirectory {
    * The appointment's cost, status, and time come from the current journal in all views. */
   summaryServiceMap(clinicId: string): Promise<Map<number, ServiceInfo>> {
     const pending = this.serviceMap(clinicId);
-    const recent = this.recentServices.get(clinicId);
+    const recent = this.cachedServiceMap(clinicId);
     if (!recent) return pending;
     void pending.catch(() => undefined);
     return Promise.resolve(recent);
+  }
+
+  cachedServiceMap(clinicId: string): Map<number, ServiceInfo> | undefined {
+    return this.recentServices.get(clinicId);
   }
 
   async place(clinicId: string, branchId: number): Promise<Place> {
