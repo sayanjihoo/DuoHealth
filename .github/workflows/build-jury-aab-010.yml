@@ -8,7 +8,7 @@ permissions:
 jobs:
   aab:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     env:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
@@ -27,6 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Install the locked workspace and Android SDK components
         run: |
           test "$(git rev-parse HEAD)" = "$DUOHEALTH_SOURCE_REVISION"
