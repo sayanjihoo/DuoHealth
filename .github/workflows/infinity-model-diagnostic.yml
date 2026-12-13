@@ -1,0 +1,44 @@
+name: Check synthetic model response format
+on:
+  push:
+    branches: [codex/infinity-final-ai]
+    paths: [.github/workflows/infinity-model-diagnostic.yml]
+permissions:
+  contents: read
+jobs:
+  model-format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/duohealth-llama
+          key: duohealth-llama-b7437-qwen25-q4-ubuntu24
+      - run: |
+          set -euo pipefail
+          dst="$HOME/.cache/duohealth-llama"
+          bash scripts/setup-infinity-model.sh "$dst"
+          "$dst/llama-server" --model "$dst/weights.gguf" --host 127.0.0.1 --port 44972 --threads 2 --ctx-size 768 > "$RUNNER_TEMP/format-worker.log" 2>&1 &
+          worker=$!
+          trap 'kill -TERM "$worker" 2>/dev/null || true' EXIT
+          for retry in {1..40}; do
+            if curl -fsS http://127.0.0.1:44972/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          python3 - <<'PY'
+          import json
+          from urllib.request import Request, urlopen
+          schema = {"type":"object","properties":{"choice":{"type":"string","enum":["A","B"]}},"required":["choice"],"additionalProperties":False}
+          for fmt in ({"type":"json_schema","json_schema":{"name":"intent_choice","schema":schema}}, {"type":"json_object"}):
+              prompt='Query: Ертең Орталықта кардиологқа 16:00-ден кейін жазылайын\nA: бос уақыт табу, педиатр, ертең, 16:00-ден кейін, Орталық\nB: бос уақыт табу, кардиолог, ертең, 16:00-ден кейін, Орталық'
+              body={"messages":[{"role":"system","content":"Select A or B. Reply only as JSON {\"choice\":\"A\"} or {\"choice\":\"B\"}."},{"role":"user","content":prompt}],"response_format":fmt,"max_tokens":96,"temperature":0,"stream":False}
+              req=Request("http://127.0.0.1:44972/v1/chat/completions",json.dumps(body).encode(),{"Content-Type":"application/json"})
+              with urlopen(req, timeout=20) as result:
+                  message=json.load(result)["choices"][0]["message"]["content"]
+                  try: value=json.loads(message)
+                  except ValueError: value={"invalid_json":True}
+                  print("SYNTHETIC_FORMAT",fmt["type"],"choice=",value.get("choice"),"fields=",list(value))
+          PY
