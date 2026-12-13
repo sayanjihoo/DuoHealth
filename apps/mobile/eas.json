@@ -23,6 +23,11 @@
       "android": { "buildType": "apk" },
       "env": { "EXPO_PUBLIC_DEPLOYMENT_PROFILE": "staging" }
     },
+    "staging-testflight": {
+      "extends": "staging",
+      "distribution": "store",
+      "autoIncrement": true
+    },
     "production": {
       "autoIncrement": true,
       "distribution": "store",
@@ -34,6 +39,7 @@
     }
   },
   "submit": {
+    "staging-testflight": {},
     "production": {}
   }
 }
