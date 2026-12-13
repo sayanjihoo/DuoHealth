@@ -1,0 +1,2 @@
+{"phase":"first","sampleCount":6,"p50Ms":8019,"p95Ms":8200,"upstreamPerRequest":[8,8,8,8,8,8],"responseBytes":[1198,1198,1198,1198,1198,1198],"failed":0}
+{"phase":"repeat","sampleCount":6,"p50Ms":2054,"p95Ms":2427,"upstreamPerRequest":[2,2,2,2,2,2],"responseBytes":[1198,1198,1198,1198,1198,1198],"failed":0}

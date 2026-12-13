@@ -1,0 +1,7 @@
+{"phase":"previous","ready":true,"existingFixture":true,"milliseconds":1667}
+{"phase":"migrate","ready":true,"existingFixture":true,"milliseconds":262}
+{"phase":"repeat","ready":true,"existingFixture":true,"milliseconds":166}
+Encrypted backup and second mount: 2138 ms
+{"phase":"restore","ready":true,"existingFixture":true,"milliseconds":357}
+Restore and verify: 8254 ms
+Backup age at verification: 10 s

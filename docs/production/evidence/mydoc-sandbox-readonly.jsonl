@@ -1,0 +1,4 @@
+{"scope":"authorized-subscriber","writes":false,"branchCount":2}
+{"sourceIds":[53,54,55,56,57],"sourcesTruncated":false,"selectedSourceId":null}
+{"branchId":2,"branchCode":"MD","serviceCount":19,"doctorCount":2,"checkedDay":"2026-12-14","slotCount":39,"worktime":{"status":"verified","rows":0}}
+{"branchId":19,"branchCode":"MD-2","serviceCount":1,"doctorCount":2,"checkedDay":"2026-12-15","slotCount":40,"worktime":{"status":"verified","rows":0}}

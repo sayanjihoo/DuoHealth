@@ -1,0 +1,5 @@
+Prepared the demo and signed in three roles in 39.8 s.
+Unsaved protocol survives the blocked back action.
+Pilot journey passed in 78.6 s after sign-in.
+The appointment questions did not appear in the unlinked report.
+Clinic history and doctor schedule agree on the appointment ID.

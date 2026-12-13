@@ -1,0 +1,4 @@
+x-duohealth-revision: 883876ca25dc1d1ed2fcfe823dc91d2810b40df0
+Verified 49 files for Expo SDK 58.0.0.
+exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json
+Android APK SHA-256 60ed4cbcc89b2a8c23537b5e3df1455adefe926163752df6c7e4b3f864ceb702

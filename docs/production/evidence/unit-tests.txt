@@ -1,0 +1,14 @@
+Node v24.22.3
+pnpm 10.28.0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ skipped 0
+packages/shared test:  Test Files  8 passed (8)
+packages/shared test:       Tests  143 passed (143)
+packages/mydoc-client test:  Test Files  1 passed (1)
+packages/mydoc-client test:       Tests  14 passed (14)
+apps/mock-mydoc test:  Test Files  1 passed (1)
+apps/mock-mydoc test:       Tests  16 passed (16)
+apps/gateway test:  Test Files  19 passed (19)
+apps/gateway test:       Tests  153 passed | 2 skipped (155)
