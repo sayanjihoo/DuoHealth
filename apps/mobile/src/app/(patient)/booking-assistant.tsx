@@ -277,8 +277,13 @@ export default function BookingAssistant() {
           }}
         />
       ) : null}
-      {infinity && command && recognition === "model" ? (
-        <StatusChip label={tr("Модель распознала запрос · демо")} tone="info" />
+      {infinity && command && recognition ? (
+        <StatusChip
+          label={recognition === "model"
+            ? tr("Модель распознала запрос · демо")
+            : tr("Локальные правила · демо")}
+          tone="info"
+        />
       ) : null}
       {infinity && command ? (
         <InfinityAction

@@ -58,7 +58,7 @@ export function registerAssistantRoutes(
       const inferred = await exampleCompletion(
         previewModel ?? model,
         InfinityIntentSchema,
-        "Parse the example (Russian or Kazakh). Output a JSON object with exactly tool, specialty, day, after, branch. tool: get_available_slots, search_clinics, search_services, search_doctors, get_service_price, get_my_appointments, open_waitlist, open_medical_documents, get_approved_visit_preparation, open_booking. specialty: cardiology/therapy/pediatrics; day: today/tomorrow; after: HH:MM; branch: center. Use null for all unstated filters. Never infer a filter.",
+        "Parse the example (Russian or Kazakh). Output a JSON object with exactly tool, specialty, day, after, branch. tool: get_available_slots, search_clinics, search_services, search_doctors, get_service_price, get_my_appointments, open_waitlist, open_medical_documents, get_approved_visit_preparation, open_booking. specialty: cardiology/therapy/pediatrics; day: today/tomorrow; after: HH:MM; branch: center. Ертең and завтра mean tomorrow; бүгін and сегодня mean today; Орталық and Центр mean center. Set all filters to null on navigation and general lists. In slot and price requests use null for all unstated filters. Never infer a filter.",
         example[req.body.locale],
         fetchModel,
       );

@@ -188,25 +188,20 @@ jobs:
           key: duohealth-llama-b7437-qwen25-q4-ubuntu24
       - name: Prepare the existing pinned llama.cpp and Qwen provider
         run: |
-          set -euo pipefail
           dst="$HOME/.cache/duohealth-llama"
-          mkdir -p "$dst"
-          if [[ ! -x "$dst/llama-server" ]]; then
-            curl -fsSL --retry 3 https://codeload.github.com/ggml-org/llama.cpp/tar.gz/refs/tags/b7437 -o "$RUNNER_TEMP/llama.tar.gz"
-            printf '13fc729656c94b3b44e9c0cf9531087094e550a826243a953e76d62cfecefac2  %s\n' "$RUNNER_TEMP/llama.tar.gz" | sha256sum -c -
-            mkdir -p "$RUNNER_TEMP/llama"
-            tar -xzf "$RUNNER_TEMP/llama.tar.gz" -C "$RUNNER_TEMP/llama" --strip-components=1
-            cmake -G Ninja -S "$RUNNER_TEMP/llama" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release \
-              -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF \
-              -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
-            cmake --build "$RUNNER_TEMP/build" --target llama-server --parallel 4
-            cp "$RUNNER_TEMP/build/bin/llama-server" "$dst/llama-server"
-          fi
-          if [[ ! -f "$dst/weights.gguf" ]]; then
-            curl -fsSL --retry 3 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true' -o "$dst/weights.gguf"
-          fi
-          printf '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  %s\n' "$dst/weights.gguf" | sha256sum -c -
+          bash scripts/setup-infinity-model.sh "$dst"
           printf 'LAB_PREVIEW_BINARY=%s\nLAB_PREVIEW_WEIGHTS=%s\n' "$dst/llama-server" "$dst/weights.gguf" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Build model-backed web candidate
+        run: pnpm --filter @mydoc/mobile exec expo export --platform web --output-dir "$RUNNER_TEMP/infinity-model-web"
+        env:
+          EXPO_PUBLIC_API_URL: same-origin
+          EXPO_PUBLIC_INFINITY_PREVIEW: '1'
       - name: Evaluate 24 fresh synthetic queries against the actual local model
         env:
           DEPLOYMENT_PROFILE: demo
@@ -222,6 +217,8 @@ jobs:
           JWT_SECRET="$(openssl rand -base64 48)"
           export CLINIC_TOKEN_ENC_KEY
           CLINIC_TOKEN_ENC_KEY="$(openssl rand -base64 32)"
+          export WEB_DIST_DIR="$RUNNER_TEMP/infinity-model-web"
+          export JURY_DIST_DIR="$GITHUB_WORKSPACE/docs/demo"
           (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/infinity-model.log" 2>&1 &
           current=$!
           trap 'kill -TERM "$current" 2>/dev/null || true' EXIT
@@ -231,3 +228,9 @@ jobs:
           done
           curl -qfsS http://127.0.0.1:8080/health | jq -e '.authProvider=="demo"'
           node --import tsx scripts/assistant-quality/infinity-final-eval.mts http://127.0.0.1:8080
+          python scripts/e2e/walk_infinity.py "$RUNNER_TEMP/infinity-model-screens" http://127.0.0.1:8080
+      - uses: actions/upload-artifact@v4
+        with:
+          name: infinity-model-screens
+          path: ${{ runner.temp }}/infinity-model-screens
+          if-no-files-found: error

@@ -9,7 +9,7 @@ export const InfinityIntentSchema = z.strictObject({
   ]),
   specialty: z.enum(["cardiology", "therapy", "pediatrics"]).nullable(),
   day: z.enum(["today", "tomorrow"]).nullable(),
-  after: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).nullable(),
+  after: z.enum(["11:00", "13:00", "16:00"]).nullable(),
   branch: z.literal("center").nullable(),
 });
 
