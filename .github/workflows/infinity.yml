@@ -125,6 +125,22 @@ jobs:
             stop_demo
           done
           test "$failures" = 0
+      - name: Build with Infinity disabled
+        run: pnpm --filter @mydoc/mobile exec expo export --platform web --output-dir "$RUNNER_TEMP/infinity-disabled"
+        env:
+          EXPO_PUBLIC_API_URL: same-origin
+          EXPO_PUBLIC_INFINITY_PREVIEW: '0'
+      - name: Verify ordinary assistant when the flag is off
+        run: |
+          set -euo pipefail
+          node scripts/start-infinity-preview.mjs "$RUNNER_TEMP/infinity-disabled" > "$RUNNER_TEMP/flag-off-gateway.log" 2>&1 &
+          demo=$!
+          trap 'kill -TERM "$demo" 2>/dev/null || true' EXIT
+          for attempt in {1..35}; do
+            if curl -qfsS http://127.0.0.1:8080/ready -o /dev/null 2>/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/e2e/walk_infinity.py "$RUNNER_TEMP/infinity-off" http://127.0.0.1:8080 flag-off
       - name: Upload preview export and screenshots
         uses: actions/upload-artifact@v4
         with:

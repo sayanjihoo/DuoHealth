@@ -249,7 +249,16 @@ export default function BookingAssistant() {
         />
       </Card>
       {infinity && command ? (
-        <InfinityAction command={command} onNavigate={(tool) => router.push(NAVIGATION_TOOLS[tool])} />
+        <InfinityAction
+          command={command}
+          onNavigate={(tool) => {
+            if (tool === "open_medical_documents") {
+              router.push({ pathname: NAVIGATION_TOOLS[tool], params: { section: "docs" } });
+            } else {
+              router.push(NAVIGATION_TOOLS[tool]);
+            }
+          }}
+        />
       ) : null}
       {awaitingData(query) ? <LoadingState /> : null}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}

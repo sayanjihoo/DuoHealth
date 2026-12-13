@@ -33,7 +33,9 @@ export function InfinityIntro({
 }) {
   return (
     <Card>
-      <AppText variant="title2" accessibilityRole="header">{tr("Помощник DuoHealth")}</AppText>
+      <AppText variant="title2" accessibilityRole="header">
+        {tr("Помощник DuoHealth")}
+      </AppText>
       <StatusChip tone="info" label={tr("Локальные правила · демо")} />
       <AppText variant="body">{tr("Навигация по клиникам, записи и кабинету пациента.")}</AppText>
       <AppText variant="caption" tone="muted">
@@ -99,23 +101,23 @@ export function InfinityAction({
   if (command.kind !== "navigate") return null;
   return (
     <>
-    <Card>
-      <AppText variant="title3">{tr(actionTitles[command.tool])}</AppText>
-      {command.tool === "get_approved_visit_preparation" ? (
-        <AppText variant="body">
-          {tr("Откройте запись и проверьте инструкции клиники. Если их нет, уточните подготовку у клиники.")}
-        </AppText>
+      <Card>
+        <AppText variant="title3">{tr(actionTitles[command.tool])}</AppText>
+        {command.tool === "get_approved_visit_preparation" ? (
+          <AppText variant="body">
+            {tr("Откройте запись и проверьте инструкции клиники. Если их нет, уточните подготовку у клиники.")}
+          </AppText>
+        ) : null}
+        {command.tool === "get_my_appointments" ? (
+          <AppText variant="body">
+            {tr("Перенос и отмена доступны в карточке записи, если это разрешено клиникой.")}
+          </AppText>
+        ) : null}
+        <Button title={tr(actionTitles[command.tool])} onPress={() => onNavigate(command.tool)} />
+      </Card>
+      {command.tool === "get_my_appointments" || command.tool === "get_approved_visit_preparation" ? (
+        <InfinityUpcoming />
       ) : null}
-      {command.tool === "get_my_appointments" ? (
-        <AppText variant="body">
-          {tr("Перенос и отмена доступны в карточке записи, если это разрешено клиникой.")}
-        </AppText>
-      ) : null}
-      <Button title={tr(actionTitles[command.tool])} onPress={() => onNavigate(command.tool)} />
-    </Card>
-    {command.tool === "get_my_appointments" || command.tool === "get_approved_visit_preparation" ? (
-      <InfinityUpcoming />
-    ) : null}
     </>
   );
 }
