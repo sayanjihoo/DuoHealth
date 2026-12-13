@@ -39,7 +39,7 @@
 
 ## Дополнение DuoHealth Infinity
 
-[Проверенный отдельный веб-предпросмотр](https://github.com/sayanjihoo/DuoHealth/releases/tag/infinity-web-preview-0.1.0) для синтетического окружения, слайды, снимки экрана и инструкция запуска. [Отчёт с доказательствами](AI_FINAL_REPORT.md) · [Инструкция Infinity](docs/demo/INFINITY_PREVIEW.md). Для Android и Expo Go используйте конкурсные ссылки из таблицы выше.
+[Проверенный отдельный веб-предпросмотр](https://github.com/sayanjihoo/DuoHealth/releases/tag/infinity-ai-final-0.1.0) для синтетического окружения, слайды, снимки экрана и инструкция запуска. [Отчёт с доказательствами](AI_FINAL_REPORT.md) · [Инструкция Infinity](docs/demo/INFINITY_PREVIEW.md). Для Android и Expo Go используйте конкурсные ссылки из таблицы выше.
 
 ## Описание проекта для формы · Русский
 
