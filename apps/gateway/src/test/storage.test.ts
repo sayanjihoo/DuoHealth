@@ -3,7 +3,11 @@ import { buildMockApp } from "@mydoc/mock-mydoc";
 import { loadConfig } from "../config";
 import { attachDemoMisState } from "../demo/misState";
 import { createMemoryStorage } from "../storage/memory";
-import { createPostgresStorage, type PostgresStorage } from "../storage/postgres";
+import {
+  bindDeploymentProfile,
+  createPostgresStorage,
+  type PostgresStorage,
+} from "../storage/postgres";
 import type { Storage } from "../storage/types";
 
 /**
@@ -20,6 +24,30 @@ async function postgres(schema: string): Promise<PostgresStorage> {
 }
 const schemaName = (tag: string) =>
   `t_${tag}_${process.pid}_${Math.random().toString(36).slice(2, 8)}`;
+
+it.skipIf(!url)(
+  "binds a database once and prevents reusing it in another environment",
+  async () => {
+    const schema = schemaName("profile");
+    const storage = await postgres(schema);
+    await bindDeploymentProfile(storage.pool, "staging");
+    await expect(bindDeploymentProfile(storage.pool, "production")).rejects.toThrow(
+      "another deployment profile",
+    );
+    const checking = await createPostgresStorage({
+      connectionString: url!,
+      schema,
+      max: 1,
+      migrateOnStart: false,
+      deploymentProfile: "staging",
+    });
+    try {
+      expect(await checking.ready()).toBe(true);
+    } finally {
+      await checking.close();
+    }
+  },
+);
 
 afterAll(async () => {
   for (const { storage, schema } of opened) {

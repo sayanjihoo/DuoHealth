@@ -38,6 +38,7 @@ export interface RegistryOptions {
   fetch?: typeof fetch;
   logger?: MyDocLogger;
   onFailure?: NonNullable<MyDocClientOptions["onFailure"]>;
+  onTiming?: NonNullable<MyDocClientOptions["onTiming"]>;
 }
 
 /**
@@ -89,6 +90,7 @@ export class ClinicRegistry {
       ...(this.options.fetch ? { fetch: this.options.fetch } : {}),
       ...(this.options.logger ? { logger: this.options.logger } : {}),
       ...(this.options.onFailure ? { onFailure: this.options.onFailure } : {}),
+      ...(this.options.onTiming ? { onTiming: this.options.onTiming } : {}),
     });
     this.clients.set(id, client);
     return client;
@@ -208,6 +210,7 @@ function mapBranches(record: ClinicRecord, branches: MyDocBranch[]): Branch[] {
     name: b.name,
     shortName: b.short_name,
     address: record.branchesMeta[String(b.id)]?.address ?? null,
+    phone: record.branchesMeta[String(b.id)]?.phone,
   }));
 }
 

@@ -77,7 +77,7 @@ async function establishSession(
     roles.push("patient");
   }
   if (identity.doctor) {
-    const access = await linkDoctorAccess(deps.storage, deps.registry, user.id, identity);
+    const access = await linkDoctorAccess(deps.storage, deps.registry, user.id, identity, deps.now);
     if (access.length) roles.push("doctor");
   }
   if (!roles.includes(role)) {

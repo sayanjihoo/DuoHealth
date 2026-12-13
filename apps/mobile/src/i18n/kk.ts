@@ -19,6 +19,7 @@ export const kk: Translations = {
     loading: "Жүктеудеміз…",
   },
   welcome: {
+    catalog: "Дәрігер мен уақытты табу",
     title: "MyDoc",
     subtitle: "MyDoc-қа қосылған барлық клиникаларда дәрігерге жазылу, қабылдаулар және нәтижелер.",
     patient: "Пациент ретінде кіру",

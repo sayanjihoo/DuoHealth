@@ -7,10 +7,34 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
+  const profile = process.env.EXPO_PUBLIC_DEPLOYMENT_PROFILE;
+  const managed = profile === "staging" || profile === "production";
+  if (managed) {
+    const url = new URL(process.env.EXPO_PUBLIC_API_URL ?? "");
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.pathname !== "/" ||
+      url.hostname === "mydocgateway-production.up.railway.app"
+    ) {
+      throw new Error(
+        "Set EXPO_PUBLIC_API_URL to the approved HTTPS gateway origin for this build",
+      );
+    }
+  }
+  const bundleId = managed ? `kz.duotech.mydoc.${profile}` : undefined;
   return {
     ...config,
     name: config.name ?? "MyDoc",
     slug: config.slug ?? "mydoc-mobile",
-    android: { ...config.android, ...(googleServicesFile ? { googleServicesFile } : {}) },
+    ...(bundleId ? { ios: { ...config.ios, bundleIdentifier: bundleId } } : {}),
+    android: {
+      ...config.android,
+      ...(bundleId ? { package: bundleId } : {}),
+      ...(googleServicesFile ? { googleServicesFile } : {}),
+    },
   };
 };

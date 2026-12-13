@@ -45,7 +45,16 @@ export const NewClinicSchema = z.object({
   defaultCountryId: z.number().int().positive().default(1),
   slotStepMin: z.number().int().min(5).max(60).default(15),
   branchesMeta: z
-    .record(z.string(), z.object({ address: z.string().max(300).nullable() }))
+    .record(
+      z.string(),
+      z.object({
+        address: z.string().max(300).nullable(),
+        phone: z
+          .string()
+          .regex(/^\+\d{7,15}$/)
+          .optional(),
+      }),
+    )
     .default({}),
   capabilities: z.partialRecord(z.enum(CAPABILITIES), CapabilityModeSchema).default({}),
 });

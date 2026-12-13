@@ -47,6 +47,8 @@ export function registerMetaRoutes(app: FastifyInstance, deps: GatewayDeps): voi
     },
     async (_req, reply) => {
       reply.header("cache-control", "no-store");
+      if (["staging", "production"].includes(deps.config.profile) && !deps.authProvider.available)
+        return reply.code(503).send({ status: "unavailable" });
       if (!(await deps.storage.ready())) return reply.code(503).send({ status: "unavailable" });
       return reply.code(200).send({ status: "ready" });
     },

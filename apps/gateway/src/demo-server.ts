@@ -26,7 +26,13 @@ import { createPreviewRuntime } from "./assistant/previewRuntime";
 
 const MOCK_ORIGIN = "http://mock.internal";
 
-const base = loadConfig();
+const base = loadConfig({
+  ...process.env,
+  DEPLOYMENT_PROFILE: process.env.DEPLOYMENT_PROFILE ?? "demo",
+});
+if (!["demo", "development", "test"].includes(base.profile)) {
+  throw new Error("The demo entrypoint cannot use a live deployment profile");
+}
 const publicUrl = (process.env.PUBLIC_URL ?? `http://localhost:${base.port}`).replace(/\/+$/, "");
 const webDir = process.env.WEB_DIST_DIR ? resolve(process.env.WEB_DIST_DIR) : null;
 const juryDir = process.env.JURY_DIST_DIR ? resolve(process.env.JURY_DIST_DIR) : null;

@@ -10,9 +10,17 @@ const receipt = z.object({ snapshotAt: z.iso.datetime(), copies: z.literal(2) })
 export function registerOperations(app: FastifyInstance, config: GatewayConfig, now: () => number) {
   const http = new Map<
     string,
-    { requests: number; errors: number; conflicts: number; latency: number[] }
+    { requests: number; success: number; errors: number; conflicts: number; latency: number[] }
   >();
   const mydoc = { failures: 0, timeouts: 0, rateLimited: 0, queueOverflows: 0 };
+  let refreshReplays = 0;
+  const histogram = () => Array<number>(latencyBoundsMs.length + 1).fill(0);
+  const io = { queue: histogram(), upstream: histogram() };
+  const countLatency = (buckets: number[], ms: number) => {
+    const index = latencyBoundsMs.findIndex((bound) => ms <= bound);
+    const bucket = index < 0 ? latencyBoundsMs.length : index;
+    buckets[bucket] = (buckets[bucket] ?? 0) + 1;
+  };
 
   app.addHook("onRequest", async (req, reply) => {
     reply.header("x-request-id", req.id);
@@ -24,16 +32,16 @@ export function registerOperations(app: FastifyInstance, config: GatewayConfig, 
     const key = `${req.method} ${route}`;
     const row = http.get(key) ?? {
       requests: 0,
+      success: 0,
       errors: 0,
       conflicts: 0,
-      latency: Array<number>(latencyBoundsMs.length + 1).fill(0),
+      latency: histogram(),
     };
     row.requests++;
+    if (reply.statusCode >= 200 && reply.statusCode < 300) row.success++;
     if (reply.statusCode >= 500) row.errors++;
     if (reply.statusCode === 409) row.conflicts++;
-    const index = latencyBoundsMs.findIndex((bound) => reply.elapsedTime <= bound);
-    const bucket = index < 0 ? latencyBoundsMs.length : index;
-    row.latency[bucket] = (row.latency[bucket] ?? 0) + 1;
+    countLatency(row.latency, reply.elapsedTime);
     http.set(key, row);
     if (reply.statusCode >= 500 || reply.statusCode === 409)
       req.log.warn(
@@ -67,11 +75,21 @@ export function registerOperations(app: FastifyInstance, config: GatewayConfig, 
 
   return {
     recordMyDocFailure,
+    recordMyDocTiming(queueMs: number, upstreamMs: number) {
+      countLatency(io.queue, queueMs);
+      countLatency(io.upstream, upstreamMs);
+    },
+    recordRefreshReplay() {
+      refreshReplays++;
+      app.log.warn({ event: "refresh_replay" }, "device session revoked");
+    },
     async snapshot() {
       return {
         latencyBoundsMs,
         http: Object.fromEntries(http),
         mydoc,
+        mydocLatency: { queue: [...io.queue], upstream: [...io.upstream] },
+        security: { refreshReplays },
         backup: await getBackupStatus(),
       };
     },

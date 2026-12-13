@@ -1,0 +1,13 @@
+{
+  "project": "DuoHealth",
+  "production_approved": false,
+  "gates": {
+    "engineering_implementation": {"status": "BLOCKED", "detail": "Production identities, approved booking verification, native signing and infrastructure configuration are incomplete."},
+    "real_mydoc_integration": {"status": "BLOCKED", "detail": "Read-only sandbox evidence exists. Approved synthetic patient, booking permission and desktop reconciliation are still required."},
+    "independent_security_review": {"status": "NOT RUN", "detail": "Internal defensive checks only."},
+    "physical_android_ios_acceptance": {"status": "NOT RUN", "detail": "No physical devices available in the workspace."},
+    "infrastructure_and_legal_approval": {"status": "BLOCKED", "detail": "MyDoc has not provided approved hosting, telemetry, backup locations or legal approval."},
+    "controlled_pilot": {"status": "BLOCKED", "detail": "Requires acceptance of scope, integration, security and operational controls."},
+    "customer_production_acceptance": {"status": "NOT RUN", "detail": "Requires results of the controlled pilot and MyDoc sign-off."}
+  }
+}

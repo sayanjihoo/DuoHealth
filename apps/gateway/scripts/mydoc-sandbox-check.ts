@@ -48,6 +48,7 @@ if (
 
 const config = loadConfig({
   NODE_ENV: "test",
+  DEPLOYMENT_PROFILE: "test-sandbox",
   AUTH_PROVIDER: "mydoc",
   LOG_LEVEL: "silent",
   JWT_SECRET: randomBytes(48).toString("hex"),

@@ -2,6 +2,9 @@ import { buildGateway } from "./app";
 import { loadConfig } from "./config";
 
 const config = loadConfig();
+if (config.env === "production" && config.profile === "development") {
+  throw new Error("Set DEPLOYMENT_PROFILE for a deployed Gateway");
+}
 const { app, deps } = await buildGateway({ config });
 
 await app.listen({ host: config.host, port: config.port });

@@ -73,9 +73,13 @@ const REDACT = [
 export async function createStorage(config: GatewayConfig): Promise<Storage> {
   if (config.storage === "postgres") {
     if (!config.databaseUrl) throw new Error("DATABASE_URL is required when STORAGE=postgres");
+    const profile = config.profile;
     return createPostgresStorage({
       connectionString: config.databaseUrl,
       migrateOnStart: config.databaseMigrate,
+      ...(profile === "demo" || profile === "staging" || profile === "production"
+        ? { deploymentProfile: profile }
+        : {}),
     });
   }
   return createMemoryStorage({ clinicsFile: config.clinicsFile });
@@ -90,7 +94,7 @@ export async function buildGateway(
       options.logger === false
         ? false
         : { level: config.logLevel, redact: { paths: REDACT, censor: "[redacted]" } },
-    trustProxy: true,
+    trustProxy: config.trustProxy,
     logController: new LogController({ disableRequestLogging: true }),
     requestIdHeader: false,
     genReqId: () => randomUUID(),
@@ -100,6 +104,21 @@ export async function buildGateway(
   app.setSerializerCompiler(serializerCompiler);
 
   const storage = options.storage ?? (await createStorage(config));
+  try {
+    const saved = await storage.clinics.list();
+    if (
+      (config.profile === "demo" && saved.some((clinic) => clinic.source !== "mock")) ||
+      (["test-sandbox", "staging", "production"].includes(config.profile) &&
+        saved.some((clinic) => clinic.source !== "mydoc"))
+    ) {
+      throw new Error("Database contains clinics from a different deployment profile");
+    }
+  } catch (error) {
+    if (!options.storage && "close" in storage) {
+      await (storage as { close(): Promise<void> }).close();
+    }
+    throw error;
+  }
   app.log.info({ storage: storage.kind }, "storage ready");
   // A storage the gateway opened itself is closed with it (the pool of PostgreSQL connections).
   if (!options.storage && "close" in storage) {
@@ -115,6 +134,7 @@ export async function buildGateway(
     minTimeMs: config.mydocMinTimeMs,
     timeoutMs: config.mydocTimeoutMs,
     onFailure: operations.recordMyDocFailure,
+    onTiming: operations.recordMyDocTiming,
     ...(options.mydocFetch ? { fetch: options.mydocFetch } : {}),
     logger: { debug: (o, m) => app.log.debug(o, m), warn: (o, m) => app.log.warn(o, m) },
   });
@@ -123,6 +143,7 @@ export async function buildGateway(
     jwtSecret: config.jwtSecret,
     accessTokenTtlSec: config.accessTokenTtlSec,
     refreshTokenTtlDays: config.refreshTokenTtlDays,
+    onRefreshReplay: operations.recordRefreshReplay,
     ...(options.now ? { now: options.now } : {}),
   });
   const authProvider: AuthProvider =
@@ -165,6 +186,15 @@ export async function buildGateway(
   }
 
   registerErrorHandling(app);
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.url.startsWith("/v1/auth/")) reply.header("cache-control", "no-store");
+    if (config.profile === "test-sandbox" && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+      throw new AppError(
+        "FORBIDDEN",
+        "Публичный интерфейс тестового контура доступен только для чтения.",
+      );
+    }
+  });
   await app.register(cors, {
     origin: config.corsOrigins.length ? config.corsOrigins : false,
     credentials: false,
@@ -206,7 +236,8 @@ export async function buildGateway(
 
   // Everything below requires a valid session.
   await app.register(async (secured) => {
-    secured.addHook("onRequest", async (req) => {
+    secured.addHook("onRequest", async (req, reply) => {
+      reply.header("cache-control", "no-store");
       const header = req.headers.authorization;
       if (!header?.startsWith("Bearer ")) throw new AppError("UNAUTHORIZED");
       req.auth = await sessions.authenticate(header.slice("Bearer ".length));

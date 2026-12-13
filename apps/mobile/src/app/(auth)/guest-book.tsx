@@ -48,12 +48,10 @@ export default function GuestBook() {
         intro={
           <View style={styles.head}>
             <AppText variant="title2" accessibilityRole="header">
-              {tr("Запись без аккаунта")}
+              {tr("Клиники и запись")}
             </AppText>
             <AppText variant="caption" tone="muted">
-              {tr(
-                "Выберите клинику. Если вы уже лечились в ней, запись добавится в вашу карточку.",
-              )}
+              {tr("Выберите клинику, чтобы посмотреть услуги, цены и свободное время.")}
             </AppText>
             {clinics.length > 1 ? (
               <View style={styles.chips}>

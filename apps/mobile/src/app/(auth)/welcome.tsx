@@ -55,16 +55,16 @@ export default function Welcome() {
           </View>
           <TextSizeButton />
         </View>
-        <Button title={t("welcome.patient")} onPress={() => router.push("/patient-login")} />
+        <Button title={t("welcome.catalog")} onPress={() => router.push("/guest-book")} />
         <Button
-          title={t("welcome.doctor")}
+          title={t("welcome.patient")}
           variant="secondary"
-          onPress={() => router.push("/doctor-login")}
+          onPress={() => router.push("/patient-login")}
         />
         <Button
-          title={t("welcome.firstVisit")}
+          title={t("welcome.doctor")}
           variant="quiet"
-          onPress={() => router.push("/guest-book")}
+          onPress={() => router.push("/doctor-login")}
         />
       </View>
     </ScrollView>

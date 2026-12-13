@@ -33,6 +33,10 @@ const httpsOrigins = z.string().transform((input, ctx) => {
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DEPLOYMENT_PROFILE: z
+    .enum(["development", "test", "demo", "test-sandbox", "staging", "production"])
+    .optional(),
+  TRUST_PROXY_CIDRS: z.string().default(""),
   GATEWAY_HOST: z.string().default("0.0.0.0"),
   GATEWAY_PORT: z.coerce.number().int().default(8080),
   PORT: z.coerce.number().int().optional(),
@@ -110,6 +114,8 @@ function tokenKey(v: string): Buffer {
 
 export interface GatewayConfig {
   env: Env["NODE_ENV"];
+  profile: NonNullable<Env["DEPLOYMENT_PROFILE"]>;
+  trustProxy: false | string[];
   host: string;
   port: number;
   logLevel: Env["LOG_LEVEL"];
@@ -153,6 +159,69 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
   }
   const env = parsed.data;
   const key = tokenKey(env.CLINIC_TOKEN_ENC_KEY);
+  const profile = env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === "test" ? "test" : "development");
+  const envClinics = clinicsFromEnv(source);
+  const corsOrigins = env.CORS_ORIGINS.split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const trusted = env.TRUST_PROXY_CIDRS.split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const managed = profile === "staging" || profile === "production";
+  const live = managed || profile === "test-sandbox";
+
+  if (profile === "demo" && (env.AUTH_PROVIDER !== "demo" || envClinics.length > 0)) {
+    throw new Error("The demo profile accepts only synthetic identity and clinics");
+  }
+  if (
+    live &&
+    (env.AUTH_PROVIDER !== "mydoc" ||
+      env.DEMO_SEED_CLINICS ||
+      env.CLINICS_FILE ||
+      env.MYDOC_ALLOW_FIRST_BOOKING ||
+      env.ASSISTANT_LAB_CHAT_ENABLED ||
+      env.ASSISTANT_OPENAI_API_KEY ||
+      env.MYDOC_MIN_TIME_MS < 2_000)
+  ) {
+    throw new Error(
+      "Live profiles require MyDoc identity, a 2 s limit and no demo, guest write or AI settings",
+    );
+  }
+  if (profile === "test-sandbox" && (env.SYNC_INTERVAL_MS !== 0 || env.STORAGE !== "memory")) {
+    throw new Error(
+      "The read-only sandbox profile requires isolated memory and SYNC_INTERVAL_MS=0",
+    );
+  }
+  if (managed) {
+    let database: URL | undefined;
+    try {
+      database = new URL(env.DATABASE_URL ?? "");
+    } catch {
+      /* Report only the setting name. */
+    }
+    if (
+      env.NODE_ENV !== "production" ||
+      env.STORAGE !== "postgres" ||
+      env.DATABASE_MIGRATE ||
+      !database ||
+      !["postgres:", "postgresql:"].includes(database.protocol) ||
+      database.searchParams.getAll("sslmode").join(",") !== "verify-full"
+    ) {
+      throw new Error(
+        "Staging and production require pre-migrated PostgreSQL with sslmode=verify-full",
+      );
+    }
+    if (
+      !isBase64Key(env.CLINIC_TOKEN_ENC_KEY) ||
+      !/^[A-Za-z0-9+/]{64}$/.test(env.JWT_SECRET) ||
+      env.ACCESS_TOKEN_TTL_SEC > 900 ||
+      !httpsOrigins.safeParse(corsOrigins.join(",") || "https://unused.invalid").success
+    ) {
+      throw new Error(
+        "Staging and production require random base64 keys, short access tokens and HTTPS origins",
+      );
+    }
+  }
 
   if (env.NODE_ENV === "production") {
     if (WEAK_SECRETS.some((w) => env.JWT_SECRET.includes(w))) {
@@ -173,12 +242,12 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
 
   return {
     env: env.NODE_ENV,
+    profile,
+    trustProxy: trusted.length ? trusted : false,
     host: env.GATEWAY_HOST,
     port: env.PORT ?? env.GATEWAY_PORT,
     logLevel: env.LOG_LEVEL,
-    corsOrigins: env.CORS_ORIGINS.split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
+    corsOrigins,
     ...(env.ASSISTANT_OPENAI_API_KEY
       ? {
           assistantModel: {
@@ -209,7 +278,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     backupMaxAgeHours: env.BACKUP_MAX_AGE_HOURS,
     clinicsFile: env.CLINICS_FILE,
     demoSeedClinics: env.DEMO_SEED_CLINICS,
-    envClinics: clinicsFromEnv(source),
+    envClinics,
     mock: {
       url: env.MOCK_MYDOC_URL,
       tokens: { alpha: env.MOCK_TOKEN_ALPHA, beta: env.MOCK_TOKEN_BETA },

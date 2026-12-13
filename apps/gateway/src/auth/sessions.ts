@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 import { AppError, type AuthTokens, type Role } from "@mydoc/shared";
-import { randomToken, safeEqual, sha256 } from "../lib/crypto";
+import { randomToken, sha256 } from "../lib/crypto";
 import type { AppUser, SessionRecord, Storage } from "../storage/types";
 
 const ISSUER = "mydoc-gateway";
@@ -13,6 +13,7 @@ export interface SessionServiceOptions {
   accessTokenTtlSec: number;
   refreshTokenTtlDays: number;
   now?: () => number;
+  onRefreshReplay?: () => void;
 }
 
 export interface AuthContext {
@@ -23,8 +24,8 @@ export interface AuthContext {
 
 /**
  * Our own sessions (MyDoc has none for app users): short access JWT (15 min) + rotating refresh
- * token (30 days). Only the refresh token HASH is stored. Re-use of a rotated refresh token
- * revokes the whole session (token theft signal).
+ * token (30 days). Only hashes are stored. Re-use of a recently rotated credential revokes
+ * the session. Unknown credentials fail without affecting the device's session.
  */
 export class SessionService {
   private readonly key: Uint8Array;
@@ -45,6 +46,7 @@ export class SessionService {
       roles,
       activeRole,
       refreshTokenHash: sha256(secret),
+      generation: 0,
       expiresAt: new Date(this.now() + this.options.refreshTokenTtlDays * 86_400_000),
       createdAt: now,
       lastUsedAt: now,
@@ -56,23 +58,29 @@ export class SessionService {
   }
 
   async refresh(refreshToken: string) {
-    const [sessionId, secret] = refreshToken.split(".");
+    const [sessionId, secret, extra] = refreshToken.split(".");
+    if (!sessionId || !secret || extra !== undefined) throw new AppError("UNAUTHORIZED");
     const session = sessionId ? await this.options.storage.sessions.get(sessionId) : null;
-    if (!session || !secret || session.revokedAt || session.expiresAt.getTime() <= this.now()) {
+    const at = new Date(this.now());
+    if (!session || session.revokedAt || session.expiresAt <= at) {
       throw new AppError("UNAUTHORIZED");
     }
-    if (!safeEqual(session.refreshTokenHash, sha256(secret))) {
-      await this.revoke(session.id);
-      throw new AppError("UNAUTHORIZED");
-    }
+    const hash = sha256(secret);
     const next = randomToken();
-    const patch = {
-      refreshTokenHash: sha256(next),
-      lastUsedAt: new Date(this.now()),
-      expiresAt: new Date(this.now() + this.options.refreshTokenTtlDays * 86_400_000),
-    };
-    await this.options.storage.sessions.update(session.id, patch);
-    const updated = { ...session, ...patch };
+    const updated = await this.options.storage.sessions.rotate(session.id, {
+      expectedGeneration: session.generation,
+      expectedHash: hash,
+      nextHash: sha256(next),
+      at,
+      expiresAt: new Date(at.getTime() + this.options.refreshTokenTtlDays * 86_400_000),
+      role: session.activeRole,
+    });
+    if (!updated) {
+      if (await this.options.storage.sessions.revokeReused(session.id, hash, at)) {
+        this.options.onRefreshReplay?.();
+      }
+      throw new AppError("UNAUTHORIZED");
+    }
     return { session: updated, tokens: await this.tokensFor(updated, next) };
   }
 
@@ -82,32 +90,40 @@ export class SessionService {
       throw new AppError("FORBIDDEN", "Эта роль недоступна для вашей учётной записи.");
     }
     const secret = randomToken();
-    const patch = {
-      activeRole: role,
-      refreshTokenHash: sha256(secret),
-      lastUsedAt: new Date(this.now()),
-    };
-    await this.options.storage.sessions.update(session.id, patch);
-    const updated = { ...session, ...patch };
+    const updated = await this.options.storage.sessions.rotate(session.id, {
+      expectedGeneration: session.generation,
+      expectedHash: session.refreshTokenHash,
+      nextHash: sha256(secret),
+      at: new Date(this.now()),
+      expiresAt: session.expiresAt,
+      role,
+    });
+    if (!updated) throw new AppError("UNAUTHORIZED");
     return { session: updated, tokens: await this.tokensFor(updated, secret) };
   }
 
   async revoke(sessionId: string): Promise<void> {
-    await this.options.storage.sessions.update(sessionId, { revokedAt: new Date(this.now()) });
+    await this.options.storage.sessions.revoke(sessionId, new Date(this.now()));
   }
 
   /** Verifies the access token AND that the session is still alive (logout is immediate). */
   async authenticate(accessToken: string): Promise<AuthContext> {
     let sid: unknown;
     let role: unknown;
+    let generation: unknown;
+    let subject: unknown;
     try {
       const { payload } = await jwtVerify(accessToken, this.key, {
         issuer: ISSUER,
         audience: AUDIENCE,
+        algorithms: ["HS256"],
+        requiredClaims: ["exp", "iat", "sub"],
         currentDate: new Date(this.now()),
       });
       sid = payload.sid;
       role = payload.role;
+      generation = payload.generation;
+      subject = payload.sub;
     } catch {
       throw new AppError("UNAUTHORIZED");
     }
@@ -116,7 +132,12 @@ export class SessionService {
       throw new AppError("UNAUTHORIZED");
     }
     // A token minted before a role switch must not act in the new role (or vice versa).
-    if (role !== session.activeRole) throw new AppError("UNAUTHORIZED");
+    if (
+      role !== session.activeRole ||
+      generation !== session.generation ||
+      subject !== session.userId
+    )
+      throw new AppError("UNAUTHORIZED");
     const user = await this.options.storage.users.findById(session.userId);
     if (!user) throw new AppError("UNAUTHORIZED");
     return { user, session, role: session.activeRole };
@@ -129,6 +150,7 @@ export class SessionService {
       sid: session.id,
       role: session.activeRole,
       roles: session.roles,
+      generation: session.generation,
     })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setSubject(session.userId)

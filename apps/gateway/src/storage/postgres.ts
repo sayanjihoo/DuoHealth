@@ -5,6 +5,7 @@ import {
   WAITLIST_OFFER_LEAD_MS,
   WAITLIST_OFFER_TTL_MS,
 } from "@mydoc/shared";
+import { REFRESH_REPLAY_HISTORY_LIMIT } from "./types";
 import type {
   AppUser,
   AuditEntry,
@@ -216,6 +217,18 @@ create table snapshots (
           alter table waitlist_offers add column booked_at timestamptz;`,
   },
   { version: 6, sql: "alter table waitlist_offers add column released_at timestamptz" },
+  {
+    version: 7,
+    sql: `alter table sessions add column generation integer not null default 0,
+            add column used_refresh_hashes text[] not null default '{}';`,
+  },
+  {
+    version: 8,
+    sql: `create table gateway_environment (
+            singleton boolean primary key default true check (singleton),
+            profile text not null check (profile in ('demo', 'staging', 'production'))
+          );`,
+  },
 ];
 
 /** Applies pending migrations once, under a transaction-scoped advisory lock. */
@@ -294,6 +307,7 @@ const sessionFrom = (r: Row): SessionRecord => ({
   roles: r.roles,
   activeRole: r.active_role,
   refreshTokenHash: r.refresh_token_hash,
+  generation: r.generation,
   expiresAt: r.expires_at,
   createdAt: r.created_at,
   lastUsedAt: r.last_used_at,
@@ -390,16 +404,6 @@ const USER_COLUMNS = {
   consentVersion: "consent_version",
   consentAcceptedAt: "consent_accepted_at",
 };
-const SESSION_COLUMNS = {
-  roles: "roles",
-  activeRole: "active_role",
-  refreshTokenHash: "refresh_token_hash",
-  expiresAt: "expires_at",
-  createdAt: "created_at",
-  lastUsedAt: "last_used_at",
-  revokedAt: "revoked_at",
-  deviceInfo: "device_info",
-};
 const SUB_COLUMNS = {
   clinicId: "clinic_id",
   branchId: "branch_id",
@@ -418,7 +422,25 @@ export interface PostgresStorage extends Storage {
   close(): Promise<void>;
 }
 
+export type PersistedProfile = "demo" | "staging" | "production";
+
+/** Only an operator with migration privileges may bind an unbound database. */
+export async function bindDeploymentProfile(db: Queryable, profile: PersistedProfile) {
+  await db.query(
+    `insert into gateway_environment (profile)
+       select $1 where not exists (
+         select 1 from clinics where source <> case when $1 = 'demo' then 'mock' else 'mydoc' end
+       ) and ($1 = 'demo' or not exists (select 1 from demo_credentials))
+       on conflict (singleton) do nothing`,
+    [profile],
+  );
+  const result = await db.query<{ profile: string }>("select profile from gateway_environment");
+  if (result.rows[0]?.profile !== profile)
+    throw new Error("Database belongs to another deployment profile");
+}
+
 export interface PostgresOptions {
+  deploymentProfile?: PersistedProfile;
   connectionString: string;
   /** Tests: a schema of their own (created if missing), so runs never see each other's rows. */
   schema?: string;
@@ -469,7 +491,14 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
     const query = { text: "select version from schema_migrations", query_timeout: 1_500 };
     const result = await pool.query<{ version: number }>(query);
     const applied = new Set(result.rows.map((row) => row.version));
-    return MIGRATIONS.every(({ version }) => applied.has(version));
+    if (!MIGRATIONS.every(({ version }) => applied.has(version))) return false;
+    if (!options.deploymentProfile) return true;
+    const bindingQuery = {
+      text: "select profile from gateway_environment",
+      query_timeout: 1_500,
+    };
+    const binding = await pool.query<{ profile: string }>(bindingQuery);
+    return binding.rows[0]?.profile === options.deploymentProfile;
   };
   // An idle client losing its connection must not crash the process; the next query reconnects.
   pool.on("error", () => undefined);
@@ -478,6 +507,7 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
       if (options.migrateOnStart !== false) {
         if (options.schema) await pool.query(`create schema if not exists ${options.schema}`);
         await migrate(pool);
+        if (options.deploymentProfile) await bindDeploymentProfile(pool, options.deploymentProfile);
       } else if (!(await schemaIsCurrent())) {
         throw new Error("Database schema requires migration");
       }
@@ -620,8 +650,8 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
       create: async (s) => {
         await db.query(
           `insert into sessions (id, user_id, roles, active_role, refresh_token_hash, expires_at,
-             created_at, last_used_at, revoked_at, device_info)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+             created_at, last_used_at, revoked_at, device_info, generation)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
           [
             s.id,
             s.userId,
@@ -633,12 +663,54 @@ export async function createPostgresStorage(options: PostgresOptions): Promise<P
             s.lastUsedAt,
             s.revokedAt,
             s.deviceInfo,
+            s.generation,
           ],
         );
       },
       get: (id) => one("select * from sessions where id = $1", [id], sessionFrom),
-      update: (id, patch) =>
-        patchRow(db, "sessions", SESSION_COLUMNS, { column: "id", value: id }, patch),
+      listActive: (userId, at) =>
+        many(
+          `select * from sessions where user_id = $1 and revoked_at is null and expires_at > $2
+          order by last_used_at desc`,
+          [userId, at],
+          sessionFrom,
+        ),
+      rotate: (id, r) =>
+        one(
+          `update sessions
+              set used_refresh_hashes = (array_prepend(refresh_token_hash, used_refresh_hashes))[1:$8],
+                  refresh_token_hash = $4, generation = generation + 1,
+                  last_used_at = $5, expires_at = $6, active_role = $7
+            where id = $1 and generation = $2 and refresh_token_hash = $3
+              and revoked_at is null and expires_at > $5 and $7 = any(roles)
+          returning *`,
+          [
+            id,
+            r.expectedGeneration,
+            r.expectedHash,
+            r.nextHash,
+            r.at,
+            r.expiresAt,
+            r.role,
+            REFRESH_REPLAY_HISTORY_LIMIT,
+          ],
+          sessionFrom,
+        ),
+      revokeReused: async (id, hash, at) =>
+        (
+          await db.query(
+            `update sessions set revoked_at = $3
+            where id = $1 and $2 = any(used_refresh_hashes)
+              and revoked_at is null and expires_at > $3`,
+            [id, hash, at],
+          )
+        ).rowCount === 1,
+      revoke: async (id, at) => {
+        await db.query("update sessions set revoked_at = $2 where id = $1 and revoked_at is null", [
+          id,
+          at,
+        ]);
+      },
     },
 
     demoCredentials: {

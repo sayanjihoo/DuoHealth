@@ -109,6 +109,9 @@ export function registerAdminRoutes(
     },
     async (req, reply) => {
       requireAdmin(req);
+      if (deps.config.profile === "demo" || deps.config.profile === "test-sandbox") {
+        throw new AppError("FORBIDDEN", "Клиники этого окружения настраивает оператор.");
+      }
       const { record, branches } = await onboardClinic(req.body, {
         storage: deps.storage,
         tokenKey: deps.config.clinicTokenKey,

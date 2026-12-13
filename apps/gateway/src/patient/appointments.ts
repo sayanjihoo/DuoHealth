@@ -241,20 +241,28 @@ export async function availability(
     if (!durationSec) durationSec = 20 * 60;
     const notBefore =
       day === today ? secondsSinceMyDocMidnight(now) + SAME_DAY_LEAD_MINUTES * 60 : 0;
-    const times = generateStartTimes(
-      res.slots.map((s) => ({ from: Number(s.from), to: Number(s.to) })),
-      durationSec,
-      { stepMinutes: record.slotStepMin, notBeforeSeconds: notBefore },
-    ).map((t) => ({ time: t.time, part: t.part }));
+    const times =
+      day < today || (date !== undefined && day !== date)
+        ? []
+        : generateStartTimes(
+            res.slots.map((s) => ({ from: Number(s.from), to: Number(s.to) })),
+            durationSec,
+            { stepMinutes: record.slotStepMin, notBeforeSeconds: notBefore },
+          ).map((t) => ({ time: t.time, part: t.part }));
     return {
-      date: day,
+      date: date ?? day,
       durationSec,
       times,
-      availableDates: res.available_dates.map((d) => normalizeMyDocDay(d)),
+      availableDates: res.available_dates
+        .map((d) => normalizeMyDocDay(d))
+        .filter((d) => d >= today),
     };
   };
 
   let result = await startsOn(q.date);
+  if (!q.date && result.date < today && result.availableDates[0]) {
+    result = await startsOn(result.availableDates[0]);
+  }
   // MyDoc may still list today while every start is already too close to "now". Today's answer
   // comes from the 30 s cache, so this check is free in the usual flow (first day → that day).
   if (result.availableDates.includes(today)) {

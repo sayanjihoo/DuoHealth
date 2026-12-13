@@ -36,6 +36,11 @@ export const BranchSchema = z.object({
   shortName: z.string().nullable(),
   /** MyDoc /branches has no address — it comes from the gateway clinic registry. */
   address: z.string().nullable(),
+  /** Public switchboard number maintained by the clinic operator. */
+  phone: z
+    .string()
+    .regex(/^\+\d{7,15}$/)
+    .optional(),
 });
 export type Branch = z.infer<typeof BranchSchema>;
 

@@ -37,7 +37,7 @@ export class Notifications {
   async deliver(item: InboxItem): Promise<void> {
     if (!(await this.deps.registry.allowsAccountAccess(item.clinicId))) return;
     const clinic = await this.deps.registry.get(item.clinicId);
-    if (clinic.source === "mydoc" && item.role === "patient") {
+    if (clinic.source === "mydoc") {
       const memberships = await this.deps.storage.memberships.listByUser(item.userId, item.role);
       if (
         !memberships.some(

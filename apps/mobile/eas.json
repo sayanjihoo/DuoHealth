@@ -17,10 +17,19 @@
         "EXPO_PUBLIC_API_URL": "https://mydocgateway-production.up.railway.app"
       }
     },
+    "staging": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_DEPLOYMENT_PROFILE": "staging" }
+    },
     "production": {
       "autoIncrement": true,
+      "distribution": "store",
+      "environment": "production",
+      "android": { "buildType": "app-bundle" },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://mydocgateway-production.up.railway.app"
+        "EXPO_PUBLIC_DEPLOYMENT_PROFILE": "production"
       }
     }
   },

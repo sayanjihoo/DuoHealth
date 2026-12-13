@@ -44,10 +44,7 @@ export function registerInboxRoutes(app: FastifyInstance, deps: GatewayDeps): vo
       const allowed = new Set(memberships.map((membership) => membership.clinicId));
       const names = new Map(
         clinics
-          .filter(
-            (clinic) =>
-              clinic.source === "mock" || auth.role !== "patient" || allowed.has(clinic.id),
-          )
+          .filter((clinic) => clinic.source === "mock" || allowed.has(clinic.id))
           .map((clinic) => [clinic.id, clinic.name]),
       );
       const items = stored.filter((item) => names.has(item.clinicId));

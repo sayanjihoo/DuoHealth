@@ -18,9 +18,13 @@ export function membershipIsCurrent(
   source: ClinicSource,
   now: number,
 ): boolean {
-  if (source !== "mydoc" || membership.role !== "patient") return true;
+  if (source !== "mydoc") return true;
   const age = now - membership.linkedAt.getTime();
-  return !!membership.mydocPatientId && age >= 0 && age < LIVE_PATIENT_LINK_TTL_MS;
+  const proven =
+    membership.role === "patient"
+      ? !!membership.mydocPatientId
+      : !!membership.mydocUserId && membership.branchIds.length > 0;
+  return proven && age >= 0 && age < LIVE_PATIENT_LINK_TTL_MS;
 }
 
 /**
@@ -101,10 +105,13 @@ export async function linkDoctorAccess(
   registry: ClinicRegistry,
   userId: string,
   identity: AuthIdentity,
+  now: () => number = Date.now,
 ): Promise<MembershipRecord[]> {
-  const known = new Set((await registry.accountClinics()).map((c) => c.id));
+  const known = new Map((await registry.accountClinics()).map((c) => [c.id, c.source]));
   const memberships: MembershipRecord[] = (identity.doctor?.clinics ?? [])
-    .filter((c) => known.has(c.clinicId))
+    .filter(
+      (c) => known.has(c.clinicId) && (known.get(c.clinicId) === "mock" || c.branchIds.length > 0),
+    )
     .map((c) => ({
       userId,
       role: "doctor" as Role,
@@ -112,7 +119,7 @@ export async function linkDoctorAccess(
       mydocPatientId: null,
       mydocUserId: c.mydocUserId,
       branchIds: c.branchIds,
-      linkedAt: new Date(),
+      linkedAt: new Date(now()),
     }));
   await storage.memberships.replaceForRole(userId, "doctor", memberships);
   return memberships;

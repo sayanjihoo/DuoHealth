@@ -1,5 +1,5 @@
 import { type ReactNode, useContext, useRef, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { Keyboard, Linking, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type {
   Appointment,
@@ -285,6 +285,7 @@ function BookingFlow({
           clinicId={clinic.id}
           clinicName={clinic.name}
           demo={clinic.source === "mock"}
+          readOnly={!hasCard && clinic.source === "mydoc"}
           branch={branch}
           service={service}
           doctor={doctor}
@@ -569,6 +570,7 @@ function ConfirmStep(props: {
   clinicId: string;
   clinicName: string;
   demo: boolean;
+  readOnly: boolean;
   branch: Branch;
   service: BookingService;
   doctor: BookingDoctor;
@@ -597,6 +599,7 @@ function ConfirmStep(props: {
   };
   const [draft, setDraft] = useState<NewPatientDraft>(EMPTY_PATIENT);
   const [errors, setErrors] = useState<Partial<Record<keyof NewPatientDraft, string>>>({});
+  const [callFailed, setCallFailed] = useState(false);
 
   const visit = { branchId: branch.id, serviceIds: [service.id], doctorId: doctor.id, day, time };
   const onError = (e: Error) => {
@@ -604,7 +607,7 @@ function ConfirmStep(props: {
   };
 
   const submit = () => {
-    if (submitting.current) return;
+    if (props.readOnly || submitting.current) return;
     if (hasCard) {
       Keyboard.dismiss();
       submitting.current = true;
@@ -659,7 +662,25 @@ function ConfirmStep(props: {
           />
         </View>
       </Card>
-      {hasCard || checkingStatus ? null : (
+      {props.readOnly ? (
+        <Notice
+          title={tr("Подтвердите запись через клинику")}
+          body={tr("Вы выбрали время. Уточните его доступность в регистратуре.")}
+        />
+      ) : null}
+      {props.readOnly && branch.phone ? (
+        <Button
+          title={tr("Позвонить в клинику")}
+          onPress={() => {
+            setCallFailed(false);
+            void Linking.openURL(`tel:${branch.phone}`).catch(() => setCallFailed(true));
+          }}
+        />
+      ) : null}
+      {props.readOnly && callFailed && branch.phone ? (
+        <AppText selectable>{branch.phone}</AppText>
+      ) : null}
+      {props.readOnly || hasCard || checkingStatus ? null : (
         <Card>
           <AppText variant="title3" accessibilityRole="header">
             {tr("Данные пациента")}
@@ -693,18 +714,20 @@ function ConfirmStep(props: {
       ) : error && !(isApiError(error) && BACK_TO_TIME.has(error.code)) ? (
         <ErrorState error={error} />
       ) : null}
-      <Button
-        title={
-          checkingStatus
-            ? tr("Проверить статус записи")
-            : isApiError(error) && error.retryable
-              ? tr("Повторить запись")
-              : tr("Записаться")
-        }
-        loading={mutation.isPending}
-        onPress={submit}
-      />
-      {!props.demo && !checkingStatus ? (
+      {!props.readOnly ? (
+        <Button
+          title={
+            checkingStatus
+              ? tr("Проверить статус записи")
+              : isApiError(error) && error.retryable
+                ? tr("Повторить запись")
+                : tr("Записаться")
+          }
+          loading={mutation.isPending}
+          onPress={submit}
+        />
+      ) : null}
+      {!props.readOnly && !props.demo && !checkingStatus ? (
         <AppText variant="caption" tone="muted" style={styles.center}>
           {tr("Клиника пришлёт подтверждение в WhatsApp.")}
         </AppText>

@@ -18,6 +18,7 @@ export interface AuthIdentity {
  */
 export interface AuthProvider {
   readonly kind: "demo" | "mydoc";
+  readonly available: boolean;
   loginWithPassword(phone: string, password: string, role: Role): Promise<AuthIdentity | null>;
   requestOtp(phone: string): Promise<{ expiresInSec: number; demoHint?: string }>;
   loginWithOtp(phone: string, code: string): Promise<AuthIdentity | null>;
@@ -34,6 +35,7 @@ const getDummyHash = () => (dummyHash ??= hash("dummy-password-for-timing"));
 
 export class DemoAuthProvider implements AuthProvider {
   readonly kind = "demo" as const;
+  readonly available = true;
   private readonly otps = new Map<string, { expiresAt: number; attempts: number }>();
 
   constructor(
@@ -98,10 +100,12 @@ export class DemoAuthProvider implements AuthProvider {
 /** Placeholder for the real MyDoc auth methods, which the API does not provide yet. */
 export class MyDocAuthProvider implements AuthProvider {
   readonly kind = "mydoc" as const;
+  // The provider remains closed until MyDoc supplies the contract and identity binding is verified.
+  readonly available = false;
   private unavailable(): never {
     throw new AppError(
       "CAPABILITY_UNAVAILABLE",
-      "Вход через MyDoc требует метода API MyDoc, которого пока нет. Используйте демо-режим.",
+      "Вход через MyDoc пока недоступен. За помощью обратитесь в клинику.",
     );
   }
   async loginWithPassword(): Promise<AuthIdentity | null> {

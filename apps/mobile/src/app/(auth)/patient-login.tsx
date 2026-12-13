@@ -11,6 +11,7 @@ import { PasswordField, PhoneField } from "@/components/Field";
 import { Screen } from "@/components/Screen";
 import { ErrorState } from "@/components/States";
 import { isApiError } from "@/lib/api";
+import { SHOW_DEMO_ACCOUNTS } from "@/lib/config";
 import { N_, tr } from "@/i18n/tr";
 
 const schema = z.object({
@@ -79,13 +80,15 @@ export default function PatientLogin() {
       />
       {login.error && !credentialsError ? <ErrorState error={login.error} /> : null}
       <Button title={t("login.submit")} loading={login.isPending} onPress={submit} />
-      <DemoAccounts
-        accounts={DEMO_PATIENTS}
-        onPick={(a) => {
-          setValue("phone", a.phone, { shouldValidate: true });
-          setValue("password", DEMO_PASSWORD, { shouldValidate: true });
-        }}
-      />
+      {SHOW_DEMO_ACCOUNTS ? (
+        <DemoAccounts
+          accounts={DEMO_PATIENTS}
+          onPick={(a) => {
+            setValue("phone", a.phone, { shouldValidate: true });
+            setValue("password", DEMO_PASSWORD, { shouldValidate: true });
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

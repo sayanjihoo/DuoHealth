@@ -26,7 +26,7 @@ export interface ClinicRecord {
   /** /countries id used as `country_id` by default (Kazakhstan) */
   defaultCountryId: number;
   /** MyDoc /branches has no addresses — they live here, keyed by branch id */
-  branchesMeta: Record<string, { address: string | null }>;
+  branchesMeta: Record<string, { address: string | null; phone?: string | undefined }>;
   /** Grid step for start times inside availability windows */
   slotStepMin: number;
   createdAt: Date;
@@ -68,12 +68,24 @@ export interface SessionRecord {
   roles: Role[];
   activeRole: Role;
   refreshTokenHash: string;
+  generation: number;
   expiresAt: Date;
   createdAt: Date;
   lastUsedAt: Date;
   revokedAt: Date | null;
   deviceInfo: string | null;
 }
+
+export interface SessionRotation {
+  expectedGeneration: number;
+  expectedHash: string;
+  nextHash: string;
+  at: Date;
+  expiresAt: Date;
+  role: Role;
+}
+
+export const REFRESH_REPLAY_HISTORY_LIMIT = 8;
 
 export interface DoctorClinicAccess {
   clinicId: string;
@@ -217,7 +229,10 @@ export interface Storage {
   sessions: {
     create(record: SessionRecord): Promise<void>;
     get(id: string): Promise<SessionRecord | null>;
-    update(id: string, patch: Partial<Omit<SessionRecord, "id" | "userId">>): Promise<void>;
+    listActive(userId: string, at: Date): Promise<SessionRecord[]>;
+    rotate(id: string, rotation: SessionRotation): Promise<SessionRecord | null>;
+    revokeReused(id: string, hash: string, at: Date): Promise<boolean>;
+    revoke(id: string, at: Date): Promise<void>;
   };
   demoCredentials: {
     findByPhone(phone: string): Promise<DemoCredential | null>;

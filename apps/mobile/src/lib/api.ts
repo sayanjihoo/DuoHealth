@@ -120,8 +120,9 @@ export async function api<S extends z.ZodType>(
         401,
       );
   };
+  let sentToken: string | null = null;
   const run = async () => {
-    const token = useSession.getState().accessToken;
+    const token = (sentToken = useSession.getState().accessToken);
     return send(path, {
       method,
       headers: {
@@ -137,7 +138,8 @@ export async function api<S extends z.ZodType>(
   let res = await run();
   assertSession();
   if (res.status === 401 && auth) {
-    if (await refreshSession()) {
+    const currentToken = useSession.getState().accessToken;
+    if ((currentToken && currentToken !== sentToken) || (await refreshSession())) {
       assertSession();
       res = await run();
       assertSession();

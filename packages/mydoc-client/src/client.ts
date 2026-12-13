@@ -1,6 +1,6 @@
 import type Bottleneck from "bottleneck";
 import { MyDocError } from "./errors";
-import { isDroppedByLimiter, PRIORITY, type Priority } from "./limiter";
+import { isDroppedByLimiter, PRIORITY, waitForDispatch, type Priority } from "./limiter";
 import type * as T from "./types";
 
 type QueryValue = string | number | boolean | null | undefined | ReadonlyArray<string | number>;
@@ -24,6 +24,7 @@ export interface MyDocClientOptions {
   fetch?: typeof fetch;
   logger?: MyDocLogger;
   onFailure?: (kind: MyDocError["kind"], httpStatus: number | null) => void;
+  onTiming?: (queueMs: number, upstreamMs: number) => void;
   /** Backoff before retry n (1-based), ms. */
   retryDelayMs?: (attempt: number) => number;
 }
@@ -133,9 +134,16 @@ export class MyDocClient {
     priority: Priority,
   ): Promise<MyDocResponse<D>> {
     try {
-      return await this.options.limiter.schedule({ priority }, () =>
-        this.send<D>(method, path, query, body),
-      );
+      const queuedAt = performance.now();
+      return await this.options.limiter.schedule({ priority }, async () => {
+        await waitForDispatch(this.options.limiter);
+        const started = performance.now();
+        try {
+          return await this.send<D>(method, path, query, body);
+        } finally {
+          this.options.onTiming?.(started - queuedAt, performance.now() - started);
+        }
+      });
     } catch (error) {
       if (isDroppedByLimiter(error)) {
         throw new MyDocError({ kind: "queue_overflow", method, path, cause: error });

@@ -6,6 +6,7 @@ import { authApi, useSignIn } from "@/api/queries";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { DEMO_DOCTORS, DEMO_PASSWORD, DemoAccounts } from "@/components/DemoAccounts";
+import { SHOW_DEMO_ACCOUNTS } from "@/lib/config";
 import { Field, PasswordField, PhoneField } from "@/components/Field";
 import { Screen } from "@/components/Screen";
 import { Segmented } from "@/components/Segmented";
@@ -159,15 +160,17 @@ export default function DoctorLogin() {
 
       {active.error && !inlineError ? <ErrorState error={active.error} /> : null}
 
-      <DemoAccounts
-        accounts={DEMO_DOCTORS}
-        onPick={(a) => {
-          setPhone(a.phone);
-          setPhoneError(undefined);
-          setPassword(DEMO_PASSWORD);
-          setOtpSentTo(null);
-        }}
-      />
+      {SHOW_DEMO_ACCOUNTS ? (
+        <DemoAccounts
+          accounts={DEMO_DOCTORS}
+          onPick={(a) => {
+            setPhone(a.phone);
+            setPhoneError(undefined);
+            setPassword(DEMO_PASSWORD);
+            setOtpSentTo(null);
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

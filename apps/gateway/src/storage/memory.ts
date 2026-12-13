@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { AppError, waitlistOfferDeadline } from "@mydoc/shared";
+import { REFRESH_REPLAY_HISTORY_LIMIT } from "./types";
 import type {
   ClinicRecord,
   DeviceRecord,
@@ -21,6 +22,7 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
   const users = new Map<string, Awaited<ReturnType<Storage["users"]["create"]>>>();
   const memberships: Awaited<ReturnType<Storage["memberships"]["listByUser"]>> = [];
   const sessions = new Map<string, Parameters<Storage["sessions"]["create"]>[0]>();
+  const usedRefreshHashes = new Map<string, string[]>();
   const demo = new Map<string, Parameters<Storage["demoCredentials"]["upsert"]>[0]>();
   const audit: Parameters<Storage["audit"]["append"]>[0][] = [];
   const idempotency = new Map<string, IdempotencyRecord>();
@@ -116,9 +118,47 @@ export function createMemoryStorage({ clinicsFile }: { clinicsFile?: string } = 
         const s = sessions.get(id);
         return s ? { ...s, roles: [...s.roles] } : null;
       },
-      update: async (id, patch) => {
+      listActive: async (userId, at) =>
+        [...sessions.values()]
+          .filter(
+            (session) => session.userId === userId && !session.revokedAt && session.expiresAt > at,
+          )
+          .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime()),
+      rotate: async (id, rotation) => {
         const s = sessions.get(id);
-        if (s) Object.assign(s, patch);
+        if (
+          !s ||
+          s.revokedAt ||
+          s.expiresAt <= rotation.at ||
+          s.generation !== rotation.expectedGeneration ||
+          s.refreshTokenHash !== rotation.expectedHash ||
+          !s.roles.includes(rotation.role)
+        )
+          return null;
+        usedRefreshHashes.set(
+          id,
+          [s.refreshTokenHash, ...(usedRefreshHashes.get(id) ?? [])].slice(
+            0,
+            REFRESH_REPLAY_HISTORY_LIMIT,
+          ),
+        );
+        s.refreshTokenHash = rotation.nextHash;
+        s.generation++;
+        s.activeRole = rotation.role;
+        s.lastUsedAt = rotation.at;
+        s.expiresAt = rotation.expiresAt;
+        return { ...s, roles: [...s.roles] };
+      },
+      revokeReused: async (id, hash, at) => {
+        const s = sessions.get(id);
+        if (!s || s.revokedAt || s.expiresAt <= at || !usedRefreshHashes.get(id)?.includes(hash))
+          return false;
+        s.revokedAt = at;
+        return true;
+      },
+      revoke: async (id, at) => {
+        const s = sessions.get(id);
+        if (s && !s.revokedAt) s.revokedAt = at;
       },
     },
     demoCredentials: {
