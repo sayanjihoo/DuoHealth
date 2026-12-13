@@ -75,7 +75,8 @@ jobs:
           read -r -a scenarios <<< "$JURY_BROWSER_SCENARIOS"
           test "${#scenarios[@]}" -gt 0
           for scenario in "${scenarios[@]}"; do
-            [[ "$scenario" =~ ^walk_[a-z_]+$ ]] && test -f "scripts/e2e/$scenario.py"
+            [[ "$scenario" =~ ^walk_[a-z_]+$ ]]
+            test -f "scripts/e2e/$scenario.py"
             mkdir -p "$RUNNER_TEMP/duo-screens/$scenario"
             (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/$scenario-gateway.log" 2>&1 &
             current=$!
