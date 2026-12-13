@@ -12,8 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d083b80c827269b015c1d6084fb619eda60adfd1
+          ref: 7e00632bfb1731ad9f0600baef2cf8fe5c4218ec
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -26,6 +27,8 @@ jobs:
       - run: |
           python -m pip install playwright==1.58.0
           python -m playwright install --with-deps chromium
+      - name: Confirm that the verification branch preserves the frozen product code
+        run: git diff --exit-code d083b80c827269b015c1d6084fb619eda60adfd1 HEAD -- apps packages Dockerfile railway.json pnpm-lock.yaml
       - name: Export the unchanged competition UI
         run: pnpm --filter @mydoc/mobile exec expo export --platform web --output-dir "$RUNNER_TEMP/duo-web"
         env:
@@ -62,7 +65,7 @@ jobs:
             fi
           }
           trap stop_demo EXIT
-          for scenario in walk_guest_catalog walk_doctor walk_documents walk_past_visit walk_exact_waitlist walk_pilot walk_results; do
+          for scenario in walk_guest_catalog walk_patient walk_doctor walk_documents walk_past_visit walk_exact_waitlist walk_pilot walk_results walk_offline; do
             mkdir -p "$RUNNER_TEMP/duo-screens/$scenario"
             (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/$scenario-gateway.log" 2>&1 &
             current=$!
