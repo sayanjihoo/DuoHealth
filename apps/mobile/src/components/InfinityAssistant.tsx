@@ -26,11 +26,7 @@ const prompts = [
   N_("Сколько стоит консультация кардиолога?"),
 ];
 
-export function InfinityIntro({
-  onPrompt,
-}: {
-  onPrompt: (prompt: string) => void;
-}) {
+export function InfinityIntro() {
   return (
     <Card>
       <AppText variant="title2" accessibilityRole="header">
@@ -41,6 +37,13 @@ export function InfinityIntro({
       <AppText variant="caption" tone="muted">
         {tr("Не указывайте ИИН, телефоны и медицинские данные.")}
       </AppText>
+    </Card>
+  );
+}
+
+export function InfinitySuggestions({ onPrompt }: { onPrompt: (prompt: string) => void }) {
+  return (
+    <Card>
       <AppText variant="label">{tr("Что можно спросить")}</AppText>
       <View style={{ gap: space.xs }}>
         {prompts.map((label) => (

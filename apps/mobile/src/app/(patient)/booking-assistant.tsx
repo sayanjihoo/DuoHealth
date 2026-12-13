@@ -37,6 +37,7 @@ import {
   InfinityAction,
   InfinityHistory,
   InfinityIntro,
+  InfinitySuggestions,
   type AssistantTurn,
 } from "@/components/InfinityAssistant";
 import { Card, Notice, StatusChip } from "@/components/Pieces";
@@ -218,14 +219,7 @@ export default function BookingAssistant() {
 
   return (
     <Screen topInset={false}>
-      {infinity ? (
-        <InfinityIntro
-          onPrompt={(prompt) => {
-            clear();
-            setText(prompt);
-          }}
-        />
-      ) : null}
+      {infinity ? <InfinityIntro /> : null}
       <Card>
         <Field
           label={tr("К кому и когда хотите записаться?")}
@@ -248,6 +242,14 @@ export default function BookingAssistant() {
           onPress={submit}
         />
       </Card>
+      {infinity && !text.trim() && !search && !command ? (
+        <InfinitySuggestions
+          onPrompt={(prompt) => {
+            clear();
+            setText(prompt);
+          }}
+        />
+      ) : null}
       {infinity && command ? (
         <InfinityAction
           command={command}
@@ -295,7 +297,7 @@ export default function BookingAssistant() {
           hasCard={cardIn}
           onPick={setSelection}
         />
-      ) : (
+      ) : !infinity || (!text.trim() && !command) ? (
         <View style={styles.group}>
           <AppText variant="caption" tone="muted">
             {tr("Демо-запросы")}
@@ -315,7 +317,7 @@ export default function BookingAssistant() {
             />
           ))}
         </View>
-      )}
+      ) : null}
       {infinity && history.generation === generation ? (
         <InfinityHistory turns={history.turns} onClear={() => setHistory({ generation, turns: [] })} />
       ) : null}
