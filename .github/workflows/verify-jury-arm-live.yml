@@ -1,0 +1,75 @@
+name: Verify live DuoHealth jury ARM download
+on:
+  push:
+    branches: [codex/verify-jury-arm-final]
+    paths: [.github/workflows/verify-jury-arm-live.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      DUO_PAGE_REVISION: 51501e539777bbd9862c00cd2d66b45d5c7528be
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Verify public APK and checksum without authentication
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          rel=https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0
+          arm=DuoHealth-Android-jury-arm-universal.apk
+          curl -qfsSL --retry 2 --max-time 45 "$rel/$arm" -o "$arm"
+          curl -qfsSL --retry 2 --max-time 20 "$rel/DuoHealth-Android-jury-arm-universal.sha256" -o arm.sha256
+          printf '%s  %s\n' d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840 "$arm" | sha256sum -c
+          sha256sum -c arm.sha256
+          curl -qfsSL --retry 2 --max-time 45 "$rel/DuoHealth-Android-jury-arm64.apk" -o fallback.apk
+          printf '%s  fallback.apk\n' d2fbc506e2c4e10f08b8cecacdd0d5197c9d59db5c6b3bdc6a1c0075fe6e301c | sha256sum -c
+      - name: Verify the new live jury page
+        run: |
+          set -euo pipefail
+          base=https://mydocgateway-production.up.railway.app
+          actual=
+          for attempt in {1..50}; do
+            if curl -qfsS --max-time 10 -H 'Cache-Control: no-cache' -D "$RUNNER_TEMP/health.headers" "$base/health" -o "$RUNNER_TEMP/health.json"; then
+              actual=$(awk 'tolower($1)=="x-duohealth-revision:"{sub(/\r$/,"",$2);print $2}' "$RUNNER_TEMP/health.headers")
+              printf 'Observed public revision %s\n' "$actual"
+              if [[ "$actual" = "$DUO_PAGE_REVISION" ]]; then break; fi
+            fi
+            sleep 12
+          done
+          test "$actual" = "$DUO_PAGE_REVISION"
+          curl -qfsS --max-time 18 "$base/jury/" -o "$RUNNER_TEMP/jury.html"
+          curl -qfsS --max-time 18 "$base/ready" -o "$RUNNER_TEMP/ready.json"
+          curl -qfsS --max-time 18 "$base/v1/public/clinics" -o "$RUNNER_TEMP/catalog.json"
+          for manifest in manifest lab-chat-preview; do
+            curl -qfsS --max-time 18 "$base/expo-go-ios/$manifest.json" -o "$RUNNER_TEMP/$manifest.json"
+            node scripts/verify-expo-go-ios.mjs "$base/expo-go-ios/$manifest.json"
+          done
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          d=pathlib.Path(os.environ["RUNNER_TEMP"])
+          read=lambda n: json.loads((d/n).read_text())
+          page=(d/"jury.html").read_text()
+          assert page.index("DuoHealth-Android-jury-arm-universal.apk") < page.index("DuoHealth-Android-jury-arm64.apk")
+          assert "DuoHealth-Android-jury-universal.apk" in page
+          assert "exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json" in page
+          assert read("ready.json")["status"] == "ready"
+          health=read("health.json")
+          assert health["authProvider"]=="demo" and health["storage"]=="postgres" and health["status"]=="ok"
+          clinics=read("catalog.json")["clinics"]
+          assert len(clinics)==2 and all(x["source"]=="mock" for x in clinics)
+          for name in ("manifest.json", "lab-chat-preview.json"):
+              data=read(name)
+              assert data["runtimeVersion"]=="exposdk:58.0.0"
+              assert data["launchAsset"]["hash"]=="BRdZ_-C9C9bMoW_g7uZt8H8nsrWjzrNaebxJjHd6ZjI"
+              rows=sorted([x["key"],x["hash"]] for x in data["assets"])
+              assert hashlib.sha256(json.dumps(rows,separators=(",",":")).encode()).hexdigest()=="47f33d71862b40af342a039fd37b01bd0c7dcec1e4f2eea5c5609a93878e0af5"
+              print(name, "original iOS JS and resources confirmed")
+          print("PASS: signed APKs downloadable, dual ARM first on the jury page, prior iOS resources intact")
+          PY
