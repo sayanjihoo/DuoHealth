@@ -1,8 +1,8 @@
-name: Verify ARM libraries through Android Emulator native bridge
+name: Test ARM Native Bridge with Android library extraction
 on:
   push:
-    branches: [codex/verify-jury-android-arm]
-    paths: [.github/workflows/jury-android-compatibility.yml, scripts/e2e/android-compat-smoke.sh]
+    branches: [codex/diagnose-arm-native-extraction]
+    paths: [.github/workflows/jury-android-compatibility.yml, scripts/e2e/android-compat-smoke.sh, scripts/e2e/android-arm-extraction-diagnostic.py]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,18 @@ jobs:
             sleep 8
           done
           printf '%s  %s\n' 89621c6b1530d93cc9e059a78edc2496316d710839b0023d585edbbf5b546e82 "$RUNNER_TEMP/duohealth.apk" | sha256sum -c
+      - name: Create disposable ARM-only APK with library extraction
+        run: |
+          set -euo pipefail
+          sdkmanager 'build-tools;35.0.0' >/dev/null
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          python3 scripts/e2e/android-arm-extraction-diagnostic.py "$RUNNER_TEMP/duohealth.apk" "$RUNNER_TEMP/diagnostic-unaligned.apk"
+          "$sdk/zipalign" -f 4 "$RUNNER_TEMP/diagnostic-unaligned.apk" "$RUNNER_TEMP/diagnostic-aligned.apk"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.p12" -storetype PKCS12 -storepass diagnostic-only -keypass diagnostic-only -alias diagnostic -keyalg RSA -keysize 2048 -dname 'CN=Disposable APK' -validity 1
+          "$sdk/apksigner" sign --ks "$RUNNER_TEMP/throwaway.p12" --ks-pass pass:diagnostic-only --out "$RUNNER_TEMP/duohealth.apk" "$RUNNER_TEMP/diagnostic-aligned.apk"
+          "$sdk/apksigner" verify "$RUNNER_TEMP/duohealth.apk"
+          "$sdk/aapt" dump badging "$RUNNER_TEMP/duohealth.apk" | grep '^native-code:'
+          "$sdk/aapt" dump xmltree "$RUNNER_TEMP/duohealth.apk" AndroidManifest.xml | grep extractNativeLibs
       - name: Enable KVM on the disposable runner
         run: |
           test -c /dev/kvm
