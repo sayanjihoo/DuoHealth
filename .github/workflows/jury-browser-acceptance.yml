@@ -1,5 +1,11 @@
 name: Run jury patient and doctor browser acceptance
 on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Existing browser scenarios to run on the frozen demo
+        type: string
+        default: walk_guest_catalog walk_patient walk_doctor walk_documents walk_past_visit walk_exact_waitlist walk_pilot walk_results walk_offline
   push:
     branches: [codex/jury-requirements-verification]
     paths: [.github/workflows/jury-browser-acceptance.yml]
@@ -12,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9461844c3ab546d6e2601eb75b97a8e6ca7e7155
+          ref: 20a0aa8c188ed512f099e7e8cf265674655c5031
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
@@ -47,6 +53,7 @@ jobs:
           MYDOC_MIN_TIME_MS: '0'
           SYNC_INTERVAL_MS: '1500'
           ASSISTANT_LAB_CHAT_ENABLED: 'true'
+          JURY_BROWSER_SCENARIOS: ${{ inputs.scenarios || 'walk_exact_waitlist' }}
         run: |
           set -euo pipefail
           export WEB_DIST_DIR="$RUNNER_TEMP/duo-web"
@@ -65,7 +72,10 @@ jobs:
             fi
           }
           trap stop_demo EXIT
-          for scenario in walk_guest_catalog walk_patient walk_doctor walk_documents walk_past_visit walk_exact_waitlist walk_pilot walk_results walk_offline; do
+          read -r -a scenarios <<< "$JURY_BROWSER_SCENARIOS"
+          test "${#scenarios[@]}" -gt 0
+          for scenario in "${scenarios[@]}"; do
+            [[ "$scenario" =~ ^walk_[a-z_]+$ ]] && test -f "scripts/e2e/$scenario.py"
             mkdir -p "$RUNNER_TEMP/duo-screens/$scenario"
             (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/$scenario-gateway.log" 2>&1 &
             current=$!
