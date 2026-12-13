@@ -1,0 +1,18 @@
+name: DuoHealth Infinity preview
+on:
+  push:
+    branches: [codex/duohealth-infinity]
+    paths: [.github/workflows/infinity.yml]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          git rev-parse 'HEAD^{tree}'
+          git ls-files 'apps/mobile/src/app/**' 'apps/gateway/src/assistant/**' '*Assistant*' '*assistant*'
+          git grep -n -E 'Подобрать время|EXPO_PUBLIC_.*PREVIEW' -- apps/mobile/src
