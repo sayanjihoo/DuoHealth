@@ -1,0 +1,21 @@
+name: Publish verified DuoHealth V3 archive
+on:
+  push:
+    branches: [codex/publish-jury-v3-zip]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and attach the jury archive
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive=DuoHealth-V3-Source-and-Evidence.zip
+          sha256sum --check "$archive.sha256"
+          unzip -tq "$archive"
+          gh release upload android-preview-0.1.0-v3 "$archive" "$archive.sha256" --repo "$GITHUB_REPOSITORY"
