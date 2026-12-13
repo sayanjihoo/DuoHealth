@@ -8,8 +8,7 @@
  *
  * The mock MyDoc runs in the same process; the gateway reaches it through the very same MyDoc
  * client and per-clinic limiter as a real clinic (fetch is routed into the mock via inject()).
- * A clinic added with a real MyDoc URL still goes over the network. Not for the pilot: there the
- * gateway (src/server.ts) talks to api.my-doc.kz.
+ * The demo entry point dispatches only to the mock. The separate pilot entry point talks to MyDoc.
  */
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -52,7 +51,9 @@ const intoMock = createInjectFetch(mock);
 // Set once the gateway (and its storage) is up: every write to the demo MIS schedules a save.
 let misChanged: () => void = () => undefined;
 const mydocFetch = ((input: string | URL | Request, init?: RequestInit) => {
-  if (!String(input).startsWith(MOCK_ORIGIN)) return fetch(input, init);
+  if (new URL(String(input)).origin !== MOCK_ORIGIN) {
+    throw new Error("The demo entry point can only reach the in-process mock");
+  }
   const method = (init?.method ?? "GET").toUpperCase();
   if (method !== "GET" && method !== "HEAD") misChanged();
   return intoMock(input, init);

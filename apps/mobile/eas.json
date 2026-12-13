@@ -17,6 +17,11 @@
         "EXPO_PUBLIC_API_URL": "https://mydocgateway-production.up.railway.app"
       }
     },
+    "jury-testflight": {
+      "extends": "preview",
+      "distribution": "store",
+      "autoIncrement": true
+    },
     "staging": {
       "distribution": "internal",
       "environment": "preview",
@@ -39,6 +44,7 @@
     }
   },
   "submit": {
+    "jury-testflight": {},
     "staging-testflight": {},
     "production": {}
   }

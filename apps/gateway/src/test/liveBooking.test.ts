@@ -3,12 +3,12 @@ import { addDaysToMyDocDate, todayInMyDoc, type CreateAppointmentBody } from "@m
 import { availability, createAppointment } from "../patient/appointments";
 import { createHarness, TEST_TOKENS } from "./harness";
 
-it("rechecks the live branch, service duration and current slot before creating one record", async () => {
+it("validates the live slot with catalog duration and preserves the shorter confirmed journal visit", async () => {
   const calls: { path: string; method: string; body: unknown }[] = [];
   const now = new Date();
   const day = addDaysToMyDocDate(todayInMyDoc(now), 1);
-  let duration = 1_200;
-  let free = true;
+  let duration = 900;
+  let windowSeconds = 900;
   let responseDay: string | null = day;
   const h = await createHarness({
     config: {
@@ -31,9 +31,9 @@ it("rechecks the live branch, service duration and current slot before creating 
                 date: responseDay,
                 master_id: 201,
                 service_ids: [301],
-                min_duration: 1200,
+                min_duration: 900,
                 available_dates: [day],
-                slots: free ? [{ from: 32_400, to: 33_600 }] : [],
+                slots: windowSeconds ? [{ from: 32_400, to: 32_400 + windowSeconds }] : [],
               },
               Pagination: null,
             }),
@@ -55,13 +55,34 @@ it("rechecks the live branch, service duration and current slot before creating 
             }),
           );
         }
-        if (method === "POST") {
-          // An upstream rejection proves the write reached the transport without creating a record.
+        if (path.endsWith("/appointments") && method === "POST") {
           return Promise.resolve(
             Response.json({
-              IsSuccess: false,
-              Error: "Выбранное время уже занято. Выберите другое.",
-              Data: null,
+              IsSuccess: true,
+              Data: { id: 801, patient_id: 123 },
+              Pagination: null,
+            }),
+          );
+        }
+        if (path.endsWith("/journal")) {
+          return Promise.resolve(
+            Response.json({
+              IsSuccess: true,
+              Data: [
+                {
+                  id: 801,
+                  patient_id: 123,
+                  branch_id: 101,
+                  master_id: 201,
+                  day,
+                  timefrom: "09:00",
+                  timeto: "09:10",
+                  status: 1,
+                  rec_status: 1,
+                  details: [{ service_id: 301, duration: 600, cost: 2000, detail_status: 1 }],
+                },
+              ],
+              Pagination: null,
             }),
           );
         }
@@ -101,16 +122,26 @@ it("rechecks the live branch, service duration and current slot before creating 
     responseDay = day;
     expect((await availability(deps, "check", selection, now)).times[0]?.time).toBe("09:00");
     await expect(write({ branchId: 999 })).rejects.toMatchObject({ code: "NO_WINDOW" });
-    free = false;
+    windowSeconds = 0;
     await expect(write()).rejects.toMatchObject({ code: "NO_WINDOW" });
-    free = true;
-    duration = 1_800;
+    windowSeconds = 600;
+    await expect(write()).rejects.toMatchObject({ code: "NO_WINDOW" });
+    windowSeconds = 900;
+    duration = 1_200;
     await expect(write()).rejects.toMatchObject({ code: "NO_WINDOW" });
     duration = 0;
     await expect(write()).rejects.toMatchObject({ code: "NO_WINDOW" });
-    duration = 1_200;
+    duration = 900;
     expect(calls.filter(({ method }) => method === "POST")).toHaveLength(0);
-    await expect(write()).rejects.toMatchObject({ method: "POST", path: "/appointments" });
+    const result = await write();
+    expect(result).toMatchObject({
+      replayed: false,
+      appointment: { id: 801, timeFrom: "09:00", timeTo: "09:10" },
+    });
+    expect(await write()).toEqual({ ...result, replayed: true });
+    expect(
+      calls.filter(({ path }) => path.endsWith("/journal")).map(({ method }) => method),
+    ).toEqual(["GET", "GET"]);
     expect(calls.filter(({ method }) => method === "POST")).toEqual([
       {
         method: "POST",

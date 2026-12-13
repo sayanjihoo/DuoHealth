@@ -7,7 +7,7 @@ export default function Index() {
   const me = useSession((s) => s.me);
   const roleChosen = useSession((s) => s.roleChosen);
 
-  if (status === "signedOut" || status === "booting" || !me) return <Redirect href="/welcome" />;
+  if (status === "signedOut" || status === "booting" || !me) return <Redirect href="/guest-book" />;
   if (!me.consentAcceptedAt) return <Redirect href="/consent" />;
   if (!roleChosen) return <Redirect href="/choose-role" />;
   return <Redirect href={me.activeRole === "doctor" ? "/schedule" : "/home"} />;

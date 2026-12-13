@@ -19,11 +19,17 @@ if (!ios?.bundle.endsWith(".js")) {
   throw new Error("Run expo export --platform ios --no-bytecode before generating the manifest");
 }
 
-const { name, slug, version, sdkVersion, orientation, userInterfaceStyle, scheme } = JSON.parse(
-  await readFile(configFile, "utf8"),
-);
+const { name, slug, version, sdkVersion, orientation, userInterfaceStyle, scheme, extra } =
+  JSON.parse(await readFile(configFile, "utf8"));
 if (!sdkVersion) throw new Error("The public Expo config is missing sdkVersion");
 const projectSlug = preview ? `${slug}-lab-chat` : slug;
+const sourceRevision = extra?.sourceRevision;
+const expoExtra = {
+  ...(typeof sourceRevision === "string" && /^[a-f0-9]{40}$/.test(sourceRevision)
+    ? { sourceRevision }
+    : {}),
+  ...(preview ? { labChatPreview: true } : {}),
+};
 
 const contentTypes = { js: "application/javascript", png: "image/png", ttf: "font/ttf" };
 
@@ -59,7 +65,7 @@ const manifest = {
       orientation,
       userInterfaceStyle,
       scheme,
-      ...(preview ? { extra: { labChatPreview: true } } : {}),
+      ...(Object.keys(expoExtra).length ? { extra: expoExtra } : {}),
     },
     scopeKey: `@duotech/${projectSlug}`,
   },

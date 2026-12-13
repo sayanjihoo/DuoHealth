@@ -39,7 +39,8 @@ COPY packages packages
 COPY apps/mobile apps/mobile
 RUN pnpm install --frozen-lockfile --filter "@mydoc/mobile..."
 WORKDIR /app/apps/mobile
-ENV EXPO_PUBLIC_API_URL=same-origin CI=1
+ARG RAILWAY_GIT_COMMIT_SHA
+ENV EXPO_PUBLIC_API_URL=same-origin CI=1 DUOHEALTH_SOURCE_REVISION=$RAILWAY_GIT_COMMIT_SHA
 RUN npx expo export --platform web --output-dir /app/web
 
 ARG EXPO_IOS_API_URL=https://mydocgateway-production.up.railway.app

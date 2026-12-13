@@ -7,6 +7,7 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
+  const sourceRevision = process.env.DUOHEALTH_SOURCE_REVISION;
   const profile = process.env.EXPO_PUBLIC_DEPLOYMENT_PROFILE;
   const managed = profile === "staging" || profile === "production";
   if (managed) {
@@ -30,6 +31,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: config.name ?? "MyDoc",
     slug: config.slug ?? "mydoc-mobile",
+    ...(sourceRevision && /^[a-f0-9]{40}$/.test(sourceRevision)
+      ? { extra: { ...config.extra, sourceRevision } }
+      : {}),
     ...(bundleId ? { ios: { ...config.ios, bundleIdentifier: bundleId } } : {}),
     android: {
       ...config.android,
