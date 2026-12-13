@@ -1,8 +1,8 @@
 # Установка DuoHealth для конкурса
 
-## Android 7 и новее, ARM64
+## Android 7 и новее
 
-1. Скачайте APK на телефон из GitHub. [Прямая загрузка](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk)
+1. Для телефонов скачайте ARM Universal APK для ARM32 и ARM64. [Прямая загрузка](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm-universal.apk) · [Резервный APK для ARM64](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk) · [APK для x86 и x86_64](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-universal.apk)
 2. Откройте файл через браузер или «Файлы». Если Android спросит, разрешите установку для этого приложения.
 3. Откройте MyDoc. Сразу появится каталог. Для кабинета нажмите «Войти как пациент» или «Войти как врач» и выберите вымышленного пользователя.
 
@@ -11,6 +11,10 @@
 1. Установите Expo Go из App Store и откройте в Safari страницу жюри. [Страница жюри](https://mydocgateway-production.up.railway.app/jury/)
 2. Нажмите «Открыть в Expo Go» или отсканируйте QR с другого экрана. [iOS Expo Go](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json)
 3. Пройдите роли с вымышленными аккаунтами, перечисленными на странице жюри.
+
+## Результат на телефонах
+
+Владелец подтвердил работу Android после исправления совместимости. Полная ведомость Android по моделям и шагам ожидается. Команда сообщила 32/32 PASS на физическом iPhone. [Матрица устройств](audit/MOBILE_ACCEPTANCE.md)
 
 ## Физическая проверка
 
