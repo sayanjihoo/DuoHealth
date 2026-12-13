@@ -1,0 +1,30 @@
+name: Publish verified DuoHealth universal artifacts
+on:
+  push:
+    branches: [codex/publish-final-universal-010]
+    paths: [.github/workflows/publish-final-universal-010.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Reconstruct, verify and attach
+        run: |
+          set -euo pipefail
+          recover() {
+            local name="$1"
+            shift
+            : > "$name"
+            for blob in "$@"; do
+              gh api "repos/$GITHUB_REPOSITORY/git/blobs/$blob" --jq .content | base64 --decode >> "$name"
+            done
+          }
+          recover DuoHealth-Android-jury-universal.apk f632fcd3479da5461584890d1fefd9b595218832 beac5466288cabbaa8117f31fcd1875e379b2719 1b4ff80e9d28aa7cfaca997fdf44a19ad8e48f1c 4c2325e3f50d654b741495d51753dde06d9e7cb5 fde0dbee3a1019d3453c24aad3b7cfc0dd7e216f 038a9c9ede17239d915d0fcf84f7580b8fae297f fde7728155d4c40e5d994cbcb683b764b14ed820 1a103f7c76738dfec06f3112f30573ae2aa32664 d649a9805dcb22dd00993687a9e9faf7a98a51b5 34227fb5927ef38d91bd5c05f6a1443d1d20fe93 faf727785db4ea30b94c802f141b069cce512b33 cbc56d88383538be490b0cda4635ff4c962aeef6 f2453598ca536849df08d851b58cdc144147d851 386bc5fb13a7545313a0597da118b3042cdc9a83 4a581d5eb42f8db40e452d38650085da66f61cd0 0936189dab75bb9df30c874a92dbc140b30c54f1 52518a7014e1c5fff54a8ab5df8694aa889a4082 75bc3f830794e513c0a4cf0e285b0d9d8f500dba 94974b1f676ca9c7b6144c603a1219c219217f21 81a387faa61984425bf2e638b74bec893b9c1cf7 d6c7cf202f867df3323939c4db62b8f02b3c148e 95662c086cf964bc8edc5b582a46985d51739cf7 6598e6623846465013ffb8d684a4306364a94e1c 7cb6554bff6383f489da0174855f695a9156c518 d15e0383219edc272bd665cc4bb188e3a4d47715 345f51f946e34e31c2f82455365c9155c87f2994 e254007ca544ff8bea8ce3e0ca0212e718e229a9 acc7b3e592bc19e124480ff5840e0598f66a99bf 993638e64ea7c8239cddfa2f89bb11f4091d68c9 b784a0cde12475ed29555319bf1111dc0cfb2ff4 3a62f97a34ed94446dd2209ad6e6bda3e543127a 7362ccd7a83cf77b8fe8a918a652f6f11391d2b3
+          printf "%s  %s\n" 89621c6b1530d93cc9e059a78edc2496316d710839b0023d585edbbf5b546e82 DuoHealth-Android-jury-universal.apk | sha256sum --check
+          recover DuoHealth-Android-jury-universal.sha256 79ad192db84721052242a744195bdb30e764416d
+          printf "%s  %s\n" 0b51e6c1f78d547204e18b78ac379657033a501f217a0c7fc216989eefd34a23 DuoHealth-Android-jury-universal.sha256 | sha256sum --check
+          gh release upload jury-mvp-0.1.0 DuoHealth-Android-jury-universal.apk DuoHealth-Android-jury-universal.sha256 --repo "$GITHUB_REPOSITORY"
