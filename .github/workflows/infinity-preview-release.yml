@@ -65,6 +65,7 @@ jobs:
           fi
           sed -e 's#../../FINAL_SUBMISSION.md#FINAL_SUBMISSION.md#g' \
             -e 's#../../AI_FINAL_REPORT.md#AI_FINAL_REPORT.md#g' \
+            -e 's#../../packages/shared/src/infinityIntent.ts#packages/shared/src/infinityIntent.ts#g' \
             -e 's#](infinity.html)#](docs/demo/infinity.html)#g' \
             "$stage/docs/demo/INFINITY_PREVIEW.md" > "$stage/INFINITY_INSTALL.md"
           printf 'Application code: %s\nDelivery sources: %s\nVerified CI run: %s\n' \
@@ -130,6 +131,16 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/infinity-release"
+          if gh release view "$INFINITY_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            actual=$(git ls-remote https://github.com/sayanjihoo/DuoHealth.git "refs/tags/$INFINITY_TAG" | cut -f1)
+            test "$actual" = "$INFINITY_DELIVERY"
+            gh release download "$INFINITY_TAG" --repo "$GITHUB_REPOSITORY" --clobber --dir "$out" \
+              --pattern DuoHealth-Infinity-AI-Presentation.pdf --pattern DuoHealth-Infinity-AI-Screenshot.png
+            (cd "$out" && sha256sum DuoHealth-Infinity-AI-Final.zip DuoHealth-Infinity-AI-Presentation.pdf DuoHealth-Infinity-AI-Screenshot.png > DuoHealth-Infinity-AI-SHA256SUMS.txt)
+            gh release upload "$INFINITY_TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+              "$out/DuoHealth-Infinity-AI-Final.zip" "$out/DuoHealth-Infinity-AI-SHA256SUMS.txt"
+            exit 0
+          fi
           cat > "$RUNNER_TEMP/infinity-release-notes.md" <<'TXT'
           Изолированный веб-предпросмотр DuoHealth Infinity: казахский и русский запросы, данные каталога, время, штатное подтверждение, входящие и медицинские документы через существующие экраны.
 
