@@ -42,14 +42,13 @@ jobs:
           cd android
           python3 - <<'PYTHON'
           from pathlib import Path
-          import re
           gradle = Path('app/build.gradle')
-          text, count = re.subn(r'(
-\s*release\s*\{[\s\S]*?
-\s*)signingConfig signingConfigs\.debug', r'signingConfig null', gradle.read_text(), count=1)
-          if count != 1:
-              raise SystemExit("Release debug signing setting not found")
-          gradle.write_text(text)
+          text = gradle.read_text()
+          release = text.index('        release {')
+          target = 'signingConfig signingConfigs.debug'
+          if target not in text[release:]:
+              raise SystemExit('Release debug signing setting not found')
+          gradle.write_text(text[:release] + text[release:].replace(target, 'signingConfig null', 1))
           PYTHON
           chmod +x gradlew
           ./gradlew :app:bundleRelease --no-daemon --max-workers=3 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86,x86_64
