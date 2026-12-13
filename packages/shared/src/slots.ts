@@ -24,8 +24,8 @@ export interface StartTimeOptions {
 /**
  * /bookingavailability returns WINDOWS, not ready start times. Candidates are the window start
  * itself (so no gap is wasted after a previous visit) plus every grid point that still fits the
- * whole visit: start + duration ≤ window end. TODO(verify): that MyDoc accepts any start inside
- * a window — check with a live request.
+ * whole visit: start + duration ≤ window end. The step is DuoHealth's display setting.
+ * MyDoc rechecks that the whole visit fits before accepting the supplied HH:MM.
  */
 export function generateStartTimes(
   windows: readonly AvailabilityWindow[],

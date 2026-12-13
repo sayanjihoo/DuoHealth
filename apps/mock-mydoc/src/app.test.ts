@@ -228,6 +228,7 @@ describe("booking lifecycle", () => {
       service_ids: "1204",
       staff_id: 1103,
     });
+    if (!availability.date) throw new Error("Expected a seeded booking day");
     const start = generateStartTimes(availability.slots, availability.min_duration ?? 900)[0]!;
     const created = await alpha.createAppointment({
       branch_id: 101,

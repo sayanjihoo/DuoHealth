@@ -147,7 +147,7 @@ export interface MyDocService {
   is_action: Flag;
   cost: number | string;
   solary_cost: number | string | null;
-  /** TODO(verify): seconds or minutes */
+  /** Duration in seconds. */
   duration: Int;
   isonline: Flag;
   onlinename: string | null;
@@ -618,8 +618,8 @@ export interface MyDocSlotWindow {
   to_time: string;
 }
 export interface BookingAvailabilityResult {
-  date: string;
-  date_ts: Int;
+  date: string | null;
+  date_ts: Int | null;
   master_id: Int;
   service_ids: Int[];
   min_duration: Int | null;

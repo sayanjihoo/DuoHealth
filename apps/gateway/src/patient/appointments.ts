@@ -1,9 +1,16 @@
 import { createHash } from "node:crypto";
-import { isMyDocError, MyDocError, PRIORITY, type MyDocJournalRecord } from "@mydoc/mydoc-client";
+import {
+  isMyDocError,
+  MyDocError,
+  PRIORITY,
+  type BookingAvailabilityResult,
+  type MyDocJournalRecord,
+} from "@mydoc/mydoc-client";
 import {
   AppError,
   generateStartTimes,
   hhmmToSeconds,
+  isMyDocDate,
   myDocDayTimeToDate,
   normalizeMyDocDay,
   normalizeMyDocTime,
@@ -28,6 +35,25 @@ import { runBookingAttempt, uncertainMyDocWrite, unknownBookingStatus } from "./
 export const CHANGE_CUTOFF_MINUTES = 120;
 /** Earliest start offered today: the patient needs time to get there. */
 const SAME_DAY_LEAD_MINUTES = 30;
+
+function liveStarts(
+  windows: BookingAvailabilityResult,
+  durationSec: number,
+  stepMinutes: number,
+  notBeforeSeconds: number,
+) {
+  return generateStartTimes(
+    windows.slots.filter(
+      ({ from, to }) => Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to <= 86_400,
+    ),
+    durationSec,
+    { stepMinutes, notBeforeSeconds },
+  ).filter(({ seconds }) => seconds % 60 === 0);
+}
+
+function sameServices(a: number[], b: number[]): boolean {
+  return a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id));
+}
 
 const STATUS: Record<number, AppointmentStatus> = {
   1: "waiting",
@@ -237,15 +263,33 @@ export async function availability(
       q.doctorId,
       date,
     );
-    const day = normalizeMyDocDay(res.date);
+    const day = res.date === null ? (date ?? today) : normalizeMyDocDay(res.date);
     let durationSec = Number(res.min_duration) || 0;
+    const notBefore =
+      day === today ? secondsSinceMyDocMidnight(now) + SAME_DAY_LEAD_MINUTES * 60 : 0;
+    if (record.source === "mydoc") {
+      const times =
+        res.date !== null &&
+        day >= today &&
+        (!date || day === date) &&
+        res.master_id === q.doctorId &&
+        sameServices(res.service_ids, q.serviceIds) &&
+        Number.isSafeInteger(durationSec) &&
+        durationSec > 0
+          ? liveStarts(res, durationSec, record.slotStepMin, notBefore)
+          : [];
+      return {
+        date: date ?? day,
+        durationSec: times.length ? durationSec : 0,
+        times: times.map(({ time, part }) => ({ time, part })),
+        availableDates: res.available_dates.filter((d) => isMyDocDate(d) && d >= today),
+      };
+    }
     if (!durationSec) {
       const services = await deps.directory.serviceMap(clinicId);
       durationSec = q.serviceIds.reduce((sum, id) => sum + (services.get(id)?.durationSec ?? 0), 0);
     }
     if (!durationSec) durationSec = 20 * 60;
-    const notBefore =
-      day === today ? secondsSinceMyDocMidnight(now) + SAME_DAY_LEAD_MINUTES * 60 : 0;
     const times =
       day < today || (date !== undefined && day !== date)
         ? []
@@ -293,6 +337,64 @@ export function bodyHash(body: CreateAppointmentBody): string {
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex").slice(0, 32);
 }
 
+/** Check the official catalog and re-read the exact window before dispatching the write. */
+async function assertFreshLiveSlot(
+  deps: GatewayDeps,
+  clinicId: string,
+  body: CreateAppointmentBody,
+  stepMinutes: number,
+): Promise<void> {
+  const client = await deps.registry.client(clinicId);
+  const branches = await deps.registry.branches(clinicId);
+  if (!branches.some(({ id }) => id === body.branchId)) throw new AppError("NO_WINDOW");
+  if (new Set(body.serviceIds).size !== body.serviceIds.length) throw new AppError("VALIDATION");
+  const services = await Promise.all(
+    body.serviceIds.map((id) =>
+      client.services({ id, branch_id: body.branchId, status: 1, limit: 2 }, PRIORITY.interactive),
+    ),
+  );
+  let catalogDuration = 0;
+  for (const [index, { items, truncated }] of services.entries()) {
+    const [service] = items;
+    if (
+      truncated ||
+      items.length !== 1 ||
+      !service ||
+      service.id !== body.serviceIds[index] ||
+      service.branch_id !== body.branchId ||
+      Number(service.status) !== 1 ||
+      !Number.isSafeInteger(service.duration) ||
+      service.duration <= 0
+    )
+      throw new AppError("NO_WINDOW", "Не удалось подтвердить длительность услуги в филиале.");
+    catalogDuration += service.duration;
+  }
+  const current = await client.bookingAvailability({
+    branch_id: body.branchId,
+    service_ids: body.serviceIds.join(","),
+    staff_id: body.doctorId,
+    datetime: body.day,
+  });
+  const duration = current.min_duration;
+  const now = new Date(deps.now());
+  const today = todayInMyDoc(now);
+  const notBefore =
+    body.day === today ? secondsSinceMyDocMidnight(now) + SAME_DAY_LEAD_MINUTES * 60 : 0;
+  if (
+    current.date !== body.day ||
+    body.day < today ||
+    current.master_id !== body.doctorId ||
+    !sameServices(current.service_ids, body.serviceIds) ||
+    duration === null ||
+    !Number.isSafeInteger(duration) ||
+    duration <= 0 ||
+    !liveStarts(current, Math.max(duration, catalogDuration), stepMinutes, notBefore).some(
+      ({ time }) => time === body.time,
+    )
+  )
+    throw new AppError("NO_WINDOW");
+}
+
 /**
  * Books a visit (POST /appointments, scenario A: the patient's existing card, cl_id).
  * - The same Idempotency-Key returns the same appointment (repeated tap, flaky network).
@@ -332,6 +434,14 @@ export async function createAppointment(
       const record = await deps.registry.get(clinicId);
       const client = await deps.registry.client(clinicId);
       const source = await deps.registry.bookingSource(record, client);
+      if (record.source === "mydoc") {
+        await assertFreshLiveSlot(deps, clinicId, body, record.slotStepMin).catch(
+          (error: unknown) => {
+            deps.directory.invalidateDoctorSlots(clinicId, body.doctorId);
+            throw error;
+          },
+        );
+      }
       if (acceptUntil && deps.now() >= acceptUntil.getTime()) {
         throw new AppError(
           "CONFLICT",

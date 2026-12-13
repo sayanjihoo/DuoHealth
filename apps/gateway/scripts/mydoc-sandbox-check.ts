@@ -4,6 +4,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { open, readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { z } from "zod";
 import {
   AppointmentResponseSchema,
@@ -13,6 +14,10 @@ import {
   ClinicsResponseSchema,
   CreateAppointmentBodySchema,
   addDaysToMyDocDate,
+  hhmmToSeconds,
+  myDocDateToUnix,
+  normalizeMyDocDay,
+  normalizeMyDocTime,
   todayInMyDoc,
   type Appointment,
 } from "@mydoc/shared";
@@ -67,10 +72,44 @@ const config = loadConfig({
   SYNC_INTERVAL_MS: "0",
   PUSH_PROVIDER: "off",
 });
-const { app, deps } = await buildGateway({ config, logger: false });
+const revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+let postDispatched = false;
+const { app, deps } = await buildGateway({
+  config,
+  logger: false,
+  mydocFetch: async (input, init) => {
+    if (init?.method !== "POST") return fetch(input, init);
+    if (!attempt || postDispatched || !new URL(String(input)).pathname.endsWith("/appointments")) {
+      throw new Error("Only the approved single booking write is allowed");
+    }
+    postDispatched = true;
+    const dispatchedAt = new Date().toISOString();
+    const endpoint = "/appointments";
+    const proof = { dispatchedAt, endpoint, revision };
+    await attempt.writeFile(`${JSON.stringify({ ...proof, result: "DISPATCHING" })}\n`);
+    await attempt.sync();
+    const response = await fetch(input, init);
+    const parsed = (await response
+      .clone()
+      .json()
+      .catch((): unknown => null)) as { IsSuccess?: unknown } | null;
+    const result =
+      typeof parsed?.IsSuccess === "boolean"
+        ? parsed.IsSuccess
+          ? "ACCEPTED"
+          : "REJECTED"
+        : "UNKNOWN";
+    const receipt = { ...proof, httpStatus: response.status, result };
+    await attempt.writeFile(`${JSON.stringify(receipt)}\n`);
+    await attempt.sync();
+    console.log(JSON.stringify(receipt));
+    return response;
+  },
+});
 const prefix = "/v1/public/clinics/sandbox";
 let stage = "catalog";
 let attempt: Awaited<ReturnType<typeof open>> | undefined;
+let slotDurationSec = 0;
 
 try {
   await app.ready();
@@ -84,6 +123,17 @@ try {
   if (!connected?.branches.length) throw new Error("no sandbox branches");
   const record = await deps.registry.get("sandbox");
   const client = await deps.registry.client("sandbox");
+  async function serviceDurations(branchId: number, ids: number[]) {
+    const result = await Promise.all(
+      ids.map(async (id) => {
+        const page = await client.services({ id, branch_id: branchId, status: 1, limit: 2 });
+        const matches = page.items.filter((s) => s.id === id && s.branch_id === branchId);
+        const duration = matches[0]?.duration;
+        return !page.truncated && matches.length === 1 && duration ? duration : null;
+      }),
+    );
+    return result;
+  }
   if (!writes && !preflight) {
     const tomorrow = addDaysToMyDocDate(todayInMyDoc(new Date()), 1);
     console.log(
@@ -126,12 +176,15 @@ try {
           await get(`${prefix}/availability?${query}&doctorId=${doctor.id}&date=${later}`),
         );
       }
+      stage = "services";
+      const durations = service ? await serviceDurations(branch.id, [service.id]) : [];
       stage = "worktime";
       const worktime = doctor
         ? await client
             .worktime({
               branch_id: branch.id,
-              user_id: doctor.id,
+              doc_id: doctor.id,
+              day: myDocDateToUnix(availability?.date ?? tomorrow),
               limit: 25,
             })
             .then((result) => ({ status: "verified", rows: result.items.length }))
@@ -151,6 +204,9 @@ try {
           branchId: branch.id,
           branchCode: label?.endsWith("2") ? "MD-2" : (label ?? null),
           serviceCount: services.length,
+          serviceDuration: durations[0] ?? null,
+          catalogDurationMin: service?.durationMin ?? null,
+          availabilityDurationMin: availability?.durationMin ?? null,
           doctorCount: doctors.length,
           checkedDay: availability?.date ?? tomorrow,
           slotCount: availability && availability.date >= tomorrow ? availability.times.length : 0,
@@ -184,6 +240,14 @@ try {
     if (!branch) throw new Error("branch does not belong to sandbox");
     stage = "patient sources";
     const sourceId = await deps.registry.bookingSource(record, client);
+    const sources = await client.patientSources({ id: sourceId, limit: 2 });
+    const source = sources.items.find(({ id }) => Number(id) === sourceId);
+    if (!source || sources.truncated) throw new Error("selected source not confirmed");
+    stage = "country";
+    const countries = await client.countries({ id: record.defaultCountryId, limit: 2 });
+    if (countries.truncated || !countries.items.some(({ id }) => id === record.defaultCountryId)) {
+      throw new Error("default country not confirmed");
+    }
     stage = "service and doctor";
     const services = BookingServicesResponseSchema.parse(
       await get(`${prefix}/services?branchId=${branch.id}`),
@@ -198,18 +262,31 @@ try {
     ).doctors;
     const doctor = doctors.find((d) => d.id === selection.doctorId);
     if (!doctor) throw new Error("no matching specialist");
+    stage = "services";
+    const durations = await serviceDurations(branch.id, ids);
+    if (durations.some((duration) => !Number.isSafeInteger(duration) || Number(duration) <= 0)) {
+      throw new Error("service duration absent");
+    }
     stage = "availability";
     const availability = AvailabilityResponseSchema.parse(
       await get(`${prefix}/availability?${query}&doctorId=${doctor.id}&date=${selection.day}`),
+    );
+    slotDurationSec = Math.max(
+      durations.reduce<number>((sum, duration) => sum + (duration ?? 0), 0),
+      availability.durationMin * 60,
     );
     console.log(
       JSON.stringify({
         scope: "authorized-subscriber",
         writes,
-        sourcesChecked: Boolean(sourceId),
+        sourceId,
+        sourceName: source.name,
+        countryId: record.defaultCountryId,
         branchCount: connected.branches.length,
         serviceCount: services.length,
         doctorCount: doctors.length,
+        serviceDurations: durations,
+        availabilityDurationMin: availability.durationMin,
         slotCount: availability.times.length,
       }),
     );
@@ -230,8 +307,30 @@ try {
       { maxPages: 1 },
     );
     const matching = card.items.filter((patient) => patient.id === approved.syntheticTestCardId);
-    if (card.truncated || matching.length !== 1) throw new Error("test card not confirmed");
+    if (card.truncated || matching.length !== 1 || Number(matching[0]?.online_access) !== 1) {
+      throw new Error("test card or online access not confirmed");
+    }
     const body = CreateAppointmentBodySchema.parse(approved);
+    stage = "journal before write";
+    const previous = await client.journal(
+      {
+        patient_id: approved.syntheticTestCardId,
+        day: body.day,
+        rec_status: 1,
+        limit: 50,
+      },
+      { maxPages: 1 },
+    );
+    const start = hhmmToSeconds(body.time);
+    const overlaps = previous.items.some((row) => {
+      if (row.patient_id !== approved.syntheticTestCardId) return true;
+      if (Number(row.rec_status) !== 1 || normalizeMyDocDay(row.day) !== body.day) return false;
+      const from = hhmmToSeconds(normalizeMyDocTime(row.timefrom));
+      const to = hhmmToSeconds(normalizeMyDocTime(row.timeto));
+      return from < start + slotDurationSec && start < to;
+    });
+    if (previous.truncated || overlaps)
+      throw new Error("existing record or unreliable journal filter");
     const user = await deps.storage.users.create({
       phone: "77000000000",
       displayName: "Sandbox operator",
