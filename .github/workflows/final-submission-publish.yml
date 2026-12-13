@@ -1,0 +1,145 @@
+name: Publish the final DuoHealth submission package
+on:
+  push:
+    branches: [codex/verify-jury-arm-final]
+    paths: [.github/workflows/final-submission-publish.yml]
+permissions:
+  contents: write
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      DUO_SUBMISSION_REVISION: e7d61065002e958f2c20571f6291f3346c12ef9c
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e7d61065002e958f2c20571f6291f3346c12ef9c
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Download and verify all competition Android packages
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DUO_SUBMISSION_REVISION"
+          sdkmanager 'build-tools;35.0.0' >/dev/null
+          tool="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          out="$RUNNER_TEMP/duo-final"
+          mkdir -p "$out"
+          rel=https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0
+          v3=https://github.com/sayanjihoo/DuoHealth/releases/download/android-preview-0.1.0-v3
+          verify() {
+            local host="$1" name="$2" expected="$3"
+            curl -qfsSL --retry 2 --max-time 75 "$host/$name" -o "$out/$name"
+            printf '%s  %s\n' "$expected" "$out/$name" | sha256sum -c
+            "$tool" verify --verbose --print-certs "$out/$name" > "$out/$name.signature"
+            grep -q 'certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' "$out/$name.signature"
+            grep -q 'Verified using v2 scheme.*true' "$out/$name.signature"
+          }
+          verify "$rel" DuoHealth-Android-jury-arm-universal.apk d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840
+          verify "$rel" DuoHealth-Android-jury-universal.apk 89621c6b1530d93cc9e059a78edc2496316d710839b0023d585edbbf5b546e82
+          verify "$rel" DuoHealth-Android-jury-arm64.apk d2fbc506e2c4e10f08b8cecacdd0d5197c9d59db5c6b3bdc6a1c0075fe6e301c
+          verify "$v3" DuoHealth-Android-0.1.0-v3-arm64.apk 60ed4cbcc89b2a8c23537b5e3df1455adefe926163752df6c7e4b3f864ceb702
+          grep -q 'Verified using v3 scheme.*true' "$out/DuoHealth-Android-jury-arm-universal.apk.signature"
+          curl -qfsSL "$rel/DuoHealth-Android-jury-arm-universal.sha256" -o "$out/remote-arm.sha256"
+          (cd "$out" && sha256sum -c remote-arm.sha256)
+          curl -qfsSL --max-time 40 "$rel/DuoHealth-Android-jury-arm64.aab" -o "$out/DuoHealth-Android-jury-arm64.aab"
+          printf '%s  %s\n' 1a1d31686951c2c41487afc41be1b23867ba4754089a407c61c782eb17917435 "$out/DuoHealth-Android-jury-arm64.aab" | sha256sum -c
+      - name: Build the exact final ZIP from the verified snapshot
+        run: |
+          python3 - "$RUNNER_TEMP/duo-final" "$DUO_SUBMISSION_REVISION" <<'PY'
+          import hashlib
+          import io
+          import pathlib
+          import re
+          import subprocess
+          import sys
+          import tarfile
+          import zipfile
+          
+          artifact_dir = pathlib.Path(sys.argv[1]).resolve()
+          docs_commit = sys.argv[2]
+          root = "DuoHealth/"
+          apk_name = "DuoHealth-Android-jury-arm-universal.apk"
+          apk_digest = "d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840"
+          source_rev = "c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d"
+          apk = (artifact_dir/apk_name).read_bytes()
+          assert hashlib.sha256(apk).hexdigest() == apk_digest
+          assert re.fullmatch(r"[a-f0-9]{40}", docs_commit)
+          assert subprocess.check_output(["git","diff","--name-only",source_rev,"HEAD","--","apps","packages","scripts","pnpm-lock.yaml","Dockerfile","railway.json"], text=True) == ""
+          assert subprocess.check_output(["git","rev-parse","HEAD:docs/production/evidence/p0-mydoc.jsonl"],text=True).strip()=="8d04bc27a7e1c085550cd84c19dcc8c830e7e50e"
+          pdf = pathlib.Path("docs/demo/presentation.pdf").read_bytes()
+          assert pdf.startswith(b"%PDF-")
+          (artifact_dir/"DuoHealth-Final-Presentation.pdf").write_bytes(pdf)
+          zip_path = artifact_dir/"DuoHealth-Final-Submission.zip"
+          tmp = zip_path.with_suffix(".tmp")
+          
+          def entry(z, name, data, mode=0o644):
+              zi = zipfile.ZipInfo(root+name,date_time=(2026,12,13,0,0,0))
+              zi.create_system=3
+              zi.external_attr=(0o100000|mode)<<16
+              zi.compress_type=zipfile.ZIP_DEFLATED
+              z.writestr(zi,data,compresslevel=9)
+          
+          binary_excluded = (".jks",".keystore",".p12",".pem",".key",".apk",".aab",".ipa",".sqlite",".db")
+          with zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as out:
+              entry(out,"FINAL_SUBMISSION.md",pathlib.Path("FINAL_SUBMISSION.md").read_bytes())
+              entry(out,"DuoHealth-Final-Presentation.pdf",pdf)
+              entry(out,"Android/"+apk_name,apk)
+              entry(out,"Android/DuoHealth-Android-jury-arm-universal.sha256",f"{apk_digest}  {apk_name}\n".encode())
+              for filename, src in {"Jury.png":"qr-jury.png","Android.png":"qr-android.png","iPhone-Expo-Go.png":"expo-go-qr.png"}.items():
+                  png=(pathlib.Path("docs/demo")/src).read_bytes()
+                  assert png.startswith(b"\x89PNG\r\n\x1a\n")
+                  entry(out,"QR/"+filename,png)
+              entry(out,"REVISIONS.txt",f"App source: {source_rev}\nSubmission: {docs_commit}\nAndroid APK SHA-256: {apk_digest}\nPilot: PILOT_CANDIDATE_BLOCKED\n".encode())
+              tracked=subprocess.check_output(["git","archive","--format=tar","HEAD"])
+              with tarfile.open(fileobj=io.BytesIO(tracked),mode="r:") as tar:
+                  for member in tar.getmembers():
+                      if member.isdir() or member.name=="FINAL_SUBMISSION.md":
+                          continue
+                      path=pathlib.PurePosixPath(member.name)
+                      assert member.isfile() and not path.is_absolute() and ".." not in path.parts,member.name
+                      assert not set(path.parts).intersection({".git","node_modules","__pycache__"}),member.name
+                      name=path.name.lower()
+                      assert not name.startswith(".env") or name==".env.example",member.name
+                      assert not name.endswith(binary_excluded) and "operator-receipt" not in name,member.name
+                      entry(out,member.name,tar.extractfile(member).read(),member.mode & 0o777)
+          with zipfile.ZipFile(tmp) as result:
+              assert result.testzip() is None
+              assert result.namelist()[0]==root+"FINAL_SUBMISSION.md"
+              assert result.read(root+"Android/"+apk_name)==apk
+              assert len([n for n in result.namelist() if n.endswith(".apk")])==1
+              for name in ["pnpm-lock.yaml","docs/audit/MOBILE_ACCEPTANCE.md","docs/audit/SUBMISSION_PRIVACY.md",
+                           "docs/production/PILOT_ACCEPTANCE_REPORT.md","docs/production/CUSTOMER_PILOT_APPROVAL.md",
+                           "docs/production/evidence/p0-mydoc.jsonl"]:
+                  assert root+name in result.namelist()
+              files=len(result.namelist())
+          tmp.replace(zip_path)
+          zip_hash=hashlib.sha256(zip_path.read_bytes()).hexdigest()
+          pdf_hash=hashlib.sha256(pdf).hexdigest()
+          (artifact_dir/"DuoHealth-Final-Submission.sha256").write_text(
+              f"{zip_hash}  {zip_path.name}\n{pdf_hash}  DuoHealth-Final-Presentation.pdf\n")
+          print(f"PASS: {files} files in {zip_path.name}, {zip_path.stat().st_size} bytes, SHA-256 {zip_hash}")
+          PY
+      - name: Publish final ZIP, PDF, and hashes without replacing old files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/duo-final"
+          sha256sum -c DuoHealth-Final-Submission.sha256
+          gh release upload jury-mvp-0.1.0 DuoHealth-Final-Submission.zip DuoHealth-Final-Presentation.pdf DuoHealth-Final-Submission.sha256 --repo "$GITHUB_REPOSITORY"
+      - name: Verify anonymous downloads of the complete package
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/recheck"
+          cd "$RUNNER_TEMP/recheck"
+          rel=https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0
+          for file in DuoHealth-Final-Submission.zip DuoHealth-Final-Presentation.pdf DuoHealth-Final-Submission.sha256; do
+            curl -qfsSL --retry 2 --max-time 65 "$rel/$file" -o "$file"
+          done
+          sha256sum -c DuoHealth-Final-Submission.sha256
+          unzip -tq DuoHealth-Final-Submission.zip
+          printf 'PASS: final ZIP and PDF anonymously downloaded and exact SHA-256 verified\n'
