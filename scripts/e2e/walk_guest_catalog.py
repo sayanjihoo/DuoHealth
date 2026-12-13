@@ -30,7 +30,7 @@ def synthetic_live_catalog(route, with_phone):
 
 
 def pick_slot(page):
-    page.get_by_role("button", name="Найти врача и время", exact=True).click()
+    expect(page.get_by_role("heading", name="Клиники и запись")).to_be_visible()
     page.get_by_text("Центр", exact=True).filter(visible=True).last.click()
     page.get_by_role("button", name=re.compile("^Консультация кардиолога")).filter(visible=True).first.click()
     page.get_by_role("button", name=re.compile("^Нурланов")).filter(visible=True).first.click()
@@ -48,7 +48,11 @@ with sync_playwright() as p:
     page.on("request", lambda request: requests.append(request))
     page.route("**/v1/public/clinics", lambda route: synthetic_live_catalog(route, True))
     page.goto(base)
-    expect(page.get_by_role("button", name="Найти врача и время", exact=True)).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/guest-book$"))
+    expect(page.get_by_role("heading", name="Клиники и запись")).to_be_visible()
+    for clinic in ("Бета", "Альфа"):
+        page.get_by_role("button", name=re.compile(clinic)).filter(visible=True).last.click()
+        expect(page.get_by_role("heading", name="Клиники и запись")).to_be_visible()
     page.screenshot(path=output / "01-guest-home.png")
     pick_slot(page)
     expect(page.get_by_role("button", name="Позвонить в клинику", exact=True)).to_be_visible()
@@ -58,7 +62,7 @@ with sync_playwright() as p:
     page.get_by_role("button", name=re.compile("^Размер текста:")).click()
     page.get_by_role("button", name=re.compile("^Размер текста:")).click()
     page.get_by_text("Қазақша", exact=True).click()
-    expect(page.get_by_role("button", name="Дәрігер мен уақытты табу", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Клиникалар және жазылу")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.screenshot(path=output / "03-guest-kazakh-large-text.png")
     no_contact = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True, has_touch=True)
