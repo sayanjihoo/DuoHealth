@@ -1,0 +1,12 @@
+Verified runtime c84ea014f178ed5b567da15f42806a6c849e20a4
+pnpm lint: PASS (existing benchmark warning)
+pnpm typecheck: PASS
+
+packages/shared test:       Tests  143 passed (143)
+packages/mydoc-client test:       Tests  14 passed (14)
+apps/mock-mydoc test:       Tests  16 passed (16)
+apps/gateway test:       Tests  156 passed | 2 skipped (158)
+Expo Go validation: 5 passing cases (1 runner file)
+ Test Files  20 passed (20)
+      Tests  163 passed (163)
+Serial execution passed with original test timeouts.

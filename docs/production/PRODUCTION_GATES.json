@@ -8,7 +8,7 @@
     },
     "real_mydoc_integration": {
       "status": "BLOCKED",
-      "detail": "MD and MD-2 read-only catalogue and one selected slot/source verified. Approved synthetic patient, permission for one POST and desktop reconciliation are still required."
+      "detail": "MD and MD-2 catalogues verified. Exactly one authorised synthetic booking in MD-2 was accepted and independently read back through /journal. Desktop reconciliation and MyDoc identity contracts remain open."
     },
     "independent_security_review": {
       "status": "NOT RUN",
@@ -31,11 +31,20 @@
       "detail": "Requires results of the controlled pilot and MyDoc sign-off."
     }
   },
-  "engineering_revision": "7f34d3efab73ac1192ffcea0decabc591aad5c41",
+  "engineering_revision": "c84ea014f178ed5b567da15f42806a6c849e20a4",
+  "p0_booking_evidence": {
+    "revision": "f7c0e148d3bd9873c0360c0de1af6482935a29f8",
+    "upstream_post": "PASS",
+    "independent_journal_readback": "PASS",
+    "desktop_mis": "NOT RUN",
+    "catalogue_duration_seconds": 900,
+    "confirmed_journal_duration_seconds": 600,
+    "evidence": "evidence/p0-mydoc.jsonl"
+  },
   "sprint_checks": {
     "guest_catalog_and_authorization": "PASS",
     "mydoc_readonly_slot_preflight": "PASS",
-    "actual_mydoc_booking": "NOT RUN",
+    "actual_mydoc_booking": "PASS",
     "synthetic_database_restore": "PASS",
     "ios_staging_signed_build": "BLOCKED",
     "ios_staging_javascript_export": "PASS",

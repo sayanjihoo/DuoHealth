@@ -1,0 +1,18 @@
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+package: name='kz.duotech.mydoc.staging' versionCode='1' versionName='0.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+jar verified.
+Bundletool 1.18.3 validate: PASS
+Native libraries preserved byte-for-byte: 25 in APK, 25 in AAB
+iOS JS bundle and resources exported for staging.
+7b9ae4c412eb2bfb8071445baa09cffddc00a80d03e02232691751debe32be3c  DuoHealth-P0-Staging-arm64.apk
+c61e1dbf180d0635768b8e312ea7f4b2b5b01be7706de05eeb1f5ae84b35a434  DuoHealth-P0-Staging-arm64.aab
+2cd6f32ac4db63efd01e5ce044a4221721809acb45605a9e0fd370aab0a51348  DuoHealth-P0-iOS-JS.zip
+Verified 49 files for Expo SDK 58.0.0.
+exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json
+Verified 49 files for Expo SDK 58.0.0.
+exps://mydocgateway-production.up.railway.app/expo-go-ios/lab-chat-preview.json

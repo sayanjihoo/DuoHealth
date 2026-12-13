@@ -1,0 +1,8 @@
+{"scope":"authorized-subscriber","writes":false,"branchCount":2}
+{"sourceIds":[53,54,55,56,57],"sourcesTruncated":false,"selectedSourceId":54}
+{"branchId":2,"branchCode":"MD","serviceCount":19,"serviceDuration":1800,"catalogDurationMin":30,"availabilityDurationMin":30,"doctorCount":2,"checkedDay":"2026-12-14","slotCount":39,"worktime":{"status":"verified","rows":2}}
+{"branchId":19,"branchCode":"MD-2","serviceCount":1,"serviceDuration":900,"catalogDurationMin":15,"availabilityDurationMin":15,"doctorCount":2,"checkedDay":"2026-12-15","slotCount":40,"worktime":{"status":"verified","rows":2}}
+{"scope":"authorized-subscriber","writes":true,"sourceId":54,"sourceName":"Интернет","countryId":1,"branchCount":2,"serviceCount":1,"doctorCount":2,"serviceDurations":[900],"availabilityDurationMin":15,"slotCount":40}
+{"dispatchedAt":"2026-12-13T11:05:14.057Z","endpoint":"/appointments","revision":"f7c0e148d3bd9873c0360c0de1af6482935a29f8","httpStatus":200,"result":"ACCEPTED"}
+{"journalReadback":"PASS","replay":"PASS","desktopMis":"PENDING"}
+{"endpoint":"/journal","checkedAt":"2026-12-13T11:07:37.218Z","result":"PASS","matchingActiveRows":1,"identityAndBookingMatch":true,"sourceMatches":true,"durationSec":600,"endMatches":false}

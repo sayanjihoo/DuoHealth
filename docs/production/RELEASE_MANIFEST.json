@@ -1,0 +1,78 @@
+{
+  "project": "DuoHealth",
+  "version": "0.1.0",
+  "status": "RELEASE_CANDIDATE",
+  "branch": "codex/production-level6",
+  "tag": "pilot-rc-0.1.0-mydoc",
+  "runtime_revision": "c84ea014f178ed5b567da15f42806a6c849e20a4",
+  "public_gateway": {
+    "url": "https://mydocgateway-production.up.railway.app",
+    "revision": "883876ca25dc1d1ed2fcfe823dc91d2810b40df0",
+    "profile": "competition demo",
+    "jury_page": "https://mydocgateway-production.up.railway.app/jury/"
+  },
+  "mydoc_sandbox": {
+    "revision": "f7c0e148d3bd9873c0360c0de1af6482935a29f8",
+    "catalog": "VERIFIED_LIVE",
+    "appointment_post": "VERIFIED_LIVE",
+    "appointment_journal_readback": "VERIFIED_LIVE",
+    "desktop_mis": "NOT RUN",
+    "mydoc_login": "BLOCKED",
+    "receipt_dispatched_at": "2026-12-13T11:05:14.057Z",
+    "public_evidence": "evidence/p0-mydoc.jsonl"
+  },
+  "native_devices": {
+    "android": "NOT RUN",
+    "ios": "NOT RUN"
+  },
+  "android": {
+    "application_id": "kz.duotech.mydoc.staging",
+    "abi": "arm64-v8a",
+    "min_sdk": 24,
+    "target_sdk": 36,
+    "api_origin": "https://staging.example.test",
+    "native_base_revision": "eca1ac34d17c6357b09d92d2bdeff92924d044c1",
+    "assembly": "Updated Hermes bundle packaged in the verified staging native base, signed with a local laboratory key. Requires approved HTTPS gateway and owner signing for pilot.",
+    "signature": "APK v2/v3 and AAB JAR verified. Bundletool 1.18.3 validate passed."
+  },
+  "ios": {
+    "signed_app": "BLOCKED",
+    "testflight": null,
+    "candidate": "Hermes JS and assets only",
+    "api_origin": "https://staging.example.test",
+    "competition_expo_go": "exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json"
+  },
+  "artifacts": [
+    {
+      "file": "DuoHealth-P0-Staging-arm64.apk",
+      "sha256": "7b9ae4c412eb2bfb8071445baa09cffddc00a80d03e02232691751debe32be3c",
+      "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-rc-0.1.0-mydoc/DuoHealth-P0-Staging-arm64.apk"
+    },
+    {
+      "file": "DuoHealth-P0-Staging-arm64.aab",
+      "sha256": "c61e1dbf180d0635768b8e312ea7f4b2b5b01be7706de05eeb1f5ae84b35a434",
+      "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-rc-0.1.0-mydoc/DuoHealth-P0-Staging-arm64.aab"
+    },
+    {
+      "file": "DuoHealth-P0-iOS-JS.zip",
+      "sha256": "2cd6f32ac4db63efd01e5ce044a4221721809acb45605a9e0fd370aab0a51348",
+      "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-rc-0.1.0-mydoc/DuoHealth-P0-iOS-JS.zip"
+    }
+  ],
+  "source_zip": {
+    "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-rc-0.1.0-mydoc/DuoHealth-P0-source.zip",
+    "checksum": "DuoHealth-P0-SHA256SUMS.txt"
+  },
+  "tests": {
+    "lint": "PASS_WITH_EXISTING_WARNING",
+    "typecheck": "PASS",
+    "memory_and_packages_passed": 334,
+    "memory_pg_only_skipped": 2,
+    "memory_failed": 0,
+    "gateway_postgres_passed": 163,
+    "gateway_postgres_failed": 0,
+    "browser_pilot": "PASS",
+    "evidence": "evidence/p0-regression.txt",
+    "browser_offline_large_text": "PASS"
+  }
+}
