@@ -1,0 +1,35 @@
+name: Publish verified DuoHealth MyDoc candidate
+on:
+  push:
+    branches: [codex/publish-p0-mydoc-rc]
+    paths: [.github/workflows/publish-p0-mydoc-rc.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: pilot-rc-0.1.0-mydoc
+    steps:
+      - name: Verify and publish candidate files
+        run: |
+          set -euo pipefail
+          recover() {
+            out=$1
+            shift
+            : > "$out"
+            for blob in "$@"; do
+              gh api "repos/$GITHUB_REPOSITORY/git/blobs/$blob" --jq .content | base64 --decode >> "$out"
+            done
+          }
+          recover DuoHealth-P0-source.zip 2b50a3df975708603123eb18d8ce3c8ee2b649e1
+          recover DuoHealth-P0-Staging-arm64.apk 5668ecbdf6aa2ffec26eb3c786a539add351fd36 8bb7af65b38b8d8de3badcdbe95ecd1e36610732 1acad9e4ab74d4bd262f2fabb64aac823ebd457e 6abf767d4fef5bd6f39c6173458545b8a386ac66 722901883af73ebe49f300fbbb0f9801ef2a2629 b29f1e21aa7c2b4a9ecd6a7a7007c9fee59516af bc590f1a5883e1ae7ad5d304f9a5bb669a189a6d 606e9d1863ebec4917db48570dbc596283a0dbd3 07aa05fd72b47d17fb701f6e072a75a764def595 1dd82b5d7c82487e9d416d36419095fd1c97b6f6 40e3ea1c24cf444c81d73a14fc12785e6ce5142f efe563ebb55b9f91bf931c02462a55a714d2dcc7
+          recover DuoHealth-P0-Staging-arm64.aab 356a27947238d56d2b0a64212eec507191e71b75 9ef6d63a544b154a6e2ccb27acebe1c7c6878d39 3322fc76309d8d3085b1336511e1db894d61ccfd 280d97796a62c49716a9f7717996f972c904bec1 e1e476e12585452e0ebea1ddfea254e68c164459 e1421643dc313fd4d1add71f01699f989b7ead18 d42bb25d96c41ea3fdea0139c20dfdf45b54ff8b 981364c11cc9f19f0ae71d92a8d11cd0c39ef62b fd03b6ecd935c4509e869d889ed079881e676ed2
+          recover DuoHealth-P0-iOS-JS.zip bae0177b004cb43772d24628e6acfea4c7aefa81 5f8728b480e2404ee4625ea211a626c3a5ab0d36
+          recover DuoHealth-P0-SHA256SUMS.txt e0ff104cbb43b29706dfa5bbaf2ccf6354fd852f
+          printf "%s  %s\n" 542723cb89754478c7472c781437c920e4d284466d2401ee21276c3aa7add124 DuoHealth-P0-SHA256SUMS.txt | sha256sum --check
+          sha256sum -c DuoHealth-P0-SHA256SUMS.txt
+          gh release upload "$TAG" DuoHealth-P0-source.zip DuoHealth-P0-Staging-arm64.apk DuoHealth-P0-Staging-arm64.aab DuoHealth-P0-iOS-JS.zip DuoHealth-P0-SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
