@@ -1,0 +1,39 @@
+name: Inspect Infinity browser captures
+on:
+  push:
+    branches: [codex/duohealth-infinity]
+    paths: [.github/workflows/infinity-visual.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pillow==11.3.0
+      - name: Render a small contact sheet from synthetic captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49141294760 --repo "$GITHUB_REPOSITORY" --name infinity-tested-web --dir "$RUNNER_TEMP/visual"
+          python - "$RUNNER_TEMP/visual" <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import base64, io, sys
+          source = Path(sys.argv[1])
+          names = ("01-assistant.png", "02-catalog-price.png", "03-kazakh-slots.png", "04-confirmation.png")
+          review = Image.new("RGB", (920, 505), "#f6f2eb")
+          for i, name in enumerate(names):
+              image = Image.open(next(source.rglob(name))).convert("RGB")
+              image.thumbnail((218, 490), Image.Resampling.LANCZOS)
+              review.paste(image, (9 + 228*i, 7))
+          output = io.BytesIO()
+          review.save(output, format="JPEG", quality=66, optimize=True)
+          b64 = base64.b64encode(output.getvalue()).decode()
+          for i in range(0, len(b64), 2000):
+              print("INFINITY_VISUAL " + b64[i:i+2000])
+          PY
