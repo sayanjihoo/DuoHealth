@@ -1,0 +1,51 @@
+name: Verify the public jury hotfix
+on:
+  push:
+    branches: [codex/verify-jury-arm-final]
+    paths: [.github/workflows/jury-two-line-smoke.yml]
+permissions: {}
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Verify Railway revision and both visible changes
+        run: |
+          set -euo pipefail
+          base=https://mydocgateway-production.up.railway.app
+          for attempt in {1..45}; do
+            if curl -qfsS --max-time 8 -D "$RUNNER_TEMP/headers" "$base/jury/?check=$attempt" -o "$RUNNER_TEMP/jury.html" &&
+              tr -d '\r' < "$RUNNER_TEMP/headers" | grep -Fix 'x-duohealth-revision: ff5a0ffdfa84446ec008dde079065b4d299cd0c2'; then
+              break
+            fi
+            sleep 7
+          done
+          tr -d '\r' < "$RUNNER_TEMP/headers" | grep -Fix 'x-duohealth-revision: ff5a0ffdfa84446ec008dde079065b4d299cd0c2'
+          python3 - "$RUNNER_TEMP/jury.html" <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import sys
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = None
+                  self.links = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "a":
+                      self.active = [dict(attrs).get("href"), ""]
+              def handle_data(self, text):
+                  if self.active is not None:
+                      self.active[1] += text
+              def handle_endtag(self, tag):
+                  if tag == "a" and self.active is not None:
+                      self.links.append(self.active)
+                      self.active = None
+          page = Path(sys.argv[1]).read_text()
+          parser = Links()
+          parser.feed(page)
+          apk = "https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm-universal.apk"
+          primary = next(link for link in parser.links if "Скачать Android APK (ARM32/ARM64)" in link[1])
+          assert primary[0] == apk, primary
+          assert "Физический iPhone: 32/32 проверок пройдены через Expo Go, по результатам команды" in page
+          print("PASS: public Android primary button and physical iPhone status")
+          PY
