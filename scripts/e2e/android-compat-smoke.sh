@@ -6,6 +6,36 @@ report="$RUNNER_TEMP/duohealth-android-evidence"
 mkdir -p "$report"
 exec > >(tee "$report/smoke.txt") 2>&1
 
+diagnose() {
+  local status=$?
+  trap - EXIT
+  if (( status != 0 )); then
+    adb logcat -b all -d > "$report/device-log.txt" 2>&1 || true
+    adb exec-out screencap -p > "$report/final-screen.png" || true
+    adb shell dumpsys activity activities > "$report/activities.txt" || true
+    printf 'Relevant Android startup messages\n'
+    grep -Ei 'FATAL EXCEPTION|Fatal signal|kz\.duotech\.mydoc|libndk_translation|native.bridge|UnsatisfiedLinkError|dlopen failed' "$report/device-log.txt" | tail -110 || true
+    if [[ "$DUO_EXPECTED_ABI" = arm64-v8a ]]; then
+      printf 'Control: the previous ARM64 competition APK on the same bridge\n'
+      old="$RUNNER_TEMP/duohealth-arm64-control.apk"
+      if curl -qfsSL --max-time 45 https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk > "$old" &&
+        printf '%s  %s\n' d2fbc506e2c4e10f08b8cecacdd0d5197c9d59db5c6b3bdc6a1c0075fe6e301c "$old" | sha256sum -c; then
+        adb uninstall "$pkg" || true
+        adb install --abi arm64-v8a "$old" || true
+        adb logcat -c
+        adb shell am start -W -n "$pkg/.MainActivity" || true
+        sleep 8
+        adb shell pidof "$pkg" || true
+        adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
+        adb logcat -b all -d > "$report/control-log.txt" 2>&1 || true
+        grep -Ei 'FATAL EXCEPTION|Fatal signal|kz\.duotech\.mydoc|libndk_translation|native.bridge|UnsatisfiedLinkError|dlopen failed' "$report/control-log.txt" | tail -80 || true
+      fi
+    fi
+  fi
+  return "$status"
+}
+trap diagnose EXIT
+
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
 abi64=$(adb shell getprop ro.product.cpu.abilist64 | tr -d '\r')
