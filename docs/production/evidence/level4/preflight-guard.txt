@@ -1,0 +1,2 @@
+Write / preflight mutual exclusion: PASS
+BLOCKED: preflight requires a slot fixture and cannot be combined with --apply

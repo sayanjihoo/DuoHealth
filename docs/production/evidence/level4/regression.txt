@@ -1,0 +1,11 @@
+Revision 7f34d3efab73ac1192ffcea0decabc591aad5c41
+ℹ tests 5
+ℹ pass 5
+packages/shared test:       Tests  143 passed (143)
+packages/mydoc-client test:       Tests  14 passed (14)
+apps/mock-mydoc test:       Tests  16 passed (16)
+ Test Files  19 passed (19)
+      Tests  155 passed | 2 skipped (157)
+   Duration  176.97s (tests 64%, import 32%, transform 4%, worker 1%)
+Gateway test harness timeout: 20s; 2 PostgreSQL-only cases skipped in memory mode
+Error: The deployed demo entrypoint requires the demo profile

@@ -1,0 +1,17 @@
+--- scripts/e2e/walk_pilot.py
++++ scripts/e2e/walk_pilot.py
+@@ -187,11 +187,9 @@
+     patient_page.get_by_role("tab", name="Анализы", exact=True).click()
+     button(patient_page, re.compile(r"^Пояснить анализ")).click()
+     button(patient_page, "Общий анализ крови").click()
+-    button(patient_page, "Вопросы к приёму").click()
+-    expect(patient_page.get_by_role("dialog").get_by_text(
+-        "В списке пока нет вопросов. Их можно собрать в чате этого бланка."
+-    )).to_be_visible()
+-    print("The appointment questions did not appear in the unlinked report.")
++    expect(text(patient_page, "Что спросить у врача")).to_be_visible()
++    expect(button(patient_page, "Вопросы к приёму")).to_have_count(0)
++    print("The standard build did not expose appointment questions in the unlinked report.")
+     jury = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True)
+     jury.goto(BASE + "/jury/", wait_until="domcontentloaded")
+     history = jury.locator("#window-history")

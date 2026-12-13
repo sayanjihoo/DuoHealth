@@ -1,0 +1,12 @@
+883876ca25dc1d1ed2fcfe823dc91d2810b40df0 c000d6fa7544b127352654a94fec24485ffe693a feat: verify MyDoc sandbox and harden competition release
+a584442afb13099a574af27f148b3325203aa52e 0af49c68a2cbe4008dcd189fdd2a45672c7e46b7 fix: enforce the demo profile on the deployed demo entrypoint
+4dbff42de8ddf8868f07fc83bee4dd22dac7856a 0da67f927fa728c5e729e659613670497e839b34 docs: record production acceptance evidence and MyDoc handoff
+eca1ac34d17c6357b09d92d2bdeff92924d044c1 6932eac194dfd1b25cbd83a1d9a2affd7374e458 feat: streamline the booking timeline and validate sandbox slots
+7f34d3efab73ac1192ffcea0decabc591aad5c41 03e4788c671cd62883bd23aa114f2ca4851931e1 build: add an iOS staging distribution profile for TestFlight
+Files changed in apps/packages from competition to engineering: 39
+Files changed in runtime and tooling between engineering and archive: 0
+apps/mobile/eas.json
+x-duohealth-revision: 883876ca25dc1d1ed2fcfe823dc91d2810b40df0
+Verified 49 files for Expo SDK 58.0.0.
+exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json
+Competition APK SHA-256 60ed4cbcc89b2a8c23537b5e3df1455adefe926163752df6c7e4b3f864ceb702

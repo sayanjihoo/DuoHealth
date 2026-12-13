@@ -2,12 +2,50 @@
   "project": "DuoHealth",
   "production_approved": false,
   "gates": {
-    "engineering_implementation": {"status": "BLOCKED", "detail": "Production identities, approved booking verification, native signing and infrastructure configuration are incomplete."},
-    "real_mydoc_integration": {"status": "BLOCKED", "detail": "Read-only sandbox evidence exists. Approved synthetic patient, booking permission and desktop reconciliation are still required."},
-    "independent_security_review": {"status": "NOT RUN", "detail": "Internal defensive checks only."},
-    "physical_android_ios_acceptance": {"status": "NOT RUN", "detail": "No physical devices available in the workspace."},
-    "infrastructure_and_legal_approval": {"status": "BLOCKED", "detail": "MyDoc has not provided approved hosting, telemetry, backup locations or legal approval."},
-    "controlled_pilot": {"status": "BLOCKED", "detail": "Requires acceptance of scope, integration, security and operational controls."},
-    "customer_production_acceptance": {"status": "NOT RUN", "detail": "Requires results of the controlled pilot and MyDoc sign-off."}
+    "engineering_implementation": {
+      "status": "BLOCKED",
+      "detail": "Guest shell, scoped timeline, branch changes, operational migration and restore verified locally. Official production identity, a verified staging deployment and production signing remain open."
+    },
+    "real_mydoc_integration": {
+      "status": "BLOCKED",
+      "detail": "MD and MD-2 read-only catalogue and one selected slot/source verified. Approved synthetic patient, permission for one POST and desktop reconciliation are still required."
+    },
+    "independent_security_review": {
+      "status": "NOT RUN",
+      "detail": "Internal defensive checks only."
+    },
+    "physical_android_ios_acceptance": {
+      "status": "NOT RUN",
+      "detail": "No physical devices available in the workspace."
+    },
+    "infrastructure_and_legal_approval": {
+      "status": "BLOCKED",
+      "detail": "MyDoc has not provided approved hosting, telemetry, backup locations or legal approval."
+    },
+    "controlled_pilot": {
+      "status": "BLOCKED",
+      "detail": "Requires acceptance of scope, integration, security and operational controls."
+    },
+    "customer_production_acceptance": {
+      "status": "NOT RUN",
+      "detail": "Requires results of the controlled pilot and MyDoc sign-off."
+    }
+  },
+  "engineering_revision": "7f34d3efab73ac1192ffcea0decabc591aad5c41",
+  "sprint_checks": {
+    "guest_catalog_and_authorization": "PASS",
+    "mydoc_readonly_slot_preflight": "PASS",
+    "actual_mydoc_booking": "NOT RUN",
+    "synthetic_database_restore": "PASS",
+    "ios_staging_signed_build": "BLOCKED",
+    "ios_staging_javascript_export": "PASS",
+    "clean_docker_build": "NOT RUN",
+    "confirmed_production_gates": 0,
+    "evidence": "evidence/level4/",
+    "gateway_postgresql": "PASS",
+    "restored_database_browser": "PASS",
+    "gateway_benchmark_30_per_variant": "PASS",
+    "browser_render_benchmark_30_per_variant": "PASS",
+    "android_local_apk_aab": "IN_PROGRESS"
   }
 }
