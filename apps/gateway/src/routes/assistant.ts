@@ -10,6 +10,11 @@ import {
   LabChatResponseSchema,
   LabExampleRequestSchema,
   LabExampleResponseSchema,
+  InfinityIntentSchema,
+  InfinitySampleRequestSchema,
+  InfinitySampleResponseSchema,
+  infinitySamples,
+  isExpectedInfinityIntent,
 } from "@mydoc/shared";
 import { bookingExamples, checkedLabExample, LabEditorialSchema } from "../assistant/examples";
 import { labChat } from "../assistant/labChat";
@@ -20,11 +25,13 @@ export function registerAssistantRoutes(
   app: FastifyInstance,
   {
     labChatEnabled,
+    infinityDemo,
     model,
     previewModel,
     fetchModel,
   }: {
     labChatEnabled: boolean;
+    infinityDemo: boolean;
     model: AssistantModelConfig | undefined;
     previewModel: AssistantModelConfig | undefined;
     fetchModel: typeof fetch | undefined;
@@ -33,6 +40,34 @@ export function registerAssistantRoutes(
   const r = app.withTypeProvider<ZodTypeProvider>();
   const rateLimit = { max: 12, timeWindow: "1 minute" };
   const security = [{ bearerAuth: [] }];
+
+  r.post(
+    "/v1/patient/assistant/infinity-intent",
+    {
+      config: { rateLimit },
+      schema: {
+        security,
+        body: InfinitySampleRequestSchema,
+        response: { 200: InfinitySampleResponseSchema },
+      },
+    },
+    async (req) => {
+      requireRole(req, "patient");
+      if (!infinityDemo) throw new AppError("FORBIDDEN", "Доступно только в демо.");
+      const example = infinitySamples[req.body.sample];
+      const inferred = await exampleCompletion(
+        previewModel ?? model,
+        InfinityIntentSchema,
+        "Parse the example (Russian or Kazakh). Output a JSON object with exactly tool, specialty, day, after, branch. tool: get_available_slots, search_clinics, search_services, search_doctors, get_service_price, get_my_appointments, open_waitlist, open_medical_documents, get_approved_visit_preparation, open_booking. specialty: cardiology/therapy/pediatrics; day: today/tomorrow; after: HH:MM; branch: center. Use null for all unstated filters. Never infer a filter.",
+        example[req.body.locale],
+        fetchModel,
+      );
+      if (inferred && isExpectedInfinityIntent(inferred, example.expected)) {
+        return { mode: "model" as const, intent: inferred };
+      }
+      return { mode: "local" as const, intent: example.expected };
+    },
+  );
 
   r.post(
     "/v1/patient/assistant/booking-example",

@@ -23,6 +23,10 @@ const server = spawn(process.execPath, ["--import", "tsx", "src/demo-server.ts"]
   env: {
     ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+    ...Object.fromEntries(
+      ["ASSISTANT_OPENAI_API_KEY", "ASSISTANT_OPENAI_MODEL", "LAB_PREVIEW_BINARY", "LAB_PREVIEW_WEIGHTS", "LAB_PREVIEW_COMPACT"]
+        .flatMap((key) => process.env[key] ? [[key, process.env[key]]] : []),
+    ),
     DEPLOYMENT_PROFILE: "demo",
     AUTH_PROVIDER: "demo",
     STORAGE: "memory",

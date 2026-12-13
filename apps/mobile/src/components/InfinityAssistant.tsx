@@ -1,4 +1,5 @@
-import type { AssistantCommand, NavigationTool } from "@mydoc/shared";
+import { infinitySamples, type AssistantCommand, type NavigationTool } from "@mydoc/shared";
+import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAppointments } from "@/api/patient";
@@ -20,7 +21,6 @@ const actionTitles: Record<NavigationTool, string> = {
   open_booking: N_("Обычная запись"),
 };
 const prompts = [
-  N_("Кардиолог завтра после 15:00, филиал Центр"),
   N_("Покажи клиники"),
   N_("Мои предстоящие записи"),
   N_("Сколько стоит консультация кардиолога?"),
@@ -32,7 +32,7 @@ export function InfinityIntro() {
       <AppText variant="title2" accessibilityRole="header">
         {tr("Помощник DuoHealth")}
       </AppText>
-      <StatusChip tone="info" label={tr("Локальные правила · демо")} />
+      <StatusChip tone="info" label={tr("Модель только для демо-примеров")} />
       <AppText variant="body">{tr("Навигация по клиникам, записи и кабинету пациента.")}</AppText>
       <AppText variant="caption" tone="muted">
         {tr("Не указывайте ИИН, телефоны и медицинские данные.")}
@@ -42,10 +42,13 @@ export function InfinityIntro() {
 }
 
 export function InfinitySuggestions({ onPrompt }: { onPrompt: (prompt: string) => void }) {
+  const { i18n } = useTranslation();
+  const sample = infinitySamples.cardio[i18n.language === "kk" ? "kk" : "ru"];
   return (
     <Card>
       <AppText variant="label">{tr("Что можно спросить")}</AppText>
       <View style={{ gap: space.xs }}>
+        <Button variant="quiet" title={sample} onPress={() => onPrompt(sample)} />
         {prompts.map((label) => (
           <Button key={label} variant="quiet" title={tr(label)} onPress={() => onPrompt(tr(label))} />
         ))}

@@ -1,10 +1,11 @@
-name: DuoHealth Infinity candidate
+name: DuoHealth Infinity Final AI
 on:
   push:
-    branches: [codex/duohealth-infinity]
+    branches: [codex/infinity-final-ai]
     paths:
       - .github/workflows/infinity.yml
       - apps/mobile/**
+      - apps/gateway/**
       - packages/shared/**
       - scripts/e2e/**
       - scripts/assistant-quality/**
@@ -39,14 +40,14 @@ jobs:
       - name: Check release isolation and diff
         run: |
           git diff --check d24ab37a3d62d0c8f2af7ddeb28db15d92563cff HEAD
-          git diff --exit-code d24ab37a3d62d0c8f2af7ddeb28db15d92563cff HEAD -- apps/gateway apps/mock-mydoc packages/mydoc-client pnpm-lock.yaml
+          git diff --exit-code d24ab37a3d62d0c8f2af7ddeb28db15d92563cff HEAD -- apps/mock-mydoc packages/mydoc-client pnpm-lock.yaml
           stable=$(git ls-remote https://github.com/sayanjihoo/DuoHealth.git refs/heads/main refs/tags/jury-mvp-0.1.0)
           grep -F 'd083b80c827269b015c1d6084fb619eda60adfd1' <<< "$stable"
           grep -F 'c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d' <<< "$stable"
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - run: node --import tsx scripts/assistant-quality/infinity-evaluate.mts
+      - run: node --import tsx scripts/assistant-quality/infinity-final-eval.mts
       - name: PostgreSQL regression
         run: pnpm --filter @mydoc/gateway test --maxWorkers=1
         env:
@@ -168,3 +169,65 @@ jobs:
           node scripts/verify-expo-go-ios.mjs "$url/expo-go-ios/manifest.json"
           curl -qfsSL --max-time 65 https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm-universal.apk -o "$RUNNER_TEMP/stable.apk"
           printf '%s  %s\n' d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840 "$RUNNER_TEMP/stable.apk" | sha256sum -c
+  real-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/duohealth-llama
+          key: duohealth-llama-b7437-qwen25-q4-ubuntu24
+      - name: Prepare the existing pinned llama.cpp and Qwen provider
+        run: |
+          set -euo pipefail
+          dst="$HOME/.cache/duohealth-llama"
+          mkdir -p "$dst"
+          if [[ ! -x "$dst/llama-server" ]]; then
+            curl -fsSL --retry 3 https://codeload.github.com/ggml-org/llama.cpp/tar.gz/refs/tags/b7437 -o "$RUNNER_TEMP/llama.tar.gz"
+            printf '13fc729656c94b3b44e9c0cf9531087094e550a826243a953e76d62cfecefac2  %s\n' "$RUNNER_TEMP/llama.tar.gz" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/llama"
+            tar -xzf "$RUNNER_TEMP/llama.tar.gz" -C "$RUNNER_TEMP/llama" --strip-components=1
+            cmake -G Ninja -S "$RUNNER_TEMP/llama" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF \
+              -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+            cmake --build "$RUNNER_TEMP/build" --target llama-server --parallel 4
+            cp "$RUNNER_TEMP/build/bin/llama-server" "$dst/llama-server"
+          fi
+          if [[ ! -f "$dst/weights.gguf" ]]; then
+            curl -fsSL --retry 3 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true' -o "$dst/weights.gguf"
+          fi
+          printf '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  %s\n' "$dst/weights.gguf" | sha256sum -c -
+          printf 'LAB_PREVIEW_BINARY=%s\nLAB_PREVIEW_WEIGHTS=%s\n' "$dst/llama-server" "$dst/weights.gguf" >> "$GITHUB_ENV"
+      - name: Evaluate 24 fresh synthetic queries against the actual local model
+        env:
+          DEPLOYMENT_PROFILE: demo
+          AUTH_PROVIDER: demo
+          STORAGE: memory
+          GATEWAY_HOST: 127.0.0.1
+          GATEWAY_PORT: '8080'
+          PUSH_PROVIDER: 'off'
+          LOG_LEVEL: warn
+        run: |
+          set -euo pipefail
+          export JWT_SECRET
+          JWT_SECRET="$(openssl rand -base64 48)"
+          export CLINIC_TOKEN_ENC_KEY
+          CLINIC_TOKEN_ENC_KEY="$(openssl rand -base64 32)"
+          (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/infinity-model.log" 2>&1 &
+          current=$!
+          trap 'kill -TERM "$current" 2>/dev/null || true' EXIT
+          for attempt in {1..35}; do
+            if curl -qfsS http://127.0.0.1:8080/ready -o /dev/null 2>/dev/null; then break; fi
+            sleep 1
+          done
+          curl -qfsS http://127.0.0.1:8080/health | jq -e '.authProvider=="demo"'
+          node --import tsx scripts/assistant-quality/infinity-final-eval.mts http://127.0.0.1:8080

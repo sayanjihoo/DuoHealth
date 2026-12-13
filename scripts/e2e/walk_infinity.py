@@ -58,11 +58,12 @@ with sync_playwright() as playwright:
         browser.close()
         sys.exit(0)
     expect(page.get_by_role("heading", name="Помощник DuoHealth")).to_be_visible()
-    expect(shown(page, "Локальные правила · демо")).to_be_visible()
+    expect(shown(page, "Модель только для демо-примеров")).to_be_visible()
     page.screenshot(path=out / "01-assistant.png")
 
     requests = []
     responses = []
+    intent_responses = []
     page.on("request", lambda req: requests.append((req.method, urlparse(req.url).path)))
     page.on("response", lambda res: responses.append(res) if "/availability?" in res.url and res.ok else None)
 
@@ -76,13 +77,14 @@ with sync_playwright() as playwright:
     fill(page, "Қазақша жауап бер")
     expect(page.get_by_role("heading", name="DuoHealth көмекшісі")).to_be_visible()
     start = perf_counter()
-    fill(page, "Ертең кардиологқа сағат 09:00-ден кейін, Орталық филиалы", kk=True)
+    page.on("response", lambda res: intent_responses.append(res) if res.url.endswith("/infinity-intent") else None)
+    fill(page, "Ертең Орталықта кардиологқа 16:00-ден кейін жазылайын", kk=True)
     slot = button(page, re.compile(r"· \d{2}:\d{2}$"))
     choose_first_doctor(page, slot)
     assert responses, "A slot requires a concrete availability response."
     latest = responses[-1].json()
     time = slot.inner_text().split("·")[-1].strip()
-    assert time > "09:00"
+    assert time > "16:00"
     all_starts = {row["time"] for event in responses for row in event.json()["times"]}
     assert time in all_starts, "Displayed time was not retrieved from the Gateway."
     print(f"INFINITY_KK_SUBMIT_TO_SLOT_MS={round((perf_counter() - start) * 1000)}", flush=True)
@@ -90,7 +92,7 @@ with sync_playwright() as playwright:
     page.screenshot(path=out / "03-kazakh-slots.png")
     slot.click()
     expect(shown(page, "Жазылуды тексеріңіз")).to_be_visible()
-    assert not [request for request in requests if request[0] in ("POST", "PATCH", "DELETE")]
+    assert not [item for item in requests if item[0] in ("POST", "PATCH", "DELETE") and not item[1].endswith("/infinity-intent")]
     page.screenshot(path=out / "04-confirmation.png")
 
     button(page, "Уақыт таңдауға оралу").click()
@@ -119,10 +121,13 @@ with sync_playwright() as playwright:
     no_documents = shown(page, "Документов нет")
     expect(document.or_(no_documents).first).to_be_visible(timeout=12000)
     print("PASS protected document tab opened and loaded its state.", flush=True)
-    assert not [request for request in requests if "/assistant/" in request[1]]
-    assert not [request for request in requests if request[0] in ("POST", "PATCH", "DELETE")]
+    assert len(intent_responses) == 1
+    assert intent_responses[0].request.post_data_json == {"sample": "cardio", "locale": "kk"}
+    mode = intent_responses[0].json()["mode"]
+    print("BROWSER_INFINITY_INTENT_MODE=" + mode, flush=True)
+    assert not [item for item in requests if item[0] in ("POST", "PATCH", "DELETE") and not item[1].endswith("/infinity-intent")]
     (out / "browser-evidence.json").write_text(
-        json.dumps({"synthetic": True, "mutating_requests": 0, "raw_text_gateway_requests": 0,
+        json.dumps({"synthetic": True, "mutating_requests": 0, "raw_text_gateway_requests": 0, "intent_mode": mode,
                     "quoted_prices": True, "slot_verified_from_response": True, "empty_catalog_grounded": True}, indent=2) + "\n"
     )
     browser.close()

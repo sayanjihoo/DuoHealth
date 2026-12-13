@@ -92,7 +92,7 @@ export function readAssistantCommand(input: string, today = todayInMyDoc()): Ass
     query = query.replace(currentWeek, today + " по " + addDaysToMyDocDate(today, restOfWeek));
   }
   query = query
-    .replace(/в этой клинике|для этой клиники|осы клиникада|(?:^|\s)(?:свободн\p{L}*|доступн\p{L}*|хочу|попасть|қайда|бар|келеді)(?=\s|$)|дәрігерлерді|қызметтерді|уақытты/gu, " ")
+    .replace(/в этой клинике|для этой клиники|осы клиникада|(?:^|\s)(?:свободн\p{L}*|доступн\p{L}*|хочу|попасть|қайда|бар|келеді|подскажи|этой|при[её]м|при[её]ма|мне)(?=\s|$)|дәрігерлерді|қызметтерді|уақытты/gu, " ")
     .trim();
 
   return { kind: "catalog", tool, query, ...(budget !== undefined ? { maxPrice: budget } : {}) };

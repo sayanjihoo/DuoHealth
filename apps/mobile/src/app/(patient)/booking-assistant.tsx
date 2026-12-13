@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -16,6 +16,10 @@ import {
   parseBookingRequest,
   todayInMyDoc,
   NAVIGATION_TOOLS,
+  InfinitySampleResponseSchema,
+  infinitySamples,
+  matchInfinitySample,
+  isExpectedInfinityIntent,
   INFINITY_REQUEST_LIMIT,
   readAssistantCommand,
   resolveAssistantFilters,
@@ -78,6 +82,8 @@ export default function BookingAssistant() {
   const generation = useSession((session) => session.generation);
   const infinity =
     process.env.EXPO_PUBLIC_INFINITY_PREVIEW === "1" && me?.demo && me.activeRole === "patient";
+  const submission = useRef(0);
+  const [recognition, setRecognition] = useState<"checking" | "model" | "local" | null>(null);
   const [command, setCommand] = useState<AssistantCommand | null>(null);
   const [history, setHistory] = useState<{ generation: number; turns: AssistantTurn[] }>({
     generation,
@@ -130,8 +136,26 @@ export default function BookingAssistant() {
     },
   });
 
-  const submit = () => {
+  const submit = async () => {
+    const sequence = ++submission.current;
     const request = infinity ? readAssistantCommand(text) : null;
+    const sample = infinity ? matchInfinitySample(text) : undefined;
+    let inferenceMode: "local" | "model" = "local";
+    if (sample) {
+      setRecognition("checking");
+      const result = await api("/v1/patient/assistant/infinity-intent", {
+        method: "POST",
+        body: sample,
+        schema: InfinitySampleResponseSchema,
+      }).catch(() => null);
+      if (submission.current !== sequence) return;
+      if (result?.mode === "model" && request && "tool" in request &&
+          request.tool === result.intent.tool &&
+          isExpectedInfinityIntent(result.intent, infinitySamples[sample.sample].expected)) {
+        inferenceMode = "model";
+      }
+    }
+    setRecognition(infinity ? inferenceMode : null);
     setCommand(request?.kind !== "catalog" ? request : null);
     if (request && request.kind !== "unsupported" && request.kind !== "clarify") {
       setHistory((prior) => ({
@@ -172,7 +196,7 @@ export default function BookingAssistant() {
     start({
       filters,
       places,
-      mode: "local",
+      mode: inferenceMode,
       ...(request ? { tool: request.tool } : {}),
       ...(request?.maxPrice !== undefined ? { maxPrice: request.maxPrice } : {}),
     });
@@ -180,6 +204,8 @@ export default function BookingAssistant() {
   const cardIn = (id: string) =>
     Boolean(me?.memberships.some((m) => m.clinicId === id && m.role === "patient"));
   const clear = () => {
+    submission.current++;
+    setRecognition(null);
     demo.reset();
     setCommand(null);
     setSelection(null);
@@ -233,13 +259,14 @@ export default function BookingAssistant() {
             clear();
           }}
           onSubmitEditing={() => {
-            if (text.trim() && (infinity || clinics.length)) submit();
+            if (text.trim() && (infinity || clinics.length) && recognition !== "checking") void submit();
           }}
         />
         <Button
           title={tr("Найти свободное время")}
           disabled={!text.trim() || (!infinity && !clinics.length) || demo.isPending}
-          onPress={submit}
+          loading={recognition === "checking"}
+          onPress={() => void submit()}
         />
       </Card>
       {infinity && !text.trim() && !search && !command ? (
@@ -249,6 +276,9 @@ export default function BookingAssistant() {
             setText(prompt);
           }}
         />
+      ) : null}
+      {infinity && command && recognition === "model" ? (
+        <StatusChip label={tr("Модель распознала запрос · демо")} tone="info" />
       ) : null}
       {infinity && command ? (
         <InfinityAction
@@ -422,7 +452,9 @@ function SearchResults({
     <View style={styles.group}>
       <StatusChip
         label={enhanced
-          ? tr("Локальные правила · демо")
+          ? search.mode === "model"
+            ? tr("Модель распознала запрос · демо")
+            : tr("Локальные правила · демо")
           : search.mode === "model" ? tr("Демо · обработано ИИ") : tr("Локальный подбор")}
         tone="info"
       />

@@ -248,6 +248,7 @@ export async function buildGateway(
     registerPatientRoutes(secured, deps);
     registerAssistantRoutes(secured, {
       labChatEnabled: config.labChatEnabled,
+      infinityDemo: config.authProvider === "demo",
       model: config.assistantModel,
       previewModel: config.authProvider === "demo" ? options.labPreviewModel : undefined,
       fetchModel: options.assistantFetch,
