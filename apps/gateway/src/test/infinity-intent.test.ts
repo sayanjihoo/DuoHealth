@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { infinitySamples } from "@mydoc/shared";
 import { createHarness, PHONES } from "./harness";
+import { infinityChoice } from "../assistant/infinity";
 
 const url = "/v1/patient/assistant/infinity-intent";
 const input = { sample: "cardio", locale: "kk" };
@@ -25,12 +26,16 @@ describe("Infinity synthetic intent endpoint", () => {
   });
 
   it("sends only the fixture and rejects changed or malformed model constraints", async () => {
-    const outputs = [expected, { ...expected, after: "09:00" }, { ...expected, tool: "delete_appointment" }, null];
+    const fixture = infinityChoice({ sample: "cardio", locale: "kk" });
+    const correct = fixture.expectedChoice;
+    const wrong = correct === "A" ? "B" : "A";
+    const outputs = [{ choice: correct }, { choice: wrong }, { choice: correct, after: "09:00" }, null];
     const h = await createHarness({
       config: { ASSISTANT_OPENAI_API_KEY: "test-fixture-key" },
       assistantFetch: async (_url, init) => {
         const sent = JSON.parse(String(init?.body));
-        expect(sent.messages[1].content).toBe(infinitySamples.cardio.kk);
+        expect(sent.messages[1].content).toBe(fixture.prompt);
+        expect(sent.messages[1].content).toContain(infinitySamples.cardio.kk);
         expect(sent.tools).toBeUndefined();
         const output = outputs.shift();
         return output ? Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] }) :

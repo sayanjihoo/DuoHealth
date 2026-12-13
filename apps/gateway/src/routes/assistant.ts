@@ -10,14 +10,13 @@ import {
   LabChatResponseSchema,
   LabExampleRequestSchema,
   LabExampleResponseSchema,
-  InfinityIntentSchema,
   InfinitySampleRequestSchema,
   InfinitySampleResponseSchema,
-  infinitySamples,
   isExpectedInfinityIntent,
 } from "@mydoc/shared";
 import { bookingExamples, checkedLabExample, LabEditorialSchema } from "../assistant/examples";
 import { labChat } from "../assistant/labChat";
+import { infinityChoice, InfinityChoiceSchema } from "../assistant/infinity";
 import { exampleCompletion, type AssistantModelConfig } from "../assistant/model";
 import { requireRole } from "../http/context";
 
@@ -54,18 +53,21 @@ export function registerAssistantRoutes(
     async (req) => {
       requireRole(req, "patient");
       if (!infinityDemo) throw new AppError("FORBIDDEN", "Доступно только в демо.");
-      const example = infinitySamples[req.body.sample];
+      const sample = infinityChoice(req.body);
       const inferred = await exampleCompletion(
         previewModel ?? model,
-        InfinityIntentSchema,
-        "Parse the example (Russian or Kazakh). Output a JSON object with exactly tool, specialty, day, after, branch. tool: get_available_slots, search_clinics, search_services, search_doctors, get_service_price, get_my_appointments, open_waitlist, open_medical_documents, get_approved_visit_preparation, open_booking. specialty: cardiology/therapy/pediatrics; day: today/tomorrow; after: HH:MM; branch: center. Ертең and завтра mean tomorrow; бүгін and сегодня mean today; Орталық and Центр mean center. Set all filters to null on navigation and general lists. In slot and price requests use null for all unstated filters. Never infer a filter.",
-        example[req.body.locale],
+        InfinityChoiceSchema,
+        'Select the choice A or B matching the query. Reply only as JSON {"choice":"A"} or {"choice":"B"}.',
+        sample.prompt,
         fetchModel,
       );
-      if (inferred && isExpectedInfinityIntent(inferred, example.expected)) {
-        return { mode: "model" as const, intent: inferred };
+      if (inferred) {
+        const selected = sample.choices[inferred.choice];
+        if (isExpectedInfinityIntent(selected, sample.expected)) {
+          return { mode: "model" as const, intent: selected };
+        }
       }
-      return { mode: "local" as const, intent: example.expected };
+      return { mode: "local" as const, intent: sample.expected };
     },
   );
 
