@@ -105,7 +105,6 @@ jobs:
             fi
           }
           trap stop_demo EXIT
-          failures=0
           for scenario in walk_infinity walk_exact_waitlist walk_pilot walk_guest_catalog walk_doctor walk_documents; do
             mkdir -p "$RUNNER_TEMP/infinity-screens/$scenario"
             (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/$scenario-gateway.log" 2>&1 &
@@ -120,11 +119,10 @@ jobs:
               printf 'UI PASS %s\n' "$scenario"
             else
               printf 'UI FAIL %s\n' "$scenario"
-              failures=$((failures + 1))
+              exit 1
             fi
             stop_demo
           done
-          test "$failures" = 0
       - name: Build with Infinity disabled
         run: pnpm --filter @mydoc/mobile exec expo export --platform web --output-dir "$RUNNER_TEMP/infinity-disabled"
         env:

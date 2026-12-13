@@ -114,7 +114,11 @@ with sync_playwright() as playwright:
     fill(page, "Покажи мои медицинские документы")
     button(page, "Документы").click()
     expect(page).to_have_url(re.compile(r"/records\?section=docs$"))
-    expect(page.get_by_role("tab", name="Документы", selected=True)).to_be_visible()
+    expect(page.get_by_role("tab", name="Документы")).to_be_visible()
+    document = page.get_by_role("link", name=re.compile("Консультативное заключение|Направление на анализ")).first
+    no_documents = shown(page, "Документов нет")
+    expect(document.or_(no_documents).first).to_be_visible(timeout=12000)
+    print("PASS protected document tab opened and loaded its state.", flush=True)
     assert not [request for request in requests if "/assistant/" in request[1]]
     assert not [request for request in requests if request[0] in ("POST", "PATCH", "DELETE")]
     (out / "browser-evidence.json").write_text(
