@@ -2,7 +2,7 @@
 
 ## Android 7 и новее
 
-1. Скачайте Universal APK для 32- и 64-битных устройств. [Прямая загрузка](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-universal.apk) · [Резервный APK для ARM64](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk)
+1. Для телефонов скачайте ARM Universal APK для ARM32 и ARM64. [Прямая загрузка](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm-universal.apk) · [Резервный APK для ARM64](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk) · [APK для x86 и x86_64](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-universal.apk)
 2. Откройте файл через браузер или «Файлы». Если Android спросит, разрешите установку для этого приложения.
 3. Откройте MyDoc. Сразу появится каталог. Для кабинета нажмите «Войти как пациент» или «Войти как врач» и выберите вымышленного пользователя.
 

@@ -1,20 +1,22 @@
 # Приёмка Android и iPhone
 
-Конкурсное приложение из `c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d`. Проверки используют вымышленные данные. [Страница жюри](https://mydocgateway-production.up.railway.app/jury/) · [Universal APK](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-universal.apk) · [Резервный ARM64](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk)
+Конкурсное приложение из `c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d`. Проверки используют вымышленные данные. [Страница жюри](https://mydocgateway-production.up.railway.app/jury/) · [ARM Universal APK для телефонов](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm-universal.apk) · [Четырёхархитектурный APK для x86 и x86_64](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-universal.apk) · [Резервный ARM64](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk)
 
 ## Матрица устройств
 
 | Устройство или среда | Что проверили | Результат | Следующая проверка |
 | --- | --- | --- | --- |
 | Физический iPhone | Прежний конкурсный запуск через Expo Go | Команда сообщила 32/32 PASS | Сохранена прежняя ссылка запуска |
-| Физический Vivo Y03 | Опубликованный Android ARM64 | По отчёту команды приложение работает | Universal APK пока не проверен |
-| Физический POCO, модель не указана | Опубликованный Android ARM64 | По отчёту команды приложение работает | Universal APK пока не проверен |
-| Физический Samsung Galaxy A13 | Опубликованный Android ARM64 | FAIL, установщик сообщает о несовместимости | Universal APK, номер модели и ABI ОС |
-| Физический Honor, куплен в 2024 году | Опубликованный Android ARM64 | FAIL, установщик сообщает о несовместимости | Universal APK, номер модели и ABI ОС |
+| Физический Vivo Y03 | Опубликованный Android ARM64 | По отчёту команды приложение работает | ARM Universal APK пока не проверен |
+| Физический POCO, модель не указана | Опубликованный Android ARM64 | По отчёту команды приложение работает | ARM Universal APK пока не проверен |
+| Физический Samsung Galaxy A13 | Опубликованный Android ARM64 | FAIL, установщик сообщает о несовместимости | ARM Universal APK, номер модели и ABI ОС |
+| Физический Honor, куплен в 2024 году | Опубликованный Android ARM64 | FAIL, установщик сообщает о несовместимости | ARM Universal APK, номер модели и ABI ОС |
 | 32-битный эмулятор Android 10, API 29, x86 | Опубликованный Universal APK по SHA‑256 | PASS, установка выбрала x86 и отобразила первый экран | Проверка относится к x86 |
 | 64-битный эмулятор Android 15, API 35, x86_64 | Опубликованный Universal APK по SHA‑256 | PASS, установка выбрала x86_64 и отобразила первый экран | Проверка относится к x86_64 |
 | Android 11, API 30, Native Bridge с выбором armeabi-v7a | Опубликованный Universal APK по SHA‑256 | Установка PASS, запуск FAIL. SoLoader избрал x86-путь при ARM-процессе | Требуется проверка нативного ARM32 |
 | Android 15, API 35, Native Bridge с выбором arm64-v8a | Опубликованный Universal APK и контроль прежним ARM64 APK | Установка PASS. Новый процесс завершился с SIGSEGV в трансляторе, контрольный APK завершился ошибкой загрузки библиотеки | Требуется проверка нативного ARM64 |
+| Android 11, API 30, Native Bridge с выбором armeabi-v7a | Подписанный релизный ARM Universal APK | PASS, выбран armeabi-v7a, первый экран отображён | Повтор на Samsung и Honor ожидается |
+| Android 15, API 35, Native Bridge с выбором arm64-v8a | Подписанный релизный ARM Universal APK | PASS, выбран arm64-v8a, первый экран отображён | Повтор на физических ARM-телефонах ожидается |
 
 Android-версии, точные коды моделей и ABI физических устройств, кроме названий выше, в отчёте команды не зафиксированы. [CI x86 и x86_64](https://github.com/sayanjihoo/DuoHealth/actions/runs/49126812459) · [Диагностика ARM Native Bridge](https://github.com/sayanjihoo/DuoHealth/actions/runs/49127843058)
 
@@ -26,9 +28,13 @@ Android-версии, точные коды моделей и ABI физичес
 
 Bundletool 1.18.3 собрал Universal APK из AAB, выпущенного Gradle из исходников `c9dcb12`. Expo 58.1.2, React Native 0.88.2, Expo Modules Core 58.2.1 и Hermes 260318099.0.5 из lock-файла. Встроенные ревизия, Hermes-бандл и 100 ELF-файлов сверены с исходным AAB. Для `armeabi-v7a`, `arm64-v8a`, `x86` и `x86_64` совпал набор из 25 библиотек. Проверены ELF-класс, архитектура и динамические зависимости, включая Hermes VM, React Native, JSI, Expo Modules Core, Worklets и Reanimated. Проверку 16-КиБ выравнивания 64-битных ELF и `zipalign` APK пакет прошёл. [Инвентарь ELF](android-universal-native.json)
 
+## Рекомендуемый APK для ARM
+
+Релизный APK для ARM32 и ARM64 собран Gradle командой `assembleRelease` из `c9dcb12`. В APK вошли только `armeabi-v7a` и `arm64-v8a`, по 25 библиотек с полным набором динамических зависимостей. Gradle включил штатное извлечение библиотек при установке. В отдельном диагностическом прогоне такой формат запустился через Native Bridge с обоими ARM ABI. Идентификатор, min/target SDK, версия, разрешения и сертификат подписи сохранены. 26,4 МБ, SHA‑256 `d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840`. [Gradle](https://github.com/sayanjihoo/DuoHealth/actions/runs/49130726052) · [Подтверждение упаковки](https://github.com/sayanjihoo/DuoHealth/actions/runs/49131017100) · [Прогон подписанного APK](https://github.com/sayanjihoo/DuoHealth/actions/runs/49132236488) · [Анонимная загрузка и проверка страницы жюри](https://github.com/sayanjihoo/DuoHealth/actions/runs/49132934692)
+
 ## Повтор на Samsung Galaxy A13 и Honor
 
-1. Скачайте Universal APK по прямой ссылке и подтвердите SHA-256. Установите файл, откройте приложение, проверьте гостевой каталог и один сценарий на демо-данных.
+1. Скачайте ARM Universal APK по прямой ссылке и подтвердите SHA-256. Установите файл, откройте приложение, проверьте гостевой каталог и один сценарий на демо-данных.
 2. Запишите точный код модели, версию Android, итог установки и запуска. Если установщик снова откажет, запишите точный текст ошибки. С разрешения владельца и при наличии ADB соберите только следующие сведения.
 
 ```bash
