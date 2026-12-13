@@ -1,0 +1,150 @@
+name: Publish verified DuoHealth Infinity preview
+on:
+  push:
+    branches: [codex/duohealth-infinity]
+    paths: [.github/workflows/infinity-preview-release.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      INFINITY_TEST_RUN: "49142385358"
+      INFINITY_CODE: d918275dbdbdd47401c1eae1280b4bbbb4989f66
+      INFINITY_DELIVERY: 693da44807c354c922d3a3318702ad472162acd5
+      INFINITY_TAG: infinity-web-preview-0.1.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 693da44807c354c922d3a3318702ad472162acd5
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate evidence and download tested bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code "$INFINITY_CODE" HEAD -- apps packages scripts pnpm-lock.yaml Dockerfile
+          run=$(gh run view "$INFINITY_TEST_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion,headSha)
+          test "$(jq -r .conclusion <<< "$run")" = success
+          test "$(jq -r .headSha <<< "$run")" = "$INFINITY_CODE"
+          gh run download "$INFINITY_TEST_RUN" --repo "$GITHUB_REPOSITORY" --name infinity-tested-web --dir "$RUNNER_TEMP/tested"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Assemble reproducible sources, verified web export, screenshots and slides
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/package/DuoHealth-Infinity"
+          out="$RUNNER_TEMP/infinity-release"
+          mkdir -p "$stage" "$out"
+          git archive HEAD | tar -x -C "$stage"
+          cp -a "$RUNNER_TEMP/tested/infinity-web" "$stage/web"
+          mkdir -p "$stage/docs/demo/infinity-screens"
+          cp "$RUNNER_TEMP/tested/infinity-screens/walk_infinity/"*.png "$stage/docs/demo/infinity-screens/"
+          cp "$RUNNER_TEMP/tested/infinity-screens/walk_infinity/browser-evidence.json" "$stage/docs/demo/infinity-screens/"
+          sed -e 's#../../FINAL_SUBMISSION.md#FINAL_SUBMISSION.md#g' \
+            -e 's#../../AI_FINAL_REPORT.md#AI_FINAL_REPORT.md#g' \
+            -e 's#](infinity.html)#](docs/demo/infinity.html)#g' \
+            "$stage/docs/demo/INFINITY_PREVIEW.md" > "$stage/INFINITY_INSTALL.md"
+          printf 'Application code: %s\nDelivery sources: %s\nVerified CI run: %s\n' \
+            "$INFINITY_CODE" "$INFINITY_DELIVERY" "$INFINITY_TEST_RUN" > "$stage/INFINITY_REVISIONS.txt"
+          python - "$stage" "$out" <<'PY'
+          import json
+          import pathlib
+          import re
+          import shutil
+          import sys
+          from playwright.sync_api import sync_playwright
+
+          stage, out = map(pathlib.Path, sys.argv[1:])
+          screens = stage / "docs/demo/infinity-screens"
+          evidence = json.loads((screens / "browser-evidence.json").read_text())
+          assert evidence["synthetic"] is True and evidence["mutating_requests"] == 0
+          assert evidence["raw_text_gateway_requests"] == 0 and evidence["slot_verified_from_response"]
+          assert len(list(screens.glob("*.png"))) == 5
+          assert (stage / "web/index.html").is_file()
+          with sync_playwright() as playwright:
+              browser = playwright.chromium.launch(args=["--no-sandbox"])
+              page = browser.new_page()
+              page.goto((stage / "docs/demo/infinity.html").as_uri(), wait_until="load")
+              assert page.locator("main section").count() == 3
+              assert page.locator("img").evaluate_all(
+                  "(nodes) => nodes.length === 3 && nodes.every(n => n.complete && n.naturalWidth > 0)"
+              )
+              page.pdf(path=out / "DuoHealth-Infinity-Presentation.pdf", prefer_css_page_size=True, print_background=True)
+              browser.close()
+          shutil.copy2(screens / "01-assistant.png", out / "DuoHealth-Infinity-Screenshot.png")
+          pdf = (out / "DuoHealth-Infinity-Presentation.pdf").read_bytes()
+          assert len(re.findall(rb"/Type\s*/Page\b", pdf)) == 3
+          for path in (stage / "web").rglob("*.js"):
+              data = path.read_bytes()
+              assert not re.search(rb"sk-(?:proj-)?[A-Za-z0-9_-]{28,}", data), "Check candidate JS for an API key"
+          PY
+          entry=docs/demo/infinity-screens
+          for item in "$stage/$entry/"*.png; do test -s "$item"; done
+          (cd "$RUNNER_TEMP/package" && zip -q -r "$out/DuoHealth-Infinity-Preview.zip" DuoHealth-Infinity)
+          unzip -tq "$out/DuoHealth-Infinity-Preview.zip"
+          unzip -Z1 "$out/DuoHealth-Infinity-Preview.zip" > "$RUNNER_TEMP/infinity-files.txt"
+          if grep -Eq '/(node_modules|\.git)/|\.(jks|keystore|pem|p12)$' "$RUNNER_TEMP/infinity-files.txt"; then exit 1; fi
+          (cd "$out" && sha256sum DuoHealth-Infinity-Preview.zip DuoHealth-Infinity-Presentation.pdf DuoHealth-Infinity-Screenshot.png > DuoHealth-Infinity-SHA256SUMS.txt)
+      - name: Smoke-test packaged application and jury page on loopback
+        run: |
+          set -euo pipefail
+          INFINITY_PREVIEW_PORT=8097 node scripts/start-infinity-preview.mjs "$RUNNER_TEMP/package/DuoHealth-Infinity/web" > "$RUNNER_TEMP/launch-infinity.log" 2>&1 &
+          demo=$!
+          trap 'kill -TERM "$demo" 2>/dev/null || true' EXIT
+          base=http://127.0.0.1:8097
+          for attempt in {1..35}; do
+            if curl -qfsS "$base/ready" -o /dev/null 2>/dev/null; then break; fi
+            sleep 1
+          done
+          curl -qfsS "$base/health" | jq -e '.authProvider=="demo" and .storage=="memory"' >/dev/null
+          curl -qfsS "$base/" -o /dev/null
+          curl -qfsS "$base/jury/" | grep -F 'href="infinity.html"'
+          curl -qfsS "$base/jury/infinity.html" | grep -F 'Показ за 30 секунд'
+          printf 'PASS: packaged web export and updated jury page are usable together\n'
+      - name: Publish the web-only prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/infinity-release"
+          cat > "$RUNNER_TEMP/infinity-release-notes.md" <<'TXT'
+          Изолированный веб-предпросмотр DuoHealth Infinity: казахский и русский запросы, данные каталога, время, штатное подтверждение, лист ожидания и медицинские документы через существующие экраны.
+
+          В ZIP — исходники, проверенный веб-экспорт, снимки экранов, слайды и инструкция INFINITY_INSTALL.md. Запуск через локальный синтетический Gateway. Свободный текст обрабатывается локальными правилами.
+
+          Стабильные Android, Expo Go, публичный Gateway и предыдущий комплект доступны в релизе [jury-mvp-0.1.0](https://github.com/sayanjihoo/DuoHealth/releases/tag/jury-mvp-0.1.0).
+          TXT
+          gh release create "$INFINITY_TAG" --repo "$GITHUB_REPOSITORY" \
+            --target "$INFINITY_DELIVERY" --prerelease --latest=false \
+            --title "DuoHealth Infinity — веб-предпросмотр" --notes-file "$RUNNER_TEMP/infinity-release-notes.md" \
+            "$out/DuoHealth-Infinity-Preview.zip" "$out/DuoHealth-Infinity-Presentation.pdf" \
+            "$out/DuoHealth-Infinity-Screenshot.png" "$out/DuoHealth-Infinity-SHA256SUMS.txt"
+      - name: Verify anonymous downloads and stable references
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p infinity-public
+          cd infinity-public
+          release=https://github.com/sayanjihoo/DuoHealth/releases/download/$INFINITY_TAG
+          for name in DuoHealth-Infinity-Preview.zip DuoHealth-Infinity-Presentation.pdf DuoHealth-Infinity-Screenshot.png DuoHealth-Infinity-SHA256SUMS.txt; do
+            curl -qfsSL --retry 2 --max-time 65 "$release/$name" -o "$name"
+          done
+          sha256sum -c DuoHealth-Infinity-SHA256SUMS.txt
+          unzip -tq DuoHealth-Infinity-Preview.zip
+          cat DuoHealth-Infinity-SHA256SUMS.txt
+          git ls-remote https://github.com/sayanjihoo/DuoHealth.git refs/heads/main refs/tags/jury-mvp-0.1.0 "refs/tags/$INFINITY_TAG"
+          printf 'PASS: public preview ZIP, PDF, screenshot and checksums\n'
