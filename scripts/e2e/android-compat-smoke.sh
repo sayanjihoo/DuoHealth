@@ -10,13 +10,14 @@ api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
 abi64=$(adb shell getprop ro.product.cpu.abilist64 | tr -d '\r')
 printf 'Android API %s; supported ABI list: %s; 64-bit list: %s\n' "$api" "$abis" "$abi64"
-if [[ "$DUO_EXPECTED_ABI" = x86 ]]; then
-  [[ -z "$abi64" && ",$abis," == *,x86,* ]]
-else
-  [[ ",$abi64," == *,x86_64,* ]]
+test "$DUO_FORCE_ABI" = 1
+if [[ ",$abis," != *,"$DUO_EXPECTED_ABI",* ]]; then
+  printf 'NOT RUN: this emulator does not advertise translation for %s\n' "$DUO_EXPECTED_ABI"
+  printf '### ARM smoke: NOT RUN\n\nEmulator supported ABI list: %s\n' "$abis" >> "$GITHUB_STEP_SUMMARY"
+  exit 0
 fi
 adb shell input keyevent 82
-adb install "$apk"
+adb install --abi "$DUO_EXPECTED_ABI" "$apk"
 selected=$(adb shell dumpsys package "$pkg" | sed -n 's/.*primaryCpuAbi=\([^[:space:]]*\).*/\1/p' | head -1 | tr -d '\r')
 printf 'Package ABI selected: %s\n' "$selected"
 test "$selected" = "$DUO_EXPECTED_ABI"

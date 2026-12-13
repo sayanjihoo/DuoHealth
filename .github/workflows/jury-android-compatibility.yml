@@ -1,7 +1,7 @@
-name: Verify published DuoHealth APK on Android emulators
+name: Verify ARM libraries through Android Emulator native bridge
 on:
   push:
-    branches: [codex/verify-jury-android-compat]
+    branches: [codex/verify-jury-android-arm]
     paths: [.github/workflows/jury-android-compatibility.yml, scripts/e2e/android-compat-smoke.sh]
   workflow_dispatch:
 permissions:
@@ -14,10 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 29, arch: x86, bitness: 32}
-          - {api: 35, arch: x86_64, bitness: 64}
+          - {api: 30, arch: x86_64, abi: armeabi-v7a}
+          - {api: 35, arch: x86_64, abi: arm64-v8a}
     env:
-      DUO_EXPECTED_ABI: ${{ matrix.arch }}
+      DUO_EXPECTED_ABI: ${{ matrix.abi }}
+      DUO_FORCE_ABI: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,6 +53,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-smoke-${{ matrix.arch }}
+          name: android-smoke-${{ matrix.abi }}
           path: ${{ runner.temp }}/duohealth-android-evidence/
           if-no-files-found: ignore
