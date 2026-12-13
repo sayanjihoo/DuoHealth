@@ -31,14 +31,19 @@ jobs:
           python3 - <<'PY'
           import json
           from urllib.request import Request, urlopen
-          schema = {"type":"object","properties":{"choice":{"type":"string","enum":["A","B"]}},"required":["choice"],"additionalProperties":False}
-          for fmt in ({"type":"json_schema","json_schema":{"name":"intent_choice","schema":schema}}, {"type":"json_object"}):
-              prompt='Query: Ертең Орталықта кардиологқа 16:00-ден кейін жазылайын\nA: бос уақыт табу, педиатр, ертең, 16:00-ден кейін, Орталық\nB: бос уақыт табу, кардиолог, ертең, 16:00-ден кейін, Орталық'
-              body={"messages":[{"role":"system","content":"Select A or B. Reply only as JSON {\"choice\":\"A\"} or {\"choice\":\"B\"}."},{"role":"user","content":prompt}],"response_format":fmt,"max_tokens":96,"temperature":0,"stream":False}
-              req=Request("http://127.0.0.1:44972/v1/chat/completions",json.dumps(body).encode(),{"Content-Type":"application/json"})
-              with urlopen(req, timeout=20) as result:
-                  message=json.load(result)["choices"][0]["message"]["content"]
-                  try: value=json.loads(message)
-                  except ValueError: value={"invalid_json":True}
-                  print("SYNTHETIC_FORMAT",fmt["type"],"choice=",value.get("choice"),"fields=",list(value))
+          for query in [
+              "Ертең Орталықта кардиологқа 16:00-ден кейін жазылайын",
+              "Подбери кардиолога на завтра после 16:00 в Центре",
+              "Бүгін сағат 11:00-ден кейін терапевт керек",
+              "Ертең сағат 13:00-ден кейін балалар дәрігері керек",
+          ]:
+              for order in [["cardiology","pediatrics","therapy"],["pediatrics","therapy","cardiology"]]:
+                  schema = {"type":"object","properties":{"choice":{"type":"string","enum":order}},"required":["choice"],"additionalProperties":False}
+                  system='Identify the requested clinician specialty from the given query. Reply only as JSON {"choice": "<specialty>"}. Russian and Kazakh glossary: кардиолог = cardiology; педиатр / балалар дәрігері = pediatrics; терапевт = therapy. A word with a case ending keeps its root specialty.'
+                  fmt={"type":"json_schema","json_schema":{"name":"intent_choice","schema":schema}}
+                  body={"messages":[{"role":"system","content":system},{"role":"user","content":query}],"response_format":fmt,"max_tokens":96,"temperature":0,"stream":False}
+                  req=Request("http://127.0.0.1:44972/v1/chat/completions",json.dumps(body).encode(),{"Content-Type":"application/json"})
+                  with urlopen(req, timeout=20) as result:
+                      message=json.load(result)["choices"][0]["message"]["content"]
+                      print("SYNTHETIC_SPECIALTY", query, order[0], message)
           PY
