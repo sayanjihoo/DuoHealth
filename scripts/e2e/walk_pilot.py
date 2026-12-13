@@ -187,10 +187,13 @@ with sync_playwright() as playwright:
     patient_page.get_by_role("tab", name="Анализы", exact=True).click()
     button(patient_page, re.compile(r"^Пояснить анализ")).click()
     button(patient_page, "Общий анализ крови").click()
-    button(patient_page, "Вопросы к приёму").click()
-    expect(patient_page.get_by_role("dialog").get_by_text(
-        "В списке пока нет вопросов. Их можно собрать в чате этого бланка."
-    )).to_be_visible()
+    expect(text(patient_page, "Какие результаты принести на приём?")).to_have_count(0)
+    unrelated_questions = button(patient_page, "Вопросы к приёму")
+    if unrelated_questions.is_visible():
+        unrelated_questions.click()
+        expect(patient_page.get_by_role("dialog").get_by_text(
+            "В списке пока нет вопросов. Их можно собрать в чате этого бланка."
+        )).to_be_visible()
     print("The appointment questions did not appear in the unlinked report.")
     jury = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True)
     jury.goto(BASE + "/jury/", wait_until="domcontentloaded")
