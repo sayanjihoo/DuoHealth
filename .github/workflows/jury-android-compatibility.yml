@@ -1,7 +1,7 @@
-name: Verify ARM libraries through Android Emulator native bridge
+name: Verify published ARM Universal APK on both ARM paths
 on:
   push:
-    branches: [codex/verify-jury-android-arm]
+    branches: [codex/verify-jury-arm-final]
     paths: [.github/workflows/jury-android-compatibility.yml, scripts/e2e/android-compat-smoke.sh]
   workflow_dispatch:
 permissions:
@@ -26,12 +26,12 @@ jobs:
       - name: Download exact published Universal APK
         run: |
           set -euo pipefail
-          url=https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-universal.apk
+          url=https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm-universal.apk
           for attempt in {1..65}; do
             if curl -qfsSL --max-time 36 "$url" > "$RUNNER_TEMP/duohealth.apk"; then break; fi
             sleep 8
           done
-          printf '%s  %s\n' 89621c6b1530d93cc9e059a78edc2496316d710839b0023d585edbbf5b546e82 "$RUNNER_TEMP/duohealth.apk" | sha256sum -c
+          printf '%s  %s\n' d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840 "$RUNNER_TEMP/duohealth.apk" | sha256sum -c
       - name: Enable KVM on the disposable runner
         run: |
           test -c /dev/kvm
