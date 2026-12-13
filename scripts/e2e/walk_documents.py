@@ -8,7 +8,7 @@ import re
 LAUNCH = {"args": ["--no-sandbox"], **({"executable_path": os.environ["CHROME_PATH"]} if os.environ.get("CHROME_PATH") else {})}
 """Patient books with Нурланов; the doctor issues a signed certificate; the patient sees it."""
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 OUT = sys.argv[1]
 BASE = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8081"
@@ -110,10 +110,18 @@ def run(page):
     shot(page, "certificate-errors")
     text(page, "Для бассейна")
     page.get_by_label("Текст справки *").fill("Демо: противопоказаний к посещению бассейна нет.")
-    text(page, "Сохранить черновик")
+    with page.expect_response(
+        lambda response: response.request.method == "POST" and response.url.endswith("/documents")
+    ) as draft:
+        text(page, "Сохранить черновик")
+    assert draft.value.ok and draft.value.json()["document"]["status"] == "draft"
     page.wait_for_timeout(2500)
     shot(page, "certificate-draft")
-    text(page, "Подписать и выдать пациенту")
+    with page.expect_response(
+        lambda response: response.request.method == "PUT" and "/documents/" in response.url
+    ) as signed:
+        text(page, "Подписать и выдать пациенту")
+    assert signed.value.ok and signed.value.json()["document"]["status"] == "signed"
     page.wait_for_timeout(3000)
     page.mouse.wheel(0, 3000)
     shot(page, "certificate-signed")
@@ -124,7 +132,10 @@ def run(page):
     doc.wait_for_timeout(1500)
     doc.screenshot(path=f"{OUT}/{n[0]:02d}-certificate-file.png", full_page=True)
     n[0] += 1
-    print("file:", doc.url, "imgs", doc.locator("img").count())
+    inks = doc.locator('img[src$=".png"]')
+    expect(inks).to_have_count(2)
+    assert inks.evaluate_all("(images) => images.every((image) => image.complete && image.naturalWidth > 0)")
+    print("Published document opened with both demo PNGs.")
     doc.close()
     text(page, "К документам приёма")
     page.wait_for_timeout(2500)
@@ -162,5 +173,6 @@ with sync_playwright() as p:
     except Exception as e:
         shot(page, "FAILED")
         print("FAILED", str(e).splitlines()[0])
+        raise
     print("ERRORS:", errors)
     browser.close()
