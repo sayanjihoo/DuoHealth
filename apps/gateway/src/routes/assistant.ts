@@ -16,7 +16,7 @@ import {
 } from "@mydoc/shared";
 import { bookingExamples, checkedLabExample, LabEditorialSchema } from "../assistant/examples";
 import { labChat } from "../assistant/labChat";
-import { infinityChoice, InfinityChoiceSchema } from "../assistant/infinity";
+import { infinityChoice } from "../assistant/infinity";
 import { exampleCompletion, type AssistantModelConfig } from "../assistant/model";
 import { requireRole } from "../http/context";
 
@@ -56,14 +56,14 @@ export function registerAssistantRoutes(
       const sample = infinityChoice(req.body);
       const inferred = await exampleCompletion(
         previewModel ?? model,
-        InfinityChoiceSchema,
-        'Select the choice A or B matching the query. Reply only as JSON {"choice":"A"} or {"choice":"B"}.',
+        sample.schema,
+        sample.instruction,
         sample.prompt,
         fetchModel,
       );
       if (inferred) {
         const selected = sample.choices[inferred.choice];
-        if (isExpectedInfinityIntent(selected, sample.expected)) {
+        if (selected && isExpectedInfinityIntent(selected, sample.expected)) {
           return { mode: "model" as const, intent: selected };
         }
       }

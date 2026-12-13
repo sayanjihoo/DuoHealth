@@ -28,7 +28,7 @@ describe("Infinity synthetic intent endpoint", () => {
   it("sends only the fixture and rejects changed or malformed model constraints", async () => {
     const fixture = infinityChoice({ sample: "cardio", locale: "kk" });
     const correct = fixture.expectedChoice;
-    const wrong = correct === "A" ? "B" : "A";
+    const wrong = "pediatrics";
     const outputs = [{ choice: correct }, { choice: wrong }, { choice: correct, after: "09:00" }, null];
     const h = await createHarness({
       config: { ASSISTANT_OPENAI_API_KEY: "test-fixture-key" },

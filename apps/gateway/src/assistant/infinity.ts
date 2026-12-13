@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { InfinityIntentSchema, infinitySamples, type InfinityIntent, type InfinitySampleRequest } from "@mydoc/shared";
 
-export const InfinityChoiceSchema = z.strictObject({ choice: z.enum(["A", "B"]) });
 
 const labels: Record<InfinityIntent["tool"], [string, string]> = {
   get_available_slots: ["найти свободное время", "бос уақыт табу"],
@@ -39,23 +38,43 @@ const navigationAlternatives: Partial<Record<InfinityIntent["tool"], InfinityInt
   open_booking: "open_medical_documents",
 };
 
-export function infinityChoice(request: InfinitySampleRequest) {
+export function infinityChoice(request: InfinitySampleRequest): {
+  expected: InfinityIntent;
+  choices: Record<string, InfinityIntent>;
+  expectedChoice: string;
+  schema: z.ZodType<{ choice: string }>;
+  instruction: string;
+  prompt: string;
+} {
   const example = infinitySamples[request.sample];
   const expected = example.expected;
-  const alternative = InfinityIntentSchema.parse(expected.tool === "get_available_slots"
-    ? { ...expected, specialty: expected.specialty === "cardiology" ? "pediatrics" : "cardiology" }
-    : { ...expected, tool: navigationAlternatives[expected.tool] });
+  if (expected.tool === "get_available_slots" && expected.specialty) {
+    const specialties = ["cardiology", "pediatrics", "therapy"] as const;
+    return {
+      expected,
+      choices: Object.fromEntries(specialties.map((specialty) =>
+        [specialty, InfinityIntentSchema.parse({ ...expected, specialty })])),
+      expectedChoice: expected.specialty,
+      schema: z.strictObject({ choice: z.enum(specialties) }),
+      instruction: 'Identify the requested clinician specialty from the given query. Reply only as JSON {"choice": "<specialty>"}. Russian and Kazakh glossary: кардиолог = cardiology; педиатр / балалар дәрігері = pediatrics; терапевт = therapy. A word with a case ending keeps its root specialty.',
+      prompt: example[request.locale],
+    };
+  }
+
+  const alternative = InfinityIntentSchema.parse({ ...expected, tool: navigationAlternatives[expected.tool] });
   const flip = (Object.keys(infinitySamples).indexOf(request.sample) + Number(request.locale === "kk")) % 2;
-  const A = flip ? alternative : expected;
-  const B = flip ? expected : alternative;
+  const first = flip ? alternative : expected;
+  const second = flip ? expected : alternative;
   return {
     expected,
-    choices: { A, B },
-    expectedChoice: flip ? "B" as const : "A" as const,
+    choices: { [first.tool]: first, [second.tool]: second },
+    expectedChoice: expected.tool,
+    schema: z.strictObject({ choice: z.enum([first.tool, second.tool]) }),
+    instruction: 'Return only a JSON object with "choice" equal to the option whose meaning matches the query.',
     prompt: [
-      'Query: ' + example[request.locale],
-      'A: ' + describe(A, request.locale === "kk"),
-      'B: ' + describe(B, request.locale === "kk"),
+      "Query: " + example[request.locale],
+      first.tool + ": " + describe(first, request.locale === "kk"),
+      second.tool + ": " + describe(second, request.locale === "kk"),
     ].join("\n"),
   };
 }
