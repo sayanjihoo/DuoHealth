@@ -7,6 +7,7 @@ import {
 } from "@mydoc/mydoc-client";
 import { formatMyDocDateTime, INBOX_TEXTS, normalizeMyDocDay, secondsToHHMM } from "@mydoc/shared";
 import type { GatewayDeps } from "../http/context";
+import { isMyDocPaused } from "../lib/mydocPause";
 import type { InboxKind } from "../storage/types";
 import type { Waitlist } from "../waitlist/service";
 
@@ -63,7 +64,7 @@ export class SyncWorker {
 
   /** One pass over all clinics; safe to call by hand (tests). */
   async tick(): Promise<number> {
-    if (this.running) return 0;
+    if (this.running || isMyDocPaused(this.deps.config.mydocPauseFile)) return 0;
     this.running = true;
     let processed = 0;
     try {
@@ -101,6 +102,7 @@ export class SyncWorker {
       const res = await client.journalDataLog(query, PRIORITY.background);
       const entries = [...(res.data ?? [])].sort((a, b) => a.id - b.id);
       for (const entry of entries) {
+        if (isMyDocPaused(this.deps.config.mydocPauseFile)) return processed;
         if (last !== null && entry.id <= last) continue;
         await this.handle(clinicId, entry);
         last = entry.id;

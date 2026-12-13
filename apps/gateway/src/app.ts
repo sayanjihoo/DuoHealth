@@ -20,6 +20,7 @@ import { onboardClinic } from "./clinics/onboarding";
 import type { GatewayDeps } from "./http/context";
 import { registerErrorHandling } from "./http/errors";
 import { registerOperations } from "./http/operations";
+import { isMyDocPaused } from "./lib/mydocPause";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerAssistantRoutes } from "./routes/assistant";
 import type { AssistantModelConfig } from "./assistant/model";
@@ -126,6 +127,12 @@ export async function buildGateway(
     app.addHook("onClose", async () => closable.close());
   }
   const operations = registerOperations(app, config, options.now ?? Date.now);
+  const mydocFetch: typeof fetch | undefined = config.mydocPauseFile
+    ? async (input, init) => {
+        if (isMyDocPaused(config.mydocPauseFile)) throw new Error("MyDoc integration paused");
+        return (options.mydocFetch ?? fetch)(input, init);
+      }
+    : options.mydocFetch;
   const registry = new ClinicRegistry({
     accountSource: config.authProvider === "demo" ? "mock" : "mydoc",
     storage,
@@ -135,7 +142,7 @@ export async function buildGateway(
     timeoutMs: config.mydocTimeoutMs,
     onFailure: operations.recordMyDocFailure,
     onTiming: operations.recordMyDocTiming,
-    ...(options.mydocFetch ? { fetch: options.mydocFetch } : {}),
+    ...(mydocFetch ? { fetch: mydocFetch } : {}),
     logger: { debug: (o, m) => app.log.debug(o, m), warn: (o, m) => app.log.warn(o, m) },
   });
   const sessions = new SessionService({
@@ -188,6 +195,18 @@ export async function buildGateway(
   registerErrorHandling(app);
   app.addHook("onRequest", async (req, reply) => {
     if (req.url.startsWith("/v1/auth/")) reply.header("cache-control", "no-store");
+    const route = req.routeOptions.url;
+    if (
+      route !== "/health" &&
+      route !== "/ready" &&
+      route !== "/v1/auth/logout" &&
+      isMyDocPaused(config.mydocPauseFile)
+    ) {
+      return reply
+        .code(503)
+        .header("cache-control", "no-store")
+        .send(new AppError("MYDOC_UNAVAILABLE", "Доступ к MyDoc временно приостановлен.").toBody());
+    }
     if (config.profile === "test-sandbox" && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
       throw new AppError(
         "FORBIDDEN",
@@ -231,7 +250,7 @@ export async function buildGateway(
   registerMetaRoutes(app, deps);
   registerWaitlistStats(app, deps);
   registerAuthRoutes(app, deps);
-  registerAdminRoutes(app, deps, operations, options.mydocFetch);
+  registerAdminRoutes(app, deps, operations, mydocFetch);
   registerPublicRoutes(app, deps);
 
   // Everything below requires a valid session.

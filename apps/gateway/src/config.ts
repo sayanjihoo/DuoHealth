@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isAbsolute } from "node:path";
 import { z } from "zod";
 import type { AssistantModelConfig } from "./assistant/model";
 import { clinicsFromEnv } from "./clinics/env";
@@ -69,6 +70,7 @@ const EnvSchema = z.object({
 
   MYDOC_API_ORIGINS: httpsOrigins.prefault("https://api.my-doc.kz"),
   MYDOC_FILE_ORIGINS: httpsOrigins.prefault("https://api.my-doc.kz"),
+  MYDOC_PAUSE_FILE: z.string().refine(isAbsolute, "Use an absolute path").optional(),
   MYDOC_ALLOW_FIRST_BOOKING: bool,
   MYDOC_MIN_TIME_MS: z.coerce.number().int().min(0).default(2000),
   MYDOC_TIMEOUT_MS: z.coerce.number().int().min(1000).default(10_000),
@@ -131,6 +133,7 @@ export interface GatewayConfig {
   loginRateLimitPerMin: number;
   mydocApiOrigins: string[];
   mydocFileOrigins: string[];
+  mydocPauseFile?: string | undefined;
   mydocAllowFirstBooking: boolean;
   mydocMinTimeMs: number;
   mydocTimeoutMs: number;
@@ -172,6 +175,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
 
   if (profile === "demo" && (env.AUTH_PROVIDER !== "demo" || envClinics.length > 0)) {
     throw new Error("The demo profile accepts only synthetic identity and clinics");
+  }
+  if (env.MYDOC_PAUSE_FILE && (!live || env.AUTH_PROVIDER !== "mydoc")) {
+    throw new Error("The MyDoc pause marker applies only to isolated MyDoc profiles");
   }
   if (
     live &&
@@ -266,6 +272,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     loginRateLimitPerMin: env.LOGIN_RATE_LIMIT_PER_MIN,
     mydocApiOrigins: env.MYDOC_API_ORIGINS,
     mydocFileOrigins: env.MYDOC_FILE_ORIGINS,
+    mydocPauseFile: env.MYDOC_PAUSE_FILE,
     mydocAllowFirstBooking: env.MYDOC_ALLOW_FIRST_BOOKING,
     mydocMinTimeMs: env.MYDOC_MIN_TIME_MS,
     mydocTimeoutMs: env.MYDOC_TIMEOUT_MS,

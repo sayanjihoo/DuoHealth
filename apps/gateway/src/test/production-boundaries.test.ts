@@ -1,3 +1,6 @@
+import { mkdtemp, rm, rmdir, writeFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildGateway } from "../app";
 import { createMemoryStorage } from "../storage/memory";
@@ -61,7 +64,74 @@ describe("deployment profiles", () => {
     expect(() => testConfig({ ...config, ASSISTANT_LAB_CHAT_ENABLED: "1" })).toThrow();
     expect(() => testConfig({ ...config, SYNC_INTERVAL_MS: "1000" })).toThrow();
     expect(() => testConfig({ ...config, STORAGE: "postgres" })).toThrow();
+    expect(() => testConfig({ ...config, MYDOC_PAUSE_FILE: "relative.pause" })).toThrow();
+    expect(() => testConfig({ MYDOC_PAUSE_FILE: "/tmp/pause" })).toThrow();
   });
+});
+
+it("pauses MyDoc requests and an existing client immediately while allowing logout", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "mydoc-pause-"));
+  const marker = join(dir, "mydoc.pause");
+  let sent = 0;
+  try {
+    const { app, deps } = await buildGateway({
+      config: testConfig({
+        ...protectedProfile,
+        MYDOC_PAUSE_FILE: marker,
+        MYDOC_CLINIC_MD_TOKEN: TEST_TOKENS.alpha,
+        MYDOC_CLINIC_MD_NAME: "Synthetic MD",
+        MYDOC_CLINIC_MD_URL: "https://live.test/api",
+      }),
+      storage: createMemoryStorage(),
+      logger: false,
+      mydocFetch: async () => {
+        sent++;
+        return Response.json({
+          IsSuccess: true,
+          Data: [{ id: 1, name: "Synthetic branch", short_name: "MD" }],
+          Pagination: null,
+        });
+      },
+    });
+    try {
+      const user = await deps.storage.users.create({
+        phone: "77000009999",
+        displayName: "Synthetic",
+      });
+      const { tokens } = await deps.sessions.create(user, ["patient"], "patient", null);
+      const headers = { authorization: `Bearer ${tokens.accessToken}` };
+      const client = await deps.registry.client("md");
+      await writeFile(marker, "", { mode: 0o600 });
+      expect((await app.inject("/health")).headers["x-duohealth-mydoc-paused"]).toBe("true");
+      expect((await app.inject("/ready")).statusCode).toBe(503);
+      for (const url of ["/v1/public/clinics", "/v1/patient/appointments"]) {
+        const response = await app.inject({ url, headers });
+        expect(response.statusCode).toBe(503);
+        expect(response.headers["cache-control"]).toBe("no-store");
+        expect(response.json()).toMatchObject({ error: { code: "MYDOC_UNAVAILABLE" } });
+      }
+      expect(await deps.sync.tick()).toBe(0);
+      await expect(client.request("GET", "/branches", { retries: 0 })).rejects.toMatchObject({
+        kind: "network",
+      });
+      expect(sent).toBe(0);
+      expect(
+        (await app.inject({ method: "POST", url: "/v1/auth/logout", headers })).statusCode,
+      ).toBe(204);
+      await unlink(marker);
+      expect((await app.inject({ url: "/v1/patient/appointments", headers })).statusCode).toBe(401);
+      const catalog = await app.inject("/v1/public/clinics");
+      expect(catalog.json().clinics).toMatchObject([{ id: "md", source: "mydoc" }]);
+      expect(sent).toBe(1);
+      await rmdir(dir);
+      expect((await app.inject("/v1/public/clinics")).statusCode).toBe(503);
+      expect(sent).toBe(1);
+    } finally {
+      await app.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 it("exposes the guest catalog while keeping patient, document and doctor routes private", async () => {
