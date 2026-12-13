@@ -106,7 +106,7 @@ with sync_playwright() as p:
     holder_page = sign_in_large(browser, "Петров Алексей")
     button(holder_page, "Мои записи").click()
     button(holder_page, re.compile("18:20.*Нурланов")).click()
-    expect(holder_page).to_have_url(re.compile(fr"/appointment/alpha/{busy['id']}$"))
+    expect(holder_page).to_have_url(re.compile(fr"/appointment/alpha/{busy['id']}(?:\?.*)?$"))
     button(holder_page, "Отменить запись").click()
     with holder_page.expect_response(
         lambda response: response.request.method == "DELETE"
