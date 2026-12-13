@@ -13,7 +13,7 @@ APK содержит мобильный бандл `c9dcb12` и проверен
 
 ## Подпись сборки из исходников
 
-Задача CI собирает `:app:bundleRelease` из `c9dcb12` с Android SDK 37.0 и даёт владельцу неподписанный файл `DuoHealth-Android-jury-from-source-unsigned.aab`. В этой конфигурации Gateway обслуживает конкурсные данные. Для закрытого пилота владелец собирает профиль `staging` с согласованным HTTPS-адресом. [Сборка в GitHub Actions](https://github.com/sayanjihoo/DuoHealth/actions/runs/49112773538)
+Gradle собрал `:app:bundleRelease` из `c9dcb12` с Android SDK 37.0. Файл `DuoHealth-Android-jury-from-source-unsigned.aab` поддерживает `arm64-v8a`, `armeabi-v7a`, `x86` и `x86_64`. SHA‑256 `99080cfd3e80fad072fa7fb5e6a9e1ed3d5d0299e9ce095104922cbdc6dea9ea`. Bundletool проверил AAB и собрал универсальный APK для проверки структуры и подписи. В этой конфигурации Gateway обслуживает конкурсные данные. Для закрытого пилота владелец собирает профиль `staging` с согласованным HTTPS-адресом. [Артефакт CI до 16 декабря](https://github.com/sayanjihoo/DuoHealth/actions/runs/49112773538/artifacts/16676213177) · [Журнал сборки](https://github.com/sayanjihoo/DuoHealth/actions/runs/49112773538)
 
 Владелец сверяет идентификатор `kz.duotech.mydoc`, номер версии и адрес Gateway с карточкой приложения, затем подписывает файл своим ключом загрузки. `jarsigner` запросит пароль интерактивно.
 
