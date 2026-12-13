@@ -1,0 +1,34 @@
+name: Publish DuoHealth jury MVP
+on:
+  push:
+    branches: [codex/publish-jury-mvp-010]
+    paths: [.github/workflows/publish-jury-mvp-010.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: jury-mvp-0.1.0
+    steps:
+      - name: Verify and release the APK and source package
+        run: |
+          set -euo pipefail
+          recover() {
+            out=$1
+            shift
+            : > "$out"
+            for blob in "$@"; do
+              gh api "repos/$GITHUB_REPOSITORY/git/blobs/$blob" --jq .content | base64 --decode >> "$out"
+            done
+          }
+          recover DuoHealth-Android-jury-arm64.apk d06d1832b81c497b64e443517022e7eafcc4a705 8b2b488240a0ca2c69e3be1da420ddfe434f439c c9f5251fcaaa563758f2fe3186f760826b483354 099661a8e5d04d4d71993cff65cced6768e8c8cd e0e64a207344b52bda034489aa1a3d6411f6ebc6 b29f1e21aa7c2b4a9ecd6a7a7007c9fee59516af 9d089f8ed5a51014a419895c468ef8cc8acdce4a e9402adcdfeeb8d7395b04e51b31fb15e5f5394b 1b10b52a27abe260f9c574facadb5fba41560b00 186e28c25f02bb0d25a7ee427bd2e1244d631965 cac879b29c082973803d8ae7cee643ce887540ae 618705af9a61e7c74ec4813606b9cf0dce30a2a7
+          recover DuoHealth-jury-source.zip 6c4555d1c0de8c1e46fe64edb33af838620e2d78
+          recover DuoHealth-jury-verification.txt 518789cbd42dec97c5ae1453dea7af4937034f8d
+          recover DuoHealth-jury-SHA256SUMS.txt ea02d54a2c69bc9eb04ae5661273383e980f02c8
+          printf "%s  %s\n" 30cb9f8c339e1af4e448dcbe0ff1cf5450836b4bedfead4054488269855c94aa DuoHealth-jury-SHA256SUMS.txt | sha256sum --check
+          sha256sum -c DuoHealth-jury-SHA256SUMS.txt
+          gh release upload "$TAG" DuoHealth-Android-jury-arm64.apk DuoHealth-jury-source.zip DuoHealth-jury-verification.txt DuoHealth-jury-SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
