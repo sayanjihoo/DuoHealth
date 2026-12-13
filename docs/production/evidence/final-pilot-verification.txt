@@ -1,0 +1,51 @@
+DuoHealth | 2026-12-13 | UTC
+Closed candidate runtime source: 4c00e5b7cd5abda8cdd1030521cb0ea2b0d69fe0
+Jury source and Gateway: c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d
+
+Lint: PASS with existing no-console warning. TypeScript: PASS.
+ℹ pass 5
+packages/shared test:       Tests  143 passed (143)
+packages/mydoc-client test:       Tests  14 passed (14)
+apps/mock-mydoc test:       Tests  16 passed (16)
+apps/gateway test:       Tests  157 passed | 2 skipped (159)
+
+Sequential PostgreSQL initial run: 163 PASS, 1 attendance timeout at 5 s.
+Isolated attendance repeat unchanged: PASS.
+ Test Files  20 passed (20)
+      Tests  164 passed (164)
+   Duration  128.56s (tests 84%, import 15%, transform 1%)
+
+Synthetic schema 6 -> 8, repeated migration and encrypted backup recovery:
+{"phase":"previous","ready":true,"existingFixture":true,"milliseconds":188}
+{"phase":"migrate","ready":true,"existingFixture":true,"milliseconds":86}
+{"phase":"repeat","ready":true,"existingFixture":true,"milliseconds":61}
+Encrypted backup and second mount: 411 ms
+{"phase":"restore","ready":true,"existingFixture":true,"milliseconds":72}
+Restore and verify: 1303 ms
+Backup age at verification: 1 s
+
+Isolated Docker build, runtime pause and startup profile checks: PASS.
+https://github.com/sayanjihoo/DuoHealth/actions/runs/49111136448
+
+Jury public Gateway /health and /ready: PASS (demo and PostgreSQL). Expo SDK 58 public iOS manifest and 49 files: PASS.
+Historical Chromium c9dcb12 checks using the synthetic demo:
+360 px: guest entry without login, languages, clinic, branch, service, specialist and confirmation passed.
+Unsaved protocol survives the blocked back action.
+Pilot journey passed in 38.4 s after sign-in.
+Clinic history and doctor schedule agree on the appointment ID.
+font size 16 -> 21
+after reload: Размер текста: Очень крупный
+ok
+
+AAB comparison and digest (round-trip with Android Build Tools and Bundletool 1.18.3):
+package: name='kz.duotech.mydoc' versionCode='1' versionName='0.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+DEX and native libraries unchanged: 26 files. Hermes bundle byte-for-byte identical to the published APK.
+1a1d31686951c2c41487afc41be1b23867ba4754089a407c61c782eb17917435  DuoHealth-Android-jury-arm64.aab
+JAR signature, Bundletool validate and universal APK signature: PASS.
+Public download SHA-256 verified without credentials (APK, AAB, jury source).
+Native Gradle build on external Actions did not find SDK platform 37. AAB assembled using the already published APK and verified with a universal APK round-trip.
+
+Android and iPhone physical execution: NOT RUN. Pilot signing and TestFlight: BLOCKED.
+MyDoc POST and journal readback preserved from the earlier approved sandbox run. No repeat clinical writes.

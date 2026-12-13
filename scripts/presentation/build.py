@@ -21,7 +21,7 @@ paper = HexColor("#F5F8F6")
 border = HexColor("#CADFDC")
 warm = HexColor("#F4EBDD")
 github = "https://github.com/sayanjihoo/DuoHealth"
-release = "https://mydocgateway-production.up.railway.app/jury/#try"
+release = github + "/releases/download/jury-mvp-0.1.0/"
 web = "https://mydocgateway-production.up.railway.app/"
 screens = "scripts/presentation/assets"
 
@@ -101,7 +101,7 @@ for x, title, description in [
     line(x + 20, 327, title, 22, teal, True)
     paragraph(x + 20, 290, description, 230, 17, 24)
 card(48, 100, 864, 84, mint)
-paragraph(68, 147, "Стенд использует две демо-клиники. Для §11.3 организатор подтвердил проверку двух филиалов. Контрольная запись на тестовом MyDoc пока не подтверждена.", 814, 18, 27)
+paragraph(68, 147, "На публичном стенде две вымышленные клиники. В закрытом контуре проверены MD и MD‑2 и одна запись через MyDoc API. Сверка в настольной МИС ожидается.", 814, 18, 27)
 pdf.showPage()
 
 page(4, "ДОПОЛНИТЕЛЬНЫЙ СЦЕНАРИЙ", "Освободилось нужное время")
@@ -141,10 +141,10 @@ pdf.showPage()
 
 page(7, "САМОСТОЯТЕЛЬНАЯ ПРОВЕРКА", "Ссылки для жюри")
 for idx, (name, description, url) in enumerate([
-    ("Android (GitHub)", "Исходный код релиза и установочный APK для ARM64.", release),
+    ("Скачать APK для Android", "Установочный APK для ARM64, Android 7 или новее.", release + "DuoHealth-Android-jury-arm64.apk"),
     ("Страница жюри", "Вход, инструкция, QR и демо-сценарии.", web + "jury/"),
-    ("Исходный код", "Актуальная рабочая ветка и инструкция запуска.", github + "/tree/codex/mobile-notification-compat"),
-    ("Доказательства MyDoc", "Контрольная запись, журнал и статус приёмки.", github + "/blob/main/docs/production/PILOT_ACCEPTANCE_REPORT.md"),
+    ("Исходный код и AAB", "Файлы конкурсного релиза jury-mvp-0.1.0 (c9dcb12).", github + "/releases/tag/jury-mvp-0.1.0"),
+    ("Доказательства MyDoc", "Контрольная запись, журнал и статус приёмки.", github + "/blob/jury-mvp-0.1.0/docs/production/PILOT_ACCEPTANCE_REPORT.md"),
 ]):
     y = 365 - idx * 68
     line(48, y, name, 22, teal, True, url)

@@ -1,78 +1,204 @@
 {
   "project": "DuoHealth",
   "version": "0.1.0",
-  "status": "RELEASE_CANDIDATE",
-  "branch": "codex/production-level6",
-  "tag": "pilot-rc-0.1.0-mydoc",
-  "runtime_revision": "c84ea014f178ed5b567da15f42806a6c849e20a4",
-  "public_gateway": {
-    "url": "https://mydocgateway-production.up.railway.app",
-    "revision": "883876ca25dc1d1ed2fcfe823dc91d2810b40df0",
-    "profile": "competition demo",
-    "jury_page": "https://mydocgateway-production.up.railway.app/jury/"
-  },
-  "mydoc_sandbox": {
-    "revision": "f7c0e148d3bd9873c0360c0de1af6482935a29f8",
-    "catalog": "VERIFIED_LIVE",
-    "appointment_post": "VERIFIED_LIVE",
-    "appointment_journal_readback": "VERIFIED_LIVE",
-    "desktop_mis": "NOT RUN",
-    "mydoc_login": "BLOCKED",
-    "receipt_dispatched_at": "2026-12-13T11:05:14.057Z",
-    "public_evidence": "evidence/p0-mydoc.jsonl"
-  },
-  "native_devices": {
-    "android": "NOT RUN",
-    "ios": "NOT RUN"
-  },
-  "android": {
-    "application_id": "kz.duotech.mydoc.staging",
-    "abi": "arm64-v8a",
-    "min_sdk": 24,
-    "target_sdk": 36,
-    "api_origin": "https://staging.example.test",
-    "native_base_revision": "eca1ac34d17c6357b09d92d2bdeff92924d044c1",
-    "assembly": "Updated Hermes bundle packaged in the verified staging native base, signed with a local laboratory key. Requires approved HTTPS gateway and owner signing for pilot.",
-    "signature": "APK v2/v3 and AAB JAR verified. Bundletool 1.18.3 validate passed."
-  },
-  "ios": {
-    "signed_app": "BLOCKED",
-    "testflight": null,
-    "candidate": "Hermes JS and assets only",
-    "api_origin": "https://staging.example.test",
-    "competition_expo_go": "exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json"
-  },
-  "artifacts": [
-    {
-      "file": "DuoHealth-P0-Staging-arm64.apk",
-      "sha256": "7b9ae4c412eb2bfb8071445baa09cffddc00a80d03e02232691751debe32be3c",
-      "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-rc-0.1.0-mydoc/DuoHealth-P0-Staging-arm64.apk"
+  "status": "PILOT_CANDIDATE_BLOCKED",
+  "jury": {
+    "tag": "jury-mvp-0.1.0",
+    "source_revision": "c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d",
+    "github_main": "c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d",
+    "rollback": "883876ca25dc1d1ed2fcfe823dc91d2810b40df0",
+    "gateway": {
+      "url": "https://mydocgateway-production.up.railway.app",
+      "revision": "c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d",
+      "profile": "demo",
+      "health": "PASS",
+      "readiness": "PASS",
+      "storage": "postgres"
     },
-    {
-      "file": "DuoHealth-P0-Staging-arm64.aab",
-      "sha256": "c61e1dbf180d0635768b8e312ea7f4b2b5b01be7706de05eeb1f5ae84b35a434",
-      "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-rc-0.1.0-mydoc/DuoHealth-P0-Staging-arm64.aab"
+    "page": "https://mydocgateway-production.up.railway.app/jury/",
+    "ci": "https://github.com/sayanjihoo/DuoHealth/actions/runs/49107258874",
+    "android": {
+      "application_id": "kz.duotech.mydoc",
+      "abi": "arm64-v8a",
+      "min_sdk": 24,
+      "target_sdk": 36,
+      "api_origin": "https://mydocgateway-production.up.railway.app",
+      "apk_signature": "v2/v3",
+      "aab_assembly": "Android Build Tools aapt2 and Bundletool from the released APK. Checked universal APK has identical DEX, native libraries and Hermes.",
+      "aab_publish_ci": "https://github.com/sayanjihoo/DuoHealth/actions/runs/49111102845",
+      "physical": "NOT RUN"
     },
-    {
-      "file": "DuoHealth-P0-iOS-JS.zip",
-      "sha256": "2cd6f32ac4db63efd01e5ce044a4221721809acb45605a9e0fd370aab0a51348",
-      "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-rc-0.1.0-mydoc/DuoHealth-P0-iOS-JS.zip"
+    "ios": {
+      "expo_go": "exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json",
+      "sdk": "58.0.0",
+      "verified_manifest_files": 49,
+      "physical": "NOT RUN"
+    },
+    "artifacts": [
+      {
+        "file": "DuoHealth-Android-jury-arm64.apk",
+        "sha256": "d2fbc506e2c4e10f08b8cecacdd0d5197c9d59db5c6b3bdc6a1c0075fe6e301c",
+        "status": "PASS",
+        "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.apk"
+      },
+      {
+        "file": "DuoHealth-Android-jury-arm64.aab",
+        "sha256": "1a1d31686951c2c41487afc41be1b23867ba4754089a407c61c782eb17917435",
+        "status": "PASS",
+        "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm64.aab"
+      },
+      {
+        "file": "DuoHealth-jury-source.zip",
+        "sha256": "72dcd30d89f28894ce3d85b91f02e31aa9cf787e541b6a605f30482631abb43b",
+        "status": "PASS",
+        "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-jury-source.zip"
+      }
+    ]
+  },
+  "candidate": {
+    "branch": "codex/final-pilot-stabilization",
+    "tag": "pilot-candidate-0.1.0-final",
+    "source_ref": "refs/tags/pilot-candidate-0.1.0-final",
+    "runtime_revision": "4c00e5b7cd5abda8cdd1030521cb0ea2b0d69fe0",
+    "gateway": {
+      "url": null,
+      "status": "BLOCKED",
+      "docker_smoke": "PASS",
+      "ci": "https://github.com/sayanjihoo/DuoHealth/actions/runs/49111136448"
+    },
+    "android": {
+      "apk": null,
+      "aab": null,
+      "signing_and_endpoint": "BLOCKED",
+      "physical": "NOT RUN"
+    },
+    "ios": {
+      "testflight": null,
+      "signing": "BLOCKED",
+      "physical": "NOT RUN"
+    },
+    "source_zip": {
+      "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-candidate-0.1.0-final/DuoHealth-final-pilot-source.zip",
+      "checksum": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-candidate-0.1.0-final/DuoHealth-final-pilot-SHA256SUMS.txt"
+    },
+    "gates": "PRODUCTION_GATES.json",
+    "tests": {
+      "lint": "PASS",
+      "typecheck": "PASS",
+      "existing_lint_warnings": 1,
+      "default": {
+        "passed": 335,
+        "failed": 0,
+        "pg_only_skipped": 2
+      },
+      "postgres_first": {
+        "passed": 163,
+        "failed": 1,
+        "cause": "attendance fixture exceeded the default test timeout"
+      },
+      "postgres_attendance_rerun": {
+        "passed": 1,
+        "failed": 0
+      },
+      "postgres_full_rerun": {
+        "passed": 164,
+        "failed": 0,
+        "skipped": 0
+      },
+      "operator_pause": "PASS",
+      "synthetic_restore": "PASS",
+      "restore_elapsed_ms": 1303,
+      "dependencies": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 2
+      },
+      "evidence": "evidence/final-pilot-verification.txt"
+    },
+    "performance": {
+      "scenario": "GET /v1/patient/appointments?scope=upcoming&view=timeline",
+      "environment": "Local PostgreSQL and in-process synthetic MyDoc; 2000 ms per subscriber; batches of five isolated pairs",
+      "errors": 0,
+      "evidence": "evidence/final-pilot-benchmark.jsonl",
+      "measurements": {
+        "first": {
+          "count": 30,
+          "elapsed": {
+            "p50": 5930.915,
+            "p95": 5997.84
+          },
+          "upstreamCalls": {
+            "p50": 6.0,
+            "p95": 6
+          },
+          "limiterQueueSum": {
+            "p50": 15653.946,
+            "p95": 15877.721
+          },
+          "upstreamSum": {
+            "p50": 23.906,
+            "p95": 135.866
+          },
+          "dbWall": {
+            "p50": 53.41,
+            "p95": 206.918
+          },
+          "gatewayResidual": {
+            "p50": 9.049,
+            "p95": 70.781
+          },
+          "responseBytes": {
+            "p50": 1204.0,
+            "p95": 1204
+          }
+        },
+        "repeat": {
+          "count": 30,
+          "elapsed": {
+            "p50": 2005.799,
+            "p95": 2117.545
+          },
+          "upstreamCalls": {
+            "p50": 2.0,
+            "p95": 2
+          },
+          "limiterQueueSum": {
+            "p50": 3901.927,
+            "p95": 3984.345
+          },
+          "upstreamSum": {
+            "p50": 8.477,
+            "p95": 83.32
+          },
+          "dbWall": {
+            "p50": 33.353,
+            "p95": 83.289
+          },
+          "gatewayResidual": {
+            "p50": 7.312,
+            "p95": 48.344
+          },
+          "responseBytes": {
+            "p50": 1204.0,
+            "p95": 1204
+          }
+        }
+      }
     }
-  ],
-  "source_zip": {
-    "url": "https://github.com/sayanjihoo/DuoHealth/releases/download/pilot-rc-0.1.0-mydoc/DuoHealth-P0-source.zip",
-    "checksum": "DuoHealth-P0-SHA256SUMS.txt"
   },
-  "tests": {
-    "lint": "PASS_WITH_EXISTING_WARNING",
-    "typecheck": "PASS",
-    "memory_and_packages_passed": 334,
-    "memory_pg_only_skipped": 2,
-    "memory_failed": 0,
-    "gateway_postgres_passed": 163,
-    "gateway_postgres_failed": 0,
-    "browser_pilot": "PASS",
-    "evidence": "evidence/p0-regression.txt",
-    "browser_offline_large_text": "PASS"
+  "mydoc_sandbox_evidence": {
+    "revision": "f7c0e148d3bd9873c0360c0de1af6482935a29f8",
+    "post": "PASS",
+    "post_count": 1,
+    "http_status": 200,
+    "is_success": true,
+    "journal_readback": "PASS",
+    "matching_active_count": 1,
+    "historical_branch": "MD-2",
+    "desktop_mis": "NOT RUN",
+    "authenticated_mobile": "BLOCKED",
+    "catalogue_duration_seconds": 900,
+    "journal_duration_seconds": 600,
+    "evidence": "evidence/p0-mydoc.jsonl"
   }
 }

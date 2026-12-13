@@ -14,7 +14,9 @@
 
 **Инженерный аудит.** [Итоговый отчёт](docs/audit/FINAL_ENGINEERING_REPORT.md) · [JSON](docs/audit/AUDIT_RESULTS.json) · [Безопасность](docs/audit/SECURITY_REPORT.md) · [Матрица ТЗ](docs/audit/REQUIREMENTS_TRACEABILITY_MATRIX.md) · [Проверка MyDoc](docs/audit/MYDOC_CONTRACTS.md). Ссылки ниже ведут на опубликованный конкурсный релиз.
 
-**Сборки для проверки.** [Android APK и исходники](https://github.com/sayanjihoo/DuoHealth/releases/tag/jury-mvp-0.1.0) · [Резервный APK V3](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-v3) · [iOS (Expo Go)](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json) · [Инструкция установки](docs/INSTALL.md) · [Презентация](docs/demo/presentation.pdf). Каталог открывается без регистрации. Публичный стенд использует вымышленные данные. Тестовую запись в MyDoc подтвердили через API и `/journal`. Физическая проверка устройств и сверка в настольной МИС ожидают владельца устройств и оператора MyDoc. [Доказательства MyDoc](docs/production/PILOT_ACCEPTANCE_REPORT.md)
+**Сборки для проверки.** [Android APK, AAB и исходники](https://github.com/sayanjihoo/DuoHealth/releases/tag/jury-mvp-0.1.0) · [Резервный APK V3](https://github.com/sayanjihoo/DuoHealth/releases/tag/android-preview-0.1.0-v3) · [iOS (Expo Go)](exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json) · [Инструкция установки](docs/INSTALL.md) · [Презентация](docs/demo/presentation.pdf). Каталог открывается без регистрации. Публичный стенд использует вымышленные данные. Тестовую запись в MyDoc подтвердили через API и `/journal`. Физическая проверка устройств и сверка в настольной МИС ожидают владельца устройств и оператора MyDoc. [Доказательства MyDoc](docs/production/PILOT_ACCEPTANCE_REPORT.md)
+
+**Передача MyDoc.** [Конкурс и закрытый кандидат](docs/production/RELEASE_INFO.md) · [Результаты финального прогона](docs/production/FINAL_RELEASE_REPORT.md) · [Процедура приёмки и эксплуатации](docs/production/CUSTOMER_HANDOFF.md).
 
 ## Что умеет
 

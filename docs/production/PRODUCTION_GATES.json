@@ -1,61 +1,58 @@
 {
   "project": "DuoHealth",
+  "status": "PILOT_CANDIDATE_BLOCKED",
   "production_approved": false,
+  "jury_revision": "c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d",
+  "engineering_revision": "4c00e5b7cd5abda8cdd1030521cb0ea2b0d69fe0",
+  "source_ref": "refs/tags/pilot-candidate-0.1.0-final",
   "gates": {
     "engineering_implementation": {
-      "status": "BLOCKED",
-      "detail": "Guest shell, scoped timeline, branch changes, operational migration and restore verified locally. Official production identity, a verified staging deployment and production signing remain open."
+      "status": "PASS",
+      "detail": "Candidate regression and isolated Docker smoke passed without live network. The competition artifact set was checked and remains pinned.",
+      "evidence": [
+        "evidence/final-pilot-verification.txt",
+        "https://github.com/sayanjihoo/DuoHealth/actions/runs/49111136448",
+        "https://github.com/sayanjihoo/DuoHealth/actions/runs/49111102845"
+      ]
     },
     "real_mydoc_integration": {
       "status": "BLOCKED",
-      "detail": "MD and MD-2 catalogues verified. Exactly one authorised synthetic booking in MD-2 was accepted and independently read back through /journal. Desktop reconciliation and MyDoc identity contracts remain open."
+      "detail": "One authorized synthetic POST and journal readback verified earlier. Desktop reconciliation, approved identity and authorized mobile E2E remain open."
     },
     "independent_security_review": {
-      "status": "NOT RUN",
-      "detail": "Internal defensive checks only."
+      "status": "BLOCKED",
+      "detail": "Internal checks passed for the stated scope. Agree scope and complete independent acceptance with MyDoc."
     },
     "physical_android_ios_acceptance": {
-      "status": "NOT RUN",
-      "detail": "No physical devices available in the workspace."
+      "status": "BLOCKED",
+      "detail": "Jury binaries and Expo Go content verified. Physical Android and iPhone checks were not run. Pilot signing, iOS distribution and approved host remain open."
     },
     "infrastructure_and_legal_approval": {
       "status": "BLOCKED",
-      "detail": "MyDoc has not provided approved hosting, telemetry, backup locations or legal approval."
+      "detail": "Migration and encrypted synthetic restore passed. Approved hosting, backup destinations, data processing and legal approval remain open."
     },
     "controlled_pilot": {
       "status": "BLOCKED",
-      "detail": "Requires acceptance of scope, integration, security and operational controls."
+      "detail": "Pilot staffing, participant permissions, support and approved scope remain open."
     },
     "customer_production_acceptance": {
       "status": "NOT RUN",
-      "detail": "Requires results of the controlled pilot and MyDoc sign-off."
+      "detail": "Needs completed prior gates and signed MyDoc acceptance."
     }
   },
-  "engineering_revision": "c84ea014f178ed5b567da15f42806a6c849e20a4",
   "p0_booking_evidence": {
     "revision": "f7c0e148d3bd9873c0360c0de1af6482935a29f8",
-    "upstream_post": "PASS",
-    "independent_journal_readback": "PASS",
+    "post": "PASS",
+    "post_count": 1,
+    "http_status": 200,
+    "is_success": true,
+    "journal_readback": "PASS",
+    "matching_active_count": 1,
+    "historical_branch": "MD-2",
     "desktop_mis": "NOT RUN",
+    "authenticated_mobile": "BLOCKED",
     "catalogue_duration_seconds": 900,
-    "confirmed_journal_duration_seconds": 600,
+    "journal_duration_seconds": 600,
     "evidence": "evidence/p0-mydoc.jsonl"
-  },
-  "sprint_checks": {
-    "guest_catalog_and_authorization": "PASS",
-    "mydoc_readonly_slot_preflight": "PASS",
-    "actual_mydoc_booking": "PASS",
-    "synthetic_database_restore": "PASS",
-    "ios_staging_signed_build": "BLOCKED",
-    "ios_staging_javascript_export": "PASS",
-    "clean_docker_build": "NOT RUN",
-    "confirmed_production_gates": 0,
-    "evidence": "evidence/level4/",
-    "gateway_postgresql": "PASS",
-    "restored_database_browser": "PASS",
-    "gateway_benchmark_30_per_variant": "PASS",
-    "browser_render_benchmark_30_per_variant": "PASS",
-    "android_local_apk_aab": "PASS",
-    "android_production_signing": "BLOCKED"
   }
 }
