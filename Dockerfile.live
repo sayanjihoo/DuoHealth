@@ -1,5 +1,6 @@
 # LIVE stand for the final: the gateway talks only to api.my-doc.kz (no mock, no demo seeds,
-# no lab model). It serves the web build and the iOS Expo Go bundle on the same origin.
+# no lab model). It serves the web build and the Expo Go bundle (iOS: /expo-go-ios/manifest.json,
+# Android: /expo-go-ios/android.json) on the same origin.
 # Railway: a NEW service with RAILWAY_DOCKERFILE_PATH=Dockerfile.live and the config file
 # railway.live.json. The existing demo service keeps Dockerfile and railway.json untouched.
 # Build arg EXPO_IOS_API_URL = the public https URL of THIS stand (baked into the iOS bundle).
@@ -33,9 +34,11 @@ ENV CI=1 DUOHEALTH_SOURCE_REVISION=$RAILWAY_GIT_COMMIT_SHA EXPO_PUBLIC_INFINITY_
 RUN EXPO_PUBLIC_API_URL=same-origin npx expo export --platform web --output-dir /app/web
 COPY scripts/expo-go-ios-manifest.mjs /app/scripts/
 RUN test -n "$EXPO_IOS_API_URL" || { echo "Set EXPO_IOS_API_URL to this stand's https URL"; exit 1; } \
-    && EXPO_PUBLIC_API_URL="$EXPO_IOS_API_URL" npx expo export --platform ios --no-bytecode --output-dir /app/expo-go-ios \
+    && export EXPO_PUBLIC_API_URL="$EXPO_IOS_API_URL" EXPO_PUBLIC_DEPLOYMENT_PROFILE=live-demo \
+    && npx expo export --platform ios --platform android --no-bytecode --output-dir /app/expo-go-ios \
     && npx expo config --type public --json > /tmp/expo-config.json \
     && node /app/scripts/expo-go-ios-manifest.mjs /app/expo-go-ios /tmp/expo-config.json "$EXPO_IOS_API_URL/expo-go-ios/" > /app/expo-go-ios/manifest.json \
+    && node /app/scripts/expo-go-ios-manifest.mjs /app/expo-go-ios /tmp/expo-config.json "$EXPO_IOS_API_URL/expo-go-ios/" --android > /app/expo-go-ios/android.json \
     && rm /app/expo-go-ios/metadata.json /tmp/expo-config.json
 
 FROM base AS live

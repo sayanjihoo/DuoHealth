@@ -3,20 +3,29 @@ import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 const [exportDirectory, configFile, assetBaseUrl, mode] = process.argv.slice(2);
-if (!exportDirectory || !configFile || !assetBaseUrl || (mode && mode !== "--lab-chat-preview")) {
+if (
+  !exportDirectory ||
+  !configFile ||
+  !assetBaseUrl ||
+  (mode && mode !== "--lab-chat-preview" && mode !== "--android")
+) {
   throw new Error(
-    "Usage: expo-go-ios-manifest.mjs <iOS export> <Expo config JSON> <asset base URL> [--lab-chat-preview]",
+    "Usage: expo-go-ios-manifest.mjs <export> <Expo config JSON> <asset base URL> [--lab-chat-preview | --android]",
   );
 }
 const preview = mode === "--lab-chat-preview";
+// The same self-hosted JavaScript update also opens in Expo Go on Android (export both platforms).
+const platform = mode === "--android" ? "android" : "ios";
 
 const baseUrl = new URL(`${assetBaseUrl.replace(/\/+$/, "")}/`);
 if (baseUrl.protocol !== "https:") throw new Error("Expo Go assets require an HTTPS URL");
 
 const metadata = JSON.parse(await readFile(join(exportDirectory, "metadata.json"), "utf8"));
-const ios = metadata.fileMetadata?.ios;
+const ios = metadata.fileMetadata?.[platform];
 if (!ios?.bundle.endsWith(".js")) {
-  throw new Error("Run expo export --platform ios --no-bytecode before generating the manifest");
+  throw new Error(
+    `Run expo export --platform ${platform} --no-bytecode before generating the manifest`,
+  );
 }
 
 const { name, slug, version, sdkVersion, orientation, userInterfaceStyle, scheme, extra } =
@@ -31,7 +40,12 @@ const expoExtra = {
   ...(preview ? { labChatPreview: true } : {}),
 };
 
-const contentTypes = { js: "application/javascript", png: "image/png", ttf: "font/ttf" };
+const contentTypes = {
+  js: "application/javascript",
+  png: "image/png",
+  ttf: "font/ttf",
+  xml: "application/xml",
+};
 
 async function asset(path, extension) {
   const contentType = contentTypes[extension];

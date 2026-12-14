@@ -312,9 +312,10 @@ node scripts/verify-expo-go-ios.mjs https://<стенд>
 
 ### 3. Телефоны
 
-- **iPhone и Android без сборки:** Expo Go → ссылка `exps://` из `verify-expo-go-ios.mjs`
-  (iOS-бандл стенда). Это Expo Go, а не отдельная iOS-сборка. Запасной путь на любом телефоне —
-  веб-приложение `https://<стенд>/`.
+- **iPhone и Android без сборки:** установите Expo Go, откройте на телефоне `https://<стенд>/install`
+  и нажмите «Открыть на iPhone» или «Открыть на Android» (манифесты `/expo-go-ios/manifest.json`
+  и `/expo-go-ios/android.json` из одной сборки стенда). Это Expo Go, а не отдельная нативная
+  сборка. Запасной путь на любом телефоне — веб-приложение `https://<стенд>/`.
 - **Android APK:** в `apps/mobile/eas.json`, профиль `live-demo`, замените
   `https://set-the-live-stand-url.invalid` на `https://<стенд>` и выполните
   `eas build -p android --profile live-demo`. Сборка без настоящего адреса падает намеренно.
