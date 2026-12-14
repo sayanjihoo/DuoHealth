@@ -19,3 +19,5 @@ export * from "./api/doctor";
 export * from "./protocol";
 export * from "./api/inbox";
 export * from "./api/notifications";
+export * from "./navigationAssistant";
+export * from "./infinityIntent";

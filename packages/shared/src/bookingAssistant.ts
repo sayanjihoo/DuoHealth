@@ -19,6 +19,7 @@ const aliases: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(педиатр|педятр)/u, "педиатр"],
   [/^(невролог|невропатолог)/u, "невролог"],
   [/^(эндокринолог)/u, "эндокринолог"],
+  [/^(офтальмолог|окулист)/u, "офтальмолог"],
   [/^(узи|удз|ультрадыбыс)/u, "узи"],
   [/^(экг|экгс)/u, "экг"],
 ];
@@ -55,6 +56,7 @@ export function parseBookingRequest(
   query: string,
   placeNames: readonly string[],
   today = todayInMyDoc(),
+  { allowAnyService = false }: { allowAnyService?: boolean } = {},
 ): BookingFilters | BookingQuestion {
   let text = normalizeCatalogText(query);
   for (const place of [...placeNames].sort((a, b) => b.length - a.length)) {
@@ -68,7 +70,7 @@ export function parseBookingRequest(
   const dates = parseBookingDates(text, today);
   const hours = parseBookingHours(dates?.rest ?? text);
   const terms = serviceTerms(hours?.rest ?? dates?.rest ?? text);
-  if (!terms.length) return "service";
+  if (!terms.length && !allowAnyService) return "service";
   if (!dates) return "date";
   if (!hours) return "time";
   // Treat unsupported exclusions as a clarification, never as positive catalog matches.

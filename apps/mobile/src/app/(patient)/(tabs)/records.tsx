@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useGlobalSearchParams, useRouter } from "expo-router";
 import { useFiles, useVisits } from "@/api/patient";
 import { FileList } from "@/components/FileList";
 import { AppText } from "@/components/AppText";
@@ -26,7 +26,9 @@ type Tab = "visits" | "labs" | "docs" | "media";
  */
 export default function Records() {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("visits");
+  const [selectedTab, setSelectedTab] = useState<Tab>("visits");
+  const { section } = useGlobalSearchParams<{ section?: string }>();
+  const tab = section === "docs" ? "docs" : selectedTab;
   const { clinic, branch } = useActiveClinic("records");
   const query = useVisits(clinic?.id ?? null);
   const files = useFiles(clinic?.id ?? null);
@@ -48,7 +50,10 @@ export default function Records() {
     >
       <Segmented
         value={tab}
-        onChange={setTab}
+        onChange={(next) => {
+          setSelectedTab(next);
+          if (section === "docs") router.setParams({ section: undefined });
+        }}
         options={[
           { value: "visits", label: tr("Приёмы") },
           { value: "labs", label: tr("Анализы") },

@@ -52,14 +52,14 @@ busy = api("POST", visit_path, holder, {
     "branchId": 101, "doctorId": 1103, "serviceIds": [1203], "day": day, "time": "18:20",
 }, {"Idempotency-Key": f"walk-exact-waitlist-{os.getpid()}"})["appointment"]
 
-def sign_in_large(browser):
+def sign_in_large(browser, name="Серикова Динара"):
     page = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True, has_touch=True)
     page.set_default_timeout(15000)
     page.goto(base)
     button(page, re.compile("Размер текста")).click()
     button(page, re.compile("Размер текста")).click()
     button(page, "Войти как пациент").click()
-    text(page, "Серикова Динара").click()
+    text(page, name).click()
     button(page, "Войти").click()
     home = button(page, "Подобрать время")
     consent = button(page, "Принимаю")
@@ -82,7 +82,6 @@ with sync_playwright() as p:
     cards = page.get_by_role("button", name=re.compile(f"{confirmed['timeFrom']}.*Нурланов"))
     cards.filter(visible=True).last.click()
     expect(text(page, "Как подготовиться")).to_be_visible()
-    text(page, "Как подготовиться").scroll_into_view_if_needed()
     page.screenshot(path=out / "preparation-large.png")
     page.close()
 
@@ -104,7 +103,19 @@ with sync_playwright() as p:
     assert preferences["preferences"]["after"] == "18:00" and preferences["preferences"]["afterExclusive"]
     assert not preferences["offers"]
 
-    api("DELETE", f"{visit_path}/{busy['id']}", holder)
+    holder_page = sign_in_large(browser, "Петров Алексей")
+    button(holder_page, "Мои записи").click()
+    button(holder_page, re.compile("18:20.*Нурланов")).click()
+    expect(holder_page).to_have_url(re.compile(fr"/appointment/alpha/{busy['id']}(?:\?.*)?$"))
+    button(holder_page, "Отменить запись").click()
+    with holder_page.expect_response(
+        lambda response: response.request.method == "DELETE"
+        and response.url.endswith(f"/appointments/{busy['id']}")
+    ) as cancelled:
+        button(holder_page, "Да, отменить").click()
+    assert cancelled.value.ok, f"cancellation returned {cancelled.value.status}"
+    expect(text(holder_page, "Запись отменена")).to_be_visible()
+    print("Patient cancelled through the interface and saw confirmation.", flush=True)
     button(page, "Назад").click()
     button(page, re.compile("^Уведомления")).click()
     offer = button(page, "Записаться на это время")

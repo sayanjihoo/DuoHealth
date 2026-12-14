@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DuoHealth Infinity · показ для жюри</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f2eb; --ink: #211a26; --plum: #55396d; --muted: #504759; --line: #ded5e3; --light: #ede4f3; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font: 18px/1.5 system-ui, sans-serif; }
+    .slide { max-width:1120px; min-height:560px; margin:20px auto; padding:38px; background:#fffdf9; border:1px solid var(--line); border-radius:18px; }
+    .hero, .show { display:grid; grid-template-columns:1.3fr 1fr; gap:30px; align-items:center; }
+    h1,h2,h3,p { margin:0 0 .75em; }
+    h1 { font-size:clamp(42px,7vw,70px); line-height:.98; letter-spacing:-.055em; }
+    h2 { font-size:clamp(28px,5vw,44px); line-height:1.05; letter-spacing:-.04em; }
+    h3 { font-size:20px; }
+    .brand { color:var(--plum); font-weight:750; letter-spacing:.035em; }
+    .summary { color:var(--muted); max-width:38rem; font-size:20px; }
+    .cards { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:18px; }
+    .card, blockquote { margin:0; border-radius:12px; background:var(--light); padding:16px; }
+    .card p:last-child { margin-bottom:0; }
+    ol { padding-left:24px; } li { margin-bottom:10px; }
+    a { color:#4f3067; font-weight:650; }
+    img { display:block; max-width:100%; width:245px; max-height:485px; object-fit:contain; border:1px solid var(--line); border-radius:14px; background:#fff; margin:0 auto; }
+    figure { margin:0; text-align:center; } figcaption { margin-top:8px; color:var(--muted); font-size:15px; }
+    .samples { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .samples img { width:190px; max-height:380px; }
+    code { font-size:.91em; }
+    @media(max-width:660px) { .slide { margin:10px; padding:20px; } .hero,.show,.cards { grid-template-columns:1fr; } }
+    @page { size:A4 landscape; margin:9mm; }
+    @media print { body { font-size:15px; background:white; } .slide { height:184mm; margin:0; max-width:none; padding:23px; border:1px solid var(--line); break-after:page; } .slide:last-child { break-after:auto; } .summary { font-size:19px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="slide hero" aria-labelledby="overview">
+      <div>
+        <p class="brand">DuoTech · MedTech Hackathon 2026</p>
+        <h1 id="overview">DuoHealth<br />Infinity</h1>
+        <p class="summary">Пациент формулирует задачу по-русски или по-казахски. Помощник находит рабочий экран или подбирает услугу, врача и свободное время из каталога.</p>
+        <blockquote lang="kk">Ертең кардиологқа сағат 16:00-ден кейін, Орталық филиалы.</blockquote>
+        <p class="summary" style="margin-top:14px;font-size:16px">Синтетические примеры распознаёт настроенная модель. При её недоступности действует помеченный локальный разбор.</p>
+      </div>
+      <figure><img src="infinity-screens/01-assistant.png" alt="Начальный экран помощника DuoHealth" /><figcaption>Экран веб-предпросмотра</figcaption></figure>
+    </section>
+    <section class="slide show" aria-labelledby="demo">
+      <div>
+        <p class="brand">Показ за 30 секунд</p>
+        <h2 id="demo">От запроса до формы записи</h2>
+        <ol>
+          <li>В демо-кабинете откройте «Подобрать время» и отправьте казахский пример с карточки. Отметка в результате показывает фактический режим разбора.</li>
+          <li>Покажите филиал, врача и время после указанной границы. Варианты получены через Gateway из демонстрационного каталога.</li>
+          <li>Выберите время. Приложение откроет обычную форму подтверждения с теми же врачом, филиалом и временем.</li>
+        </ol>
+        <p>Для листа ожидания измените запрос на «Кардиолог после 23:00, филиал Центр». Предложение не резервирует окно. Запись остаётся действием пациента.</p>
+      </div>
+      <div class="samples">
+        <figure><img src="infinity-screens/03-kazakh-slots.png" alt="Доступные окна из демо-каталога в казахском интерфейсе" /><figcaption>Чтение доступности</figcaption></figure>
+        <figure><img src="infinity-screens/04-confirmation.png" alt="Форма явного подтверждения записи" /><figcaption>Выбор пациента</figcaption></figure>
+      </div>
+    </section>
+    <section class="slide" aria-labelledby="acceptance">
+      <p class="brand">Проверка и эксплуатация</p>
+      <h2 id="acceptance">Как оценить пользу</h2>
+      <div class="cards">
+        <div class="card"><h3>Интеграция</h3><p>Карточки используют существующие методы записи, справочники и актуальные окна. Список посещений загружает штатный защищённый маршрут.</p></div>
+        <div class="card"><h3>Данные</h3><p>Браузер передаёт шлюзу только идентификатор демо-примера и язык. Модель получает серверную фразу. Фильтры проверяются до использования.</p></div>
+        <div class="card"><h3>Метрики пилота</h3><p>Сравнить время от запроса до подтверждения, долю завершённых записей, долю состоявшихся предложений листа ожидания и обращений в регистратуру. Измерять по языкам отдельно и без журналирования текста.</p></div>
+        <div class="card"><h3>Выпуск</h3><p>Конкурсные Android, Expo Go и Gateway имеют стабильные ссылки. Infinity включается отдельным флагом веб-экспорта и использует только демонстрационный контур.</p></div>
+      </div>
+      <p style="margin-top:18px"><a href="https://mydocgateway-production.up.railway.app/jury/">Стабильная страница жюри</a> · <a href="https://github.com/sayanjihoo/DuoHealth/blob/codex/infinity-final-ai/AI_FINAL_REPORT.md">Отчёт Infinity</a></p>
+    </section>
+  </main>
+</body>
+</html>

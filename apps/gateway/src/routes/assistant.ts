@@ -10,9 +10,13 @@ import {
   LabChatResponseSchema,
   LabExampleRequestSchema,
   LabExampleResponseSchema,
+  InfinitySampleRequestSchema,
+  InfinitySampleResponseSchema,
+  isExpectedInfinityIntent,
 } from "@mydoc/shared";
 import { bookingExamples, checkedLabExample, LabEditorialSchema } from "../assistant/examples";
 import { labChat } from "../assistant/labChat";
+import { infinityChoice } from "../assistant/infinity";
 import { exampleCompletion, type AssistantModelConfig } from "../assistant/model";
 import { requireRole } from "../http/context";
 
@@ -20,11 +24,13 @@ export function registerAssistantRoutes(
   app: FastifyInstance,
   {
     labChatEnabled,
+    infinityDemo,
     model,
     previewModel,
     fetchModel,
   }: {
     labChatEnabled: boolean;
+    infinityDemo: boolean;
     model: AssistantModelConfig | undefined;
     previewModel: AssistantModelConfig | undefined;
     fetchModel: typeof fetch | undefined;
@@ -33,6 +39,37 @@ export function registerAssistantRoutes(
   const r = app.withTypeProvider<ZodTypeProvider>();
   const rateLimit = { max: 12, timeWindow: "1 minute" };
   const security = [{ bearerAuth: [] }];
+
+  r.post(
+    "/v1/patient/assistant/infinity-intent",
+    {
+      config: { rateLimit },
+      schema: {
+        security,
+        body: InfinitySampleRequestSchema,
+        response: { 200: InfinitySampleResponseSchema },
+      },
+    },
+    async (req) => {
+      requireRole(req, "patient");
+      if (!infinityDemo) throw new AppError("FORBIDDEN", "Доступно только в демо.");
+      const sample = infinityChoice(req.body);
+      const inferred = await exampleCompletion(
+        previewModel ?? model,
+        sample.schema,
+        sample.instruction,
+        sample.prompt,
+        fetchModel,
+      );
+      if (inferred) {
+        const selected = sample.choices[inferred.choice];
+        if (selected && isExpectedInfinityIntent(selected, sample.expected)) {
+          return { mode: "model" as const, intent: selected };
+        }
+      }
+      return { mode: "local" as const, intent: sample.expected };
+    },
+  );
 
   r.post(
     "/v1/patient/assistant/booking-example",

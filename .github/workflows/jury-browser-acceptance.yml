@@ -1,0 +1,101 @@
+name: Run jury patient and doctor browser acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Existing browser scenarios to run on the frozen demo
+        type: string
+        default: walk_guest_catalog walk_patient walk_doctor walk_documents walk_past_visit walk_exact_waitlist walk_pilot walk_results walk_offline
+  push:
+    branches: [codex/jury-requirements-verification]
+    paths: [.github/workflows/jury-browser-acceptance.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 20a0aa8c188ed512f099e7e8cf265674655c5031
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Confirm that the verification branch preserves the frozen product code
+        run: git diff --exit-code d083b80c827269b015c1d6084fb619eda60adfd1 HEAD -- apps packages Dockerfile railway.json pnpm-lock.yaml
+      - name: Export the unchanged competition UI
+        run: pnpm --filter @mydoc/mobile exec expo export --platform web --output-dir "$RUNNER_TEMP/duo-web"
+        env:
+          EXPO_PUBLIC_API_URL: same-origin
+          CI: '1'
+      - name: Run the UI scenarios with a fresh in-process mock for each
+        env:
+          DEPLOYMENT_PROFILE: demo
+          AUTH_PROVIDER: demo
+          STORAGE: memory
+          GATEWAY_HOST: 127.0.0.1
+          GATEWAY_PORT: '8080'
+          PUBLIC_URL: http://127.0.0.1:8080
+          PUSH_PROVIDER: 'off'
+          LOG_LEVEL: warn
+          MYDOC_MIN_TIME_MS: '0'
+          SYNC_INTERVAL_MS: '1500'
+          ASSISTANT_LAB_CHAT_ENABLED: 'true'
+          JURY_BROWSER_SCENARIOS: ${{ inputs.scenarios || 'walk_exact_waitlist' }}
+        run: |
+          set -euo pipefail
+          export WEB_DIST_DIR="$RUNNER_TEMP/duo-web"
+          export JURY_DIST_DIR="$GITHUB_WORKSPACE/docs/demo"
+          export JWT_SECRET
+          JWT_SECRET="$(openssl rand -base64 48)"
+          export CLINIC_TOKEN_ENC_KEY
+          CLINIC_TOKEN_ENC_KEY="$(openssl rand -base64 32)"
+          declare -a failures=()
+          current=
+          stop_demo() {
+            if [[ -n "$current" ]]; then
+              kill -TERM "$current" 2>/dev/null || true
+              wait "$current" 2>/dev/null || true
+              current=
+            fi
+          }
+          trap stop_demo EXIT
+          read -r -a scenarios <<< "$JURY_BROWSER_SCENARIOS"
+          test "${#scenarios[@]}" -gt 0
+          for scenario in "${scenarios[@]}"; do
+            [[ "$scenario" =~ ^walk_[a-z_]+$ ]]
+            test -f "scripts/e2e/$scenario.py"
+            mkdir -p "$RUNNER_TEMP/duo-screens/$scenario"
+            (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/$scenario-gateway.log" 2>&1 &
+            current=$!
+            for attempt in {1..35}; do
+              if curl -fsS http://127.0.0.1:8080/ready -o /dev/null 2>/dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS http://127.0.0.1:8080/ready -o /dev/null
+            curl -fsS http://127.0.0.1:8080/health | python -c 'import json,sys; s=json.load(sys.stdin); assert s["authProvider"]=="demo" and s["storage"]=="memory"'
+            curl -fsS http://127.0.0.1:8080/v1/public/clinics | python -c 'import json,sys; c=json.load(sys.stdin)["clinics"]; assert len(c)==2 and all(x["source"]=="mock" for x in c)'
+            if timeout 210 python "scripts/e2e/$scenario.py" "$RUNNER_TEMP/duo-screens/$scenario" http://127.0.0.1:8080; then
+              printf 'UI PASS %s\n' "$scenario"
+            else
+              printf 'UI FAIL %s\n' "$scenario"
+              failures+=("$scenario")
+            fi
+            stop_demo
+          done
+          if (( ${#failures[@]} )); then
+            printf 'Failed: %s\n' "${failures[@]}"
+            exit 1
+          fi

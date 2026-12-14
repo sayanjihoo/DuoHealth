@@ -1,0 +1,236 @@
+name: DuoHealth Infinity Final AI
+on:
+  push:
+    branches: [codex/infinity-final-ai]
+    paths:
+      - .github/workflows/infinity.yml
+      - apps/mobile/**
+      - apps/gateway/**
+      - packages/shared/**
+      - scripts/e2e/**
+      - scripts/assistant-quality/**
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mydoc
+          POSTGRES_PASSWORD: mydoc-ci
+          POSTGRES_DB: mydoc_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mydoc"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check release isolation and diff
+        run: |
+          git diff --check d24ab37a3d62d0c8f2af7ddeb28db15d92563cff HEAD
+          git diff --exit-code d24ab37a3d62d0c8f2af7ddeb28db15d92563cff HEAD -- apps/mock-mydoc packages/mydoc-client pnpm-lock.yaml
+          stable=$(git ls-remote https://github.com/sayanjihoo/DuoHealth.git refs/heads/main refs/tags/jury-mvp-0.1.0)
+          grep -F 'd083b80c827269b015c1d6084fb619eda60adfd1' <<< "$stable"
+          grep -F 'c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d' <<< "$stable"
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: node --import tsx scripts/assistant-quality/infinity-final-eval.mts
+      - name: PostgreSQL regression
+        run: pnpm --filter @mydoc/gateway test --maxWorkers=1
+        env:
+          TEST_DATABASE_URL: postgresql://mydoc:mydoc-ci@127.0.0.1:5432/mydoc_test
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Build Infinity web candidate
+        run: pnpm --filter @mydoc/mobile exec expo export --platform web --output-dir "$RUNNER_TEMP/infinity-web"
+        env:
+          EXPO_PUBLIC_API_URL: same-origin
+          EXPO_PUBLIC_INFINITY_PREVIEW: '1'
+      - name: Verify preview and synthetic regression flows
+        env:
+          DEPLOYMENT_PROFILE: demo
+          AUTH_PROVIDER: demo
+          STORAGE: memory
+          GATEWAY_HOST: 127.0.0.1
+          GATEWAY_PORT: '8080'
+          PUBLIC_URL: http://127.0.0.1:8080
+          PUSH_PROVIDER: 'off'
+          LOG_LEVEL: warn
+          MYDOC_MIN_TIME_MS: '0'
+          SYNC_INTERVAL_MS: '1500'
+          ASSISTANT_LAB_CHAT_ENABLED: 'true'
+        run: |
+          set -euo pipefail
+          export WEB_DIST_DIR="$RUNNER_TEMP/infinity-web"
+          export JURY_DIST_DIR="$GITHUB_WORKSPACE/docs/demo"
+          export JWT_SECRET
+          JWT_SECRET="$(openssl rand -base64 48)"
+          export CLINIC_TOKEN_ENC_KEY
+          CLINIC_TOKEN_ENC_KEY="$(openssl rand -base64 32)"
+          current=
+          stop_demo() {
+            if [[ -n "$current" ]]; then
+              kill -TERM "$current" 2>/dev/null || true
+              wait "$current" 2>/dev/null || true
+              current=
+            fi
+          }
+          trap stop_demo EXIT
+          for scenario in walk_infinity walk_exact_waitlist walk_pilot walk_guest_catalog walk_doctor walk_documents; do
+            mkdir -p "$RUNNER_TEMP/infinity-screens/$scenario"
+            (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/$scenario-gateway.log" 2>&1 &
+            current=$!
+            for attempt in {1..35}; do
+              if curl -qfsS http://127.0.0.1:8080/ready -o /dev/null 2>/dev/null; then break; fi
+              sleep 1
+            done
+            curl -qfsS http://127.0.0.1:8080/health | python -c 'import json,sys; s=json.load(sys.stdin); assert s["authProvider"]=="demo" and s["storage"]=="memory"'
+            curl -qfsS http://127.0.0.1:8080/v1/public/clinics | python -c 'import json,sys; c=json.load(sys.stdin)["clinics"]; assert c and all(item["source"]=="mock" for item in c)'
+            if timeout 190 python "scripts/e2e/$scenario.py" "$RUNNER_TEMP/infinity-screens/$scenario" http://127.0.0.1:8080; then
+              printf 'UI PASS %s\n' "$scenario"
+            else
+              printf 'UI FAIL %s\n' "$scenario"
+              exit 1
+            fi
+            stop_demo
+          done
+      - name: Build with Infinity disabled
+        run: pnpm --filter @mydoc/mobile exec expo export --platform web --output-dir "$RUNNER_TEMP/infinity-disabled"
+        env:
+          EXPO_PUBLIC_API_URL: same-origin
+          EXPO_PUBLIC_INFINITY_PREVIEW: '0'
+      - name: Verify ordinary assistant when the flag is off
+        run: |
+          set -euo pipefail
+          node scripts/start-infinity-preview.mjs "$RUNNER_TEMP/infinity-disabled" > "$RUNNER_TEMP/flag-off-gateway.log" 2>&1 &
+          demo=$!
+          trap 'kill -TERM "$demo" 2>/dev/null || true' EXIT
+          for attempt in {1..35}; do
+            if curl -qfsS http://127.0.0.1:8080/ready -o /dev/null 2>/dev/null; then break; fi
+            sleep 1
+          done
+          python scripts/e2e/walk_infinity.py "$RUNNER_TEMP/infinity-off" http://127.0.0.1:8080 flag-off
+      - name: Upload preview export and screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: infinity-tested-web
+          path: |
+            ${{ runner.temp }}/infinity-web
+            ${{ runner.temp }}/infinity-screens/walk_infinity
+          if-no-files-found: error
+  published:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify preserved public Android, Expo Go and Gateway
+        run: |
+          set -euo pipefail
+          url=https://mydocgateway-production.up.railway.app
+          curl -qfsS --max-time 30 "$url/jury/" -o "$RUNNER_TEMP/jury.html"
+          grep -F DuoHealth-Android-jury-arm-universal.apk "$RUNNER_TEMP/jury.html"
+          curl -qfsS --max-time 20 -D "$RUNNER_TEMP/health" "$url/health" -o /dev/null
+          tr -d '\r' < "$RUNNER_TEMP/health" | grep -Fi 'x-duohealth-revision: d083b80c827269b015c1d6084fb619eda60adfd1'
+          node scripts/verify-expo-go-ios.mjs "$url/expo-go-ios/manifest.json"
+          curl -qfsSL --max-time 65 https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm-universal.apk -o "$RUNNER_TEMP/stable.apk"
+          printf '%s  %s\n' d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840 "$RUNNER_TEMP/stable.apk" | sha256sum -c
+  real-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/duohealth-llama
+          key: duohealth-llama-b7437-qwen25-q4-ubuntu24
+      - name: Prepare the existing pinned llama.cpp and Qwen provider
+        run: |
+          dst="$HOME/.cache/duohealth-llama"
+          bash scripts/setup-infinity-model.sh "$dst"
+          printf 'LAB_PREVIEW_BINARY=%s\nLAB_PREVIEW_WEIGHTS=%s\n' "$dst/llama-server" "$dst/weights.gguf" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Build model-backed web candidate
+        run: pnpm --filter @mydoc/mobile exec expo export --platform web --output-dir "$RUNNER_TEMP/infinity-model-web"
+        env:
+          EXPO_PUBLIC_API_URL: same-origin
+          EXPO_PUBLIC_INFINITY_PREVIEW: '1'
+      - name: Evaluate 24 fresh synthetic queries against the actual local model
+        env:
+          DEPLOYMENT_PROFILE: demo
+          AUTH_PROVIDER: demo
+          STORAGE: memory
+          GATEWAY_HOST: 127.0.0.1
+          GATEWAY_PORT: '8080'
+          PUSH_PROVIDER: 'off'
+          LOG_LEVEL: warn
+        run: |
+          set -euo pipefail
+          export JWT_SECRET
+          JWT_SECRET="$(openssl rand -base64 48)"
+          export CLINIC_TOKEN_ENC_KEY
+          CLINIC_TOKEN_ENC_KEY="$(openssl rand -base64 32)"
+          export WEB_DIST_DIR="$RUNNER_TEMP/infinity-model-web"
+          export JURY_DIST_DIR="$GITHUB_WORKSPACE/docs/demo"
+          (cd apps/gateway && exec node --import tsx src/demo-server.ts) > "$RUNNER_TEMP/infinity-model.log" 2>&1 &
+          current=$!
+          trap 'kill -TERM "$current" 2>/dev/null || true' EXIT
+          for attempt in {1..35}; do
+            if curl -qfsS http://127.0.0.1:8080/ready -o /dev/null 2>/dev/null; then break; fi
+            sleep 1
+          done
+          curl -qfsS http://127.0.0.1:8080/health | jq -e '.authProvider=="demo"'
+          node --import tsx scripts/assistant-quality/infinity-final-eval.mts http://127.0.0.1:8080
+          python scripts/e2e/walk_infinity.py "$RUNNER_TEMP/infinity-model-screens" http://127.0.0.1:8080
+      - uses: actions/upload-artifact@v4
+        with:
+          name: infinity-model-screens
+          path: ${{ runner.temp }}/infinity-model-screens
+          if-no-files-found: error

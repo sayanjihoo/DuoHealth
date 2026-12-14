@@ -8,7 +8,7 @@ import re
 LAUNCH = {"args": ["--no-sandbox"], **({"executable_path": os.environ["CHROME_PATH"]} if os.environ.get("CHROME_PATH") else {})}
 """Patient books with Нурланов, then the doctor sees it, opens the card and saves a protocol."""
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 OUT = sys.argv[1]
 BASE = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8081"
@@ -124,8 +124,12 @@ def run(page):
     page.get_by_label("Заключение врача *").fill("Демо-заключение: здоров.")
     page.get_by_label("Рекомендации и назначения").fill("Демо: контроль через год.")
     shot(page, "protocol-filled")
-    text(page, "Сохранить итоговый протокол")
-    page.wait_for_timeout(3000)
+    with page.expect_response(
+        lambda response: response.request.method == "PUT" and response.url.endswith("/protocol")
+    ) as saved:
+        text(page, "Сохранить итоговый протокол")
+    assert saved.value.ok, f"protocol save returned {saved.value.status}"
+    expect(page.get_by_text("Протокол сохранён", exact=True).filter(visible=True)).to_be_visible()
     errs = page.locator("text=/^(Обязательное поле|Нужно число|Выберите из списка|Дата в формате ГГГГ-ММ-ДД)$/")
     print("field errors:", errs.count())
     notice = page.locator("text=/^Проверьте поля протокола$/")
@@ -147,15 +151,12 @@ with sync_playwright() as p:
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     page = ctx.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
-    def on_resp(r):
-        if r.request.method == "PUT" and "/protocol" in r.url:
-            print("PUT", r.status, r.request.post_data[:300], "->", r.text()[:300], flush=True)
-    page.on("response", on_resp)
     try:
         run(page)
     except Exception as e:
         shot(page, "FAILED")
         print("FAILED", str(e).splitlines()[0])
+        raise
     browser.close()
 
 print("ERRORS:", errors[:5])
