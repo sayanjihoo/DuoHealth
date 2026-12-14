@@ -30,6 +30,7 @@ export const ru = {
     submit: "Войти",
     patientTitle: "Вход для пациента",
     patientPasswordHint: "Пароль приходит в WhatsApp после первой записи в клинику.",
+    patientPasswordHintClinic: "Пароль выдаёт регистратура клиники.",
     doctorTitle: "Вход для врача",
     doctorPasswordHint: "Пароль выдаёт главный управляющий клиники.",
     tabPassword: "Пароль",

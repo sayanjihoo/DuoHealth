@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { authApi, useSignIn } from "@/api/queries";
+import { authApi, useHealth, useSignIn } from "@/api/queries";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { DEMO_PASSWORD, DEMO_PATIENTS, DemoAccounts } from "@/components/DemoAccounts";
@@ -23,6 +23,7 @@ type Form = z.infer<typeof schema>;
 export default function PatientLogin() {
   const { t } = useTranslation();
   const signIn = useSignIn();
+  const health = useHealth();
   const { control, handleSubmit, setValue, formState } = useForm<Form>({
     resolver: zodResolver(schema),
     defaultValues: { phone: "", password: "" },
@@ -67,7 +68,11 @@ export default function PatientLogin() {
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            hint={t("login.patientPasswordHint")}
+            hint={
+              health.data && health.data.authProvider !== "demo"
+                ? t("login.patientPasswordHintClinic")
+                : t("login.patientPasswordHint")
+            }
             error={
               formState.errors.password?.message
                 ? tr(formState.errors.password.message)

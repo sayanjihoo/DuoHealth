@@ -36,6 +36,7 @@ export const kk: Translations = {
     submit: "Кіру",
     patientTitle: "Пациенттің кіруі",
     patientPasswordHint: "Құпиясөз клиникаға алғашқы жазылудан кейін WhatsApp-қа келеді.",
+    patientPasswordHintClinic: "Құпиясөзді клиниканың тіркеу бөлімі береді.",
     doctorTitle: "Дәрігердің кіруі",
     doctorPasswordHint: "Құпиясөзді клиниканың бас басқарушысы береді.",
     tabPassword: "Құпиясөз",

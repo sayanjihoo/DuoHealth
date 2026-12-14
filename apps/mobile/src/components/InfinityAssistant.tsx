@@ -26,13 +26,16 @@ const prompts = [
   N_("Сколько стоит консультация кардиолога?"),
 ];
 
-export function InfinityIntro() {
+export function InfinityIntro({ live = false }: { live?: boolean }) {
   return (
     <Card>
       <AppText variant="title2" accessibilityRole="header">
         {tr("Помощник DuoHealth")}
       </AppText>
-      <StatusChip tone="info" label={tr("Модель только для демо-примеров")} />
+      <StatusChip
+        tone="info"
+        label={live ? tr("Без внешней модели · данные из МИС") : tr("Модель только для демо-примеров")}
+      />
       <AppText variant="body">{tr("Навигация по клиникам, записи и кабинету пациента.")}</AppText>
       <AppText variant="caption" tone="muted">
         {tr("Не указывайте ИИН, телефоны и медицинские данные.")}

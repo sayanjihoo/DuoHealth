@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatPhone } from "@mydoc/shared";
-import { authApi, useSignIn } from "@/api/queries";
+import { authApi, useHealth, useSignIn } from "@/api/queries";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { DEMO_DOCTORS, DEMO_PASSWORD, DemoAccounts } from "@/components/DemoAccounts";
@@ -20,6 +20,9 @@ const RESEND_AFTER_SEC = 60;
 export default function DoctorLogin() {
   const { t } = useTranslation();
   const signIn = useSignIn();
+  const health = useHealth();
+  // WhatsApp codes exist only in the demo; the MIS has no such method yet.
+  const otpAvailable = health.data?.authProvider === "demo";
   const [method, setMethod] = useState<Method>("password");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -71,17 +74,19 @@ export default function DoctorLogin() {
       <AppText variant="title1" accessibilityRole="header">
         {t("login.doctorTitle")}
       </AppText>
-      <Segmented<Method>
-        value={method}
-        onChange={(m) => {
-          setMethod(m);
-          setOtpSentTo(null);
-        }}
-        options={[
-          { value: "password", label: t("login.tabPassword") },
-          { value: "otp", label: t("login.tabOtp") },
-        ]}
-      />
+      {otpAvailable ? (
+        <Segmented<Method>
+          value={method}
+          onChange={(m) => {
+            setMethod(m);
+            setOtpSentTo(null);
+          }}
+          options={[
+            { value: "password", label: t("login.tabPassword") },
+            { value: "otp", label: t("login.tabOtp") },
+          ]}
+        />
+      ) : null}
 
       {method === "otp" && otpSentTo ? (
         <>

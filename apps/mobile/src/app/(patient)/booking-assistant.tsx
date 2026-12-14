@@ -81,7 +81,10 @@ export default function BookingAssistant() {
   const me = useSession((session) => session.me);
   const generation = useSession((session) => session.generation);
   const infinity =
-    process.env.EXPO_PUBLIC_INFINITY_PREVIEW === "1" && me?.demo && me.activeRole === "patient";
+    process.env.EXPO_PUBLIC_INFINITY_PREVIEW === "1" && me?.activeRole === "patient";
+  // Real (non-demo) patients: rules on the device only, no model call, and only MIS clinics.
+  const live = !me?.demo;
+  const hasMock = clinics.some((item) => item.source === "mock");
   const submission = useRef(0);
   const [recognition, setRecognition] = useState<"checking" | "model" | "local" | null>(null);
   const [command, setCommand] = useState<AssistantCommand | null>(null);
@@ -139,7 +142,7 @@ export default function BookingAssistant() {
   const submit = async () => {
     const sequence = ++submission.current;
     const request = infinity ? readAssistantCommand(text) : null;
-    const sample = infinity ? matchInfinitySample(text) : undefined;
+    const sample = infinity && !live ? matchInfinitySample(text) : undefined;
     let inferenceMode: "local" | "model" = "local";
     if (sample) {
       setRecognition("checking");
@@ -173,7 +176,8 @@ export default function BookingAssistant() {
       if (request.kind === "language") void setLanguage(request.language).catch(() => setCommand({ kind: "unsupported" }));
       return;
     }
-    const catalog = infinity ? clinics.filter((item) => item.source === "mock") : clinics;
+    const catalog =
+      infinity && !live ? clinics.filter((item) => item.source === "mock") : clinics;
     const location = resolveBookingPlaces(request?.query ?? text, catalog, clinic?.id, branch?.id);
     const filters = request
       ? resolveAssistantFilters(request, location.names)
@@ -245,7 +249,7 @@ export default function BookingAssistant() {
 
   return (
     <Screen topInset={false}>
-      {infinity ? <InfinityIntro /> : null}
+      {infinity ? <InfinityIntro live={live} /> : null}
       <Card>
         <Field
           label={tr("К кому и когда хотите записаться?")}
@@ -281,7 +285,9 @@ export default function BookingAssistant() {
         <StatusChip
           label={recognition === "model"
             ? tr("Модель распознала запрос · демо")
-            : tr("Локальные правила · демо")}
+            : live
+              ? tr("Правила на устройстве · данные из МИС")
+              : tr("Локальные правила · демо")}
           tone="info"
         />
       ) : null}
@@ -332,7 +338,7 @@ export default function BookingAssistant() {
           hasCard={cardIn}
           onPick={setSelection}
         />
-      ) : !infinity || (!text.trim() && !command) ? (
+      ) : hasMock && (!infinity || (!text.trim() && !command)) ? (
         <View style={styles.group}>
           <AppText variant="caption" tone="muted">
             {tr("Демо-запросы")}
@@ -343,7 +349,7 @@ export default function BookingAssistant() {
               variant="secondary"
               title={tr(EXAMPLE_LABELS[id])}
               loading={demo.isPending && demo.variables === id}
-              disabled={!clinics.some((item) => item.source === "mock") || demo.isPending}
+              disabled={demo.isPending}
               onPress={() => {
                 clear();
                 setText("");
@@ -374,6 +380,7 @@ function SearchResults({
 }) {
   const { filters, places, tool, maxPrice } = search;
   const enhanced = tool !== undefined;
+  const fromMis = places.length > 0 && places.every((item) => item.clinic.source === "mydoc");
   const [browsing, setBrowsing] = useState(
     tool === "search_clinics" || tool === "search_services" || tool === "get_service_price",
   );
@@ -459,7 +466,9 @@ function SearchResults({
         label={enhanced
           ? search.mode === "model"
             ? tr("Модель распознала запрос · демо")
-            : tr("Локальные правила · демо")
+            : fromMis
+              ? tr("Правила на устройстве · данные из МИС")
+              : tr("Локальные правила · демо")
           : search.mode === "model" ? tr("Демо · обработано ИИ") : tr("Локальный подбор")}
         tone="info"
       />
