@@ -1,0 +1,119 @@
+name: Package DuoHealth Claude handoff
+on:
+  push:
+    branches: [codex/claude-handoff]
+    paths: [.github/workflows/claude-handoff.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Package pinned sources and continuation prompt
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/duohealth-handoff"
+          mkdir -p "$stage/DuoHealth-competition" "$stage/DuoHealth-Infinity-AI"
+          git archive ff5a0ffdfa84446ec008dde079065b4d299cd0c2 | tar -x -C "$stage/DuoHealth-competition"
+          git archive 659fa1b3bb6d9c80a20b85b9747a56cc0785ba64 | tar -x -C "$stage/DuoHealth-Infinity-AI"
+          cd "$stage"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for path in Path(".").rglob("*"):
+              if any(part in {".git", "node_modules", ".expo", ".cache"} for part in path.parts):
+                  raise SystemExit(f"Unexpected generated path: {path}")
+              if not path.is_file():
+                  continue
+              if (path.name.startswith(".env") and path.name not in {".env.example", ".env.sample", ".env.template"}
+                  or path.suffix.lower() in {".apk", ".aab", ".ipa", ".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".gguf", ".zip"}
+                  or path.name in {"credentials.json", "service-account.json", "id_rsa", "id_ed25519"}):
+                  print(f"Excluded from handoff: {path}")
+                  path.unlink()
+                  continue
+              if path.stat().st_size > 2_000_000:
+                  continue
+              data = path.read_bytes()
+              if re.search(rb'-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{35,}|github_pat_[A-Za-z0-9_]{40,}', data):
+                  raise SystemExit(f"Potential secret in {path}")
+          PY
+          test -f DuoHealth-competition/AGENTS.md
+          test -f DuoHealth-Infinity-AI/AI_FINAL_REPORT.md
+          test -f DuoHealth-Infinity-AI/pnpm-lock.yaml
+          grep -qF 'DuoHealth-Android-jury-arm-universal.apk' DuoHealth-competition/docs/demo/index.html
+          grep -qF 'Физический iPhone: 32/32 проверок пройдены через Expo Go, по результатам команды' DuoHealth-competition/docs/demo/index.html
+          cat > START_HERE.md <<'EOF'
+          # DuoHealth для передачи Claude
+
+          ## Содержимое
+
+          - **DuoHealth-competition/** — публичный main после точечного исправления страницы жюри, commit ff5a0ffdfa84446ec008dde079065b4d299cd0c2.
+          - **DuoHealth-Infinity-AI/** — отдельный финальный срез Infinity, commit 659fa1b3bb6d9c80a20b85b9747a56cc0785ba64, тег infinity-ai-final-0.1.0. Здесь находятся код помощника, тесты, отчёт, матрица требований и материалы передачи заказчику.
+          - **PROMPT_FOR_CLAUDE.md** — готовое сообщение для продолжения работы. Прикрепи этот ZIP к новой беседе и отправь содержимое файла.
+
+          Снимки выгружены из публичного GitHub. Для работы с ветками клонируй репозиторий и сверь фактические refs. Установщики и веса модели вынесены в ссылки для компактности.
+
+          ## Что сделано и проверено
+
+          - Публичный конкурсный релиз jury-mvp-0.1.0 собран из c9dcb12bf1ab20c775ca74c1227d13b0e9435e6d. Последний точечный деплой страницы жюри ff5a0ffdfa84446ec008dde079065b4d299cd0c2 обновил основную кнопку Android Universal и статус физического iPhone. [Проверка деплоя](https://github.com/sayanjihoo/DuoHealth/actions/runs/49147709759)
+          - Universal APK подписан, поддерживает armeabi-v7a и arm64-v8a, Android 7+. SHA-256: d15dd08f2e5b5f9999b7fe44e91faf074ca8adfe39a36f5668c81791a3840840. Команда сообщила о работающем Android, полный чек-лист по отдельным моделям требуется. По данным команды, физический iPhone прошёл 32/32 в Expo Go. [Проверка артефактов](https://github.com/sayanjihoo/DuoHealth/actions/runs/49135292159)
+          - Infinity использует отдельное демо-превью в браузере. Сервер принимает только ID утверждённых синтетических примеров и язык. Для произвольного пользовательского текста работает локальный разбор. Модель предлагает структуру запроса, приложение получает факты из каталога, запись подтверждает пользователь.
+          - Проверка Infinity покрыла 24 новых RU/KZ запросов, 15 ответов приняты от модели Qwen2.5-0.5B-Instruct через llama.cpp, 9 обработаны маркированным резервным парсером. Модель для запросов записи прошла 6/6, правила 24/24. p50 746 мс, p95 1006 мс в изолированном прого́не. Автоматизация 336 PASS, 2 SKIP, отдельно PostgreSQL 165 PASS. Детали команд и браузерных проверок в AI_FINAL_REPORT.md. [Запуск CI](https://github.com/sayanjihoo/DuoHealth/actions/runs/49145261567)
+          - Одну историческую согласованную тестовую запись MyDoc создали через POST /appointments и подтвердили через /journal. Сверка оператором в настольной МИС ожидается. Обезличенные материалы и результаты §11 см. в JURY_REQUIREMENTS_MATRIX.md, CUSTOMER_ACCEPTANCE_SUMMARY.md и docs/audit/MYDOC_CONTROL_BOOKING_EVIDENCE.md в срезе Infinity.
+          - Статус пилота PILOT_CANDIDATE_BLOCKED. Нужны согласованная идентификация и права, закрытая инфраструктура, сверка в МИС, физическая приёмка пилотных сборок и разрешение заказчика. Изменения Infinity не включались в опубликованные мобильные бинарники. Для Infinity проверено локальное браузерное превью.
+
+          ## Ссылки
+
+          - [Репозиторий](https://github.com/sayanjihoo/DuoHealth)
+          - [Страница жюри](https://mydocgateway-production.up.railway.app/jury/)
+          - [Конкурсная веб-версия](https://mydocgateway-production.up.railway.app/)
+          - [Android Universal APK](https://github.com/sayanjihoo/DuoHealth/releases/download/jury-mvp-0.1.0/DuoHealth-Android-jury-arm-universal.apk)
+          - [Манифест iPhone Expo Go](https://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json). Для запуска в Expo Go: exps://mydocgateway-production.up.railway.app/expo-go-ios/manifest.json
+          - [Стабильный конкурсный релиз](https://github.com/sayanjihoo/DuoHealth/releases/tag/jury-mvp-0.1.0)
+          - [Отдельный релиз Infinity](https://github.com/sayanjihoo/DuoHealth/releases/tag/infinity-ai-final-0.1.0)
+          - [Презентация Infinity](https://github.com/sayanjihoo/DuoHealth/releases/download/infinity-ai-final-0.1.0/DuoHealth-Infinity-AI-Presentation.pdf)
+          EOF
+          cat > PROMPT_FOR_CLAUDE.md <<'EOF'
+          # Готовый промпт для Claude
+
+          Продолжи разработку существующего DuoHealth команды DuoTech, мобильного интерфейса к MyDoc. Я прикрепил ZIP с двумя полными срезами исходников. Начни с START_HERE.md. В актуальном для задачи срезе прочти AGENTS.md, AI_FINAL_REPORT.md, CUSTOMER_ACCEPTANCE_SUMMARY.md и JURY_REQUIREMENTS_MATRIX.md, где они доступны.
+
+          Сверь текущие ветки, теги и опубликованные версии с закреплёнными в START_HERE.md. Для изменений создай отдельную ветку. Сохрани стабильный конкурсный релиз, Railway и мобильные бинарники до отдельного решения о выпуске. Последний конкурсный хотфикс уже обновил ссылку Android и статус физического iPhone.
+
+          Цель — постепенно подготовить сокращённую версию к согласованному пилоту. Сначала воспроизведи существующие пользовательские сценарии и проверь наиболее существенный доступный блокер без зависимости от MyDoc. Если работаешь над Infinity, используй текущие проверенные инструменты поиска и отдельную демосреду. Проверяй русские и казахские запросы, фактические слоты, переход в существующее подтверждение записи и предложение листа ожидания. Для новой оценки сформируй независимые синтетические примеры. Сохрани явно маркированный резервный парсер и используй инструкцию из AI_FINAL_REPORT.md для проверки модели.
+
+          Каталог доступен без регистрации. Медицинские данные и запись защищены серверной авторизацией. Запись требует подтверждения пользователя. Используй только документированные API и разрешённые среды, не открывай пилотные данные для демо и не отправляй ввод реальных пациентов модели. Сохрани доказательства одной существующей контрольной записи и подготовь сверку с уполномоченным оператором. Дополнительные реальные записи, перенос и отмена требуют отдельного разрешения. Не публикуй токены, личные и медицинские данные. Авторизацию для пилота обсуждай с MyDoc по существующим контрактам.
+
+          Действуй через исходники и тесты. В конце дай точный SHA, команды воспроизведения, фактические результаты и оставшиеся внешние блокеры. Отдельно укажи доказательства локальной проверки, демо, реального MyDoc и физической установки. Оставь PILOT_CANDIDATE_BLOCKED, пока обязательные этапы остаются открытыми.
+          EOF
+          zip -qr "$RUNNER_TEMP/duohealth-handoff-check.zip" .
+          unzip -tq "$RUNNER_TEMP/duohealth-handoff-check.zip"
+      - uses: actions/upload-artifact@v4
+        id: handoff
+        with:
+          name: DuoHealth-Claude-Handoff
+          path: ${{ runner.temp }}/duohealth-handoff/
+          include-hidden-files: true
+          compression-level: 9
+          if-no-files-found: error
+          retention-days: 30
+      - name: Verify the downloadable archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.handoff.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.handoff.outputs.artifact-digest }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/DuoHealth-Claude-Handoff.zip"
+          cd "$RUNNER_TEMP"
+          echo "$ARTIFACT_DIGEST  DuoHealth-Claude-Handoff.zip" | sha256sum -c
+          unzip -tq DuoHealth-Claude-Handoff.zip
+          unzip -p DuoHealth-Claude-Handoff.zip PROMPT_FOR_CLAUDE.md >/dev/null
+          du -h DuoHealth-Claude-Handoff.zip
