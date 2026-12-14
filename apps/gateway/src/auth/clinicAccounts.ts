@@ -1,0 +1,132 @@
+import { hash, verify } from "@node-rs/argon2";
+import { PRIORITY, type MyDocPatient } from "@mydoc/mydoc-client";
+import { AppError, normalizePhone, phoneSearchVariants, type Role } from "@mydoc/shared";
+import type { ClinicRegistry } from "../clinics/registry";
+import type { ClinicAccount } from "./accountsEnv";
+import type { AuthIdentity, AuthProvider } from "./provider";
+
+interface PreparedAccount extends Omit<ClinicAccount, "password"> {
+  passwordHash: Promise<string>;
+}
+
+/** Verifying against a dummy hash keeps response time equal for unknown phones. */
+let dummyHash: Promise<string> | null = null;
+const getDummyHash = () => (dummyHash ??= hash("dummy-password-for-timing"));
+
+/**
+ * Sign-in for people the clinic already registered in MyDoc (docs: accountsEnv.ts). The password
+ * the clinic issued is kept only as a hash in memory. After it matches, the person is resolved
+ * LIVE in MyDoc — a patient to their card in the clinic, a doctor to their MyDoc user — and every
+ * later screen reads that record from MyDoc. Nothing about the person is stored or invented here:
+ * a card that is missing, ambiguous or has another phone means no access.
+ */
+export class ClinicAccountsAuthProvider implements AuthProvider {
+  readonly kind = "mydoc" as const;
+  readonly available = true;
+  private readonly accounts: PreparedAccount[];
+
+  constructor(
+    accounts: ClinicAccount[],
+    private readonly registry: ClinicRegistry,
+  ) {
+    this.accounts = accounts.map(({ password, ...rest }) => ({
+      ...rest,
+      passwordHash: hash(password),
+    }));
+  }
+
+  async loginWithPassword(
+    phone: string,
+    password: string,
+    role: Role,
+  ): Promise<AuthIdentity | null> {
+    const account = this.accounts.find((a) => a.phone === phone && a.role === role);
+    const valid = await verify(
+      account ? await account.passwordHash : await getDummyHash(),
+      password,
+    ).catch(() => false);
+    if (!account || !valid) return null;
+    try {
+      return account.role === "patient"
+        ? await this.patientIdentity(account)
+        : await this.doctorIdentity(account);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      // MyDoc did not answer: say so, never «wrong password».
+      throw new AppError("MYDOC_UNAVAILABLE", undefined, { cause: error });
+    }
+  }
+
+  async requestOtp(): Promise<{ expiresInSec: number }> {
+    throw new AppError(
+      "CAPABILITY_UNAVAILABLE",
+      "Код в WhatsApp пока не подключён к MyDoc. Войдите по паролю от клиники.",
+    );
+  }
+
+  async loginWithOtp(): Promise<AuthIdentity | null> {
+    return this.requestOtp().then(() => null);
+  }
+
+  /** The card in the clinic: by its configured id, or the only card with this phone. */
+  private async patientIdentity(account: PreparedAccount): Promise<AuthIdentity> {
+    const client = await this.registry.client(account.clinicId);
+    let candidates: MyDocPatient[] = [];
+    if (account.patientId !== undefined) {
+      const res = await client.patients(
+        { id: account.patientId, limit: 5 },
+        { maxPages: 1, priority: PRIORITY.interactive },
+      );
+      candidates = res.items.filter((p) => p.id === account.patientId);
+    } else {
+      // The filter format of ?phone= is undocumented: try the known spellings until one answers.
+      for (const variant of phoneSearchVariants(account.phone)) {
+        const res = await client.patients(
+          { phone: variant, limit: 10 },
+          { maxPages: 1, priority: PRIORITY.interactive },
+        );
+        candidates = res.items;
+        if (candidates.length) break;
+      }
+    }
+    const owned = candidates.filter((p) => normalizePhone(p.phone ?? "") === account.phone);
+    if (owned.length !== 1) {
+      throw new AppError(
+        "FORBIDDEN",
+        owned.length
+          ? "По этому номеру в клинике несколько карточек. Обратитесь в регистратуру."
+          : "Карточка с этим номером в клинике не найдена. Обратитесь в регистратуру.",
+      );
+    }
+    const card = owned[0]!;
+    return {
+      phone: account.phone,
+      displayName: card.fio,
+      patient: { iin: card.iin, cards: [{ clinicId: account.clinicId, patientId: card.id }] },
+      doctor: null,
+    };
+  }
+
+  /** The doctor's MyDoc user must exist in the clinic; branches default to all of the clinic's. */
+  private async doctorIdentity(account: PreparedAccount): Promise<AuthIdentity> {
+    const client = await this.registry.client(account.clinicId);
+    const users = await client.users({ id: account.userId! }, PRIORITY.interactive);
+    const user = users.items.find((u) => u.id === account.userId);
+    if (!user) {
+      throw new AppError(
+        "FORBIDDEN",
+        "Сотрудник не найден в MyDoc. Обратитесь к управляющему клиники.",
+      );
+    }
+    const branches = await this.registry.branches(account.clinicId);
+    const branchIds = account.branchIds?.length
+      ? account.branchIds.filter((id) => branches.some((b) => b.id === id))
+      : branches.map((b) => b.id);
+    return {
+      phone: account.phone,
+      displayName: user.fullname,
+      patient: null,
+      doctor: { clinics: [{ clinicId: account.clinicId, mydocUserId: user.id, branchIds }] },
+    };
+  }
+}

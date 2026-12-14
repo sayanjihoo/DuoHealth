@@ -14,7 +14,7 @@ import {
   type AuthResponse,
   type Role,
 } from "@mydoc/shared";
-import { linkDoctorAccess, linkPatientCards } from "../auth/linking";
+import { linkDoctorAccess, linkPatientCards, linkResolvedCards } from "../auth/linking";
 import type { AuthIdentity } from "../auth/provider";
 import { audit, buildMe, type GatewayDeps } from "../http/context";
 
@@ -65,7 +65,16 @@ async function establishSession(
   }
 
   const roles: Role[] = [];
-  if (identity.patient) {
+  if (identity.patient?.cards) {
+    const linked = await linkResolvedCards(
+      deps.storage,
+      deps.registry,
+      user.id,
+      identity.patient.cards,
+      deps.now,
+    );
+    if (linked.memberships.length) roles.push("patient");
+  } else if (identity.patient?.iin) {
     await linkPatientCards(
       deps.storage,
       deps.registry,

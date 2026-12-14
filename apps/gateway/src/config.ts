@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { AssistantModelConfig } from "./assistant/model";
+import { accountsFromEnv, type ClinicAccount } from "./auth/accountsEnv";
 import { clinicsFromEnv } from "./clinics/env";
 import type { NewClinic } from "./clinics/onboarding";
 
@@ -34,7 +35,7 @@ const httpsOrigins = z.string().transform((input, ctx) => {
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DEPLOYMENT_PROFILE: z
-    .enum(["development", "test", "demo", "test-sandbox", "staging", "production"])
+    .enum(["development", "test", "demo", "live-demo", "test-sandbox", "staging", "production"])
     .optional(),
   TRUST_PROXY_CIDRS: z.string().default(""),
   GATEWAY_HOST: z.string().default("0.0.0.0"),
@@ -145,6 +146,8 @@ export interface GatewayConfig {
   demoSeedClinics: boolean;
   /** Live clinics from MYDOC_CLINIC_<ID>_* variables, registered at startup. */
   envClinics: NewClinic[];
+  /** Clinic-issued sign-ins bound to live MyDoc records (MYDOC_ACCOUNT_<KEY>_*). */
+  accounts: ClinicAccount[];
   mock: { url: string; tokens: { alpha: string; beta: string } };
   version: string;
 }
@@ -161,6 +164,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
   const key = tokenKey(env.CLINIC_TOKEN_ENC_KEY);
   const profile = env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === "test" ? "test" : "development");
   const envClinics = clinicsFromEnv(source);
+  const accounts = accountsFromEnv(source);
   const corsOrigins = env.CORS_ORIGINS.split(",")
     .map((v) => v.trim())
     .filter(Boolean);
@@ -185,6 +189,33 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
   ) {
     throw new Error(
       "Live profiles require MyDoc identity, a 2 s limit and no demo, guest write or AI settings",
+    );
+  }
+  if (accounts.length && env.AUTH_PROVIDER !== "mydoc") {
+    throw new Error("MYDOC_ACCOUNT_* accounts work only with AUTH_PROVIDER=mydoc");
+  }
+  const envClinicIds = new Set(envClinics.map((c) => c.id));
+  const strayAccount = accounts.find((a) => !envClinicIds.has(a.clinicId));
+  if (strayAccount) {
+    throw new Error(`MYDOC_ACCOUNT_${strayAccount.key}_CLINIC names no MYDOC_CLINIC_<ID>_* clinic`);
+  }
+  // The final-stage stand: real MyDoc clinics and clinic-issued accounts, nothing synthetic, no
+  // writes without a signed-in patient. Memory storage: a restart drops sessions, never MyDoc data.
+  if (
+    profile === "live-demo" &&
+    (env.AUTH_PROVIDER !== "mydoc" ||
+      !envClinics.length ||
+      !accounts.length ||
+      env.DEMO_SEED_CLINICS ||
+      env.CLINICS_FILE ||
+      env.MYDOC_ALLOW_FIRST_BOOKING ||
+      env.ASSISTANT_LAB_CHAT_ENABLED ||
+      env.STORAGE !== "memory" ||
+      env.MYDOC_MIN_TIME_MS < 500)
+  ) {
+    throw new Error(
+      "live-demo requires AUTH_PROVIDER=mydoc, MYDOC_CLINIC_* and MYDOC_ACCOUNT_* settings, " +
+        "memory storage, MYDOC_MIN_TIME_MS ≥ 500 and no demo seeds, guest writes or lab chat",
     );
   }
   if (profile === "test-sandbox" && (env.SYNC_INTERVAL_MS !== 0 || env.STORAGE !== "memory")) {
@@ -279,6 +310,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     clinicsFile: env.CLINICS_FILE,
     demoSeedClinics: env.DEMO_SEED_CLINICS,
     envClinics,
+    accounts,
     mock: {
       url: env.MOCK_MYDOC_URL,
       tokens: { alpha: env.MOCK_TOKEN_ALPHA, beta: env.MOCK_TOKEN_BETA },

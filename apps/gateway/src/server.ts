@@ -1,11 +1,14 @@
 import { buildGateway } from "./app";
 import { loadConfig } from "./config";
+import { serveWebApp } from "./http/webApp";
 
 const config = loadConfig();
 if (config.env === "production" && config.profile === "development") {
   throw new Error("Set DEPLOYMENT_PROFILE for a deployed Gateway");
 }
 const { app, deps } = await buildGateway({ config });
+// The live stand serves its own web build (same origin, like the demo).
+const web = process.env.WEB_DIST_DIR ? await serveWebApp(app, process.env.WEB_DIST_DIR) : false;
 
 await app.listen({ host: config.host, port: config.port });
 app.log.info(
@@ -13,6 +16,8 @@ app.log.info(
     authProvider: config.authProvider,
     storage: deps.storage.kind,
     minTimeMs: config.mydocMinTimeMs,
+    profile: config.profile,
+    web,
   },
   `Gateway ready · Swagger UI: http://localhost:${config.port}/docs`,
 );

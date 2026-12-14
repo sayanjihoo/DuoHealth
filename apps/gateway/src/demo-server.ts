@@ -13,10 +13,10 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import fastifyStatic from "@fastify/static";
+import { serveWebApp } from "./http/webApp";
 import type { FastifyReply } from "fastify";
 import { buildMockApp } from "@mydoc/mock-mydoc";
 import { createInjectFetch } from "@mydoc/mock-mydoc/testing";
-import { AppError } from "@mydoc/shared";
 import { buildGateway } from "./app";
 import { loadConfig } from "./config";
 import { serveExpoGoIos } from "./demo/expoGoIos";
@@ -121,17 +121,7 @@ if (juryDir && existsSync(resolve(juryDir, "index.html"))) {
   app.get("/jury", { schema: { hide: true } }, (_req, reply) => reply.redirect("/jury/"));
 }
 
-if (webDir && existsSync(resolve(webDir, "index.html"))) {
-  await app.register(fastifyStatic, { root: webDir, prefix: "/", wildcard: false, index: false });
-  // Expo Router web build is a single-page app: unknown GET paths get index.html.
-  app.get("/*", { schema: { hide: true } }, (req, reply) => {
-    const path = req.url.split("?")[0] ?? "/";
-    if (path.startsWith("/v1/") || path.startsWith("/docs") || path.startsWith("/expo-go-ios/")) {
-      return reply.code(404).send(new AppError("NOT_FOUND").toBody());
-    }
-    return reply.type("text/html; charset=utf-8").sendFile("index.html");
-  });
-}
+if (webDir) await serveWebApp(app, webDir);
 
 await app.listen({ host: config.host, port: config.port });
 app.log.info(

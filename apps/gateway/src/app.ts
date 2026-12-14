@@ -11,6 +11,7 @@ import {
 } from "fastify-type-provider-zod";
 import { AppError } from "@mydoc/shared";
 import { DemoAuthProvider, MyDocAuthProvider, type AuthProvider } from "./auth/provider";
+import { ClinicAccountsAuthProvider } from "./auth/clinicAccounts";
 import { SessionService } from "./auth/sessions";
 import { ClinicDirectory } from "./clinics/directory";
 import { ClinicRegistry } from "./clinics/registry";
@@ -149,7 +150,9 @@ export async function buildGateway(
   const authProvider: AuthProvider =
     config.authProvider === "demo"
       ? new DemoAuthProvider(storage, options.now)
-      : new MyDocAuthProvider();
+      : config.accounts?.length
+        ? new ClinicAccountsAuthProvider(config.accounts, registry)
+        : new MyDocAuthProvider();
   const deps = {
     config,
     storage,

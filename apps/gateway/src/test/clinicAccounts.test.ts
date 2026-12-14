@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { todayInMyDoc, type AuthResponse } from "@mydoc/shared";
+import { loadConfig } from "../config";
+import { createHarness, TEST_TOKENS, testConfig } from "./harness";
+
+/**
+ * The mock MyDoc answers on https://live.test as a LIVE clinic «md»: the gateway treats it exactly
+ * like api.my-doc.kz (source mydoc, no demo data, no demo accounts).
+ */
+const LIVE = {
+  AUTH_PROVIDER: "mydoc",
+  DEMO_SEED_CLINICS: "false",
+  MYDOC_CLINIC_MD_TOKEN: TEST_TOKENS.alpha,
+  MYDOC_CLINIC_MD_NAME: "MD",
+  MYDOC_CLINIC_MD_URL: "https://live.test/api",
+  MYDOC_CLINIC_MD_SOURCE_ID: "1",
+  // Patient card 1501 in the mock has phone +7 700 000 00 01.
+  MYDOC_ACCOUNT_PATIENT_ROLE: "patient",
+  MYDOC_ACCOUNT_PATIENT_CLINIC: "md",
+  MYDOC_ACCOUNT_PATIENT_PHONE: "+7 (700) 000-00-01",
+  MYDOC_ACCOUNT_PATIENT_PASSWORD: "clinic-issued-1",
+  // Doctor: MyDoc user 1103 (cardiologist), signs in with a Russian number.
+  MYDOC_ACCOUNT_DOCTOR_ROLE: "doctor",
+  MYDOC_ACCOUNT_DOCTOR_CLINIC: "md",
+  MYDOC_ACCOUNT_DOCTOR_PHONE: "+7 999 000 00 61",
+  MYDOC_ACCOUNT_DOCTOR_PASSWORD: "clinic-issued-2",
+  MYDOC_ACCOUNT_DOCTOR_USER_ID: "1103",
+};
+
+let h: Awaited<ReturnType<typeof createHarness>> | undefined;
+afterEach(async () => {
+  await h?.close();
+  h = undefined;
+});
+
+const login = (kind: "patient" | "doctor", phone: string, password: string) =>
+  h!.app.inject({ method: "POST", url: `/v1/auth/${kind}/login`, payload: { phone, password } });
+
+describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => {
+  it("signs the patient in to their own MyDoc card and reads their visits from /journal", async () => {
+    const seen: string[] = [];
+    h = await createHarness({
+      config: LIVE,
+      wrapFetch: (f) =>
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(String(input));
+          seen.push(`${url.host}${url.pathname}`);
+          return f(input, init);
+        }) as typeof fetch,
+    });
+    const res = await login("patient", "77000000001", "clinic-issued-1");
+    expect(res.statusCode).toBe(200);
+    const auth = res.json() as AuthResponse;
+    expect(auth.me.roles).toEqual(["patient"]);
+    // The name comes from the MyDoc card, not from the gateway.
+    expect(auth.me.displayName).toBe("Серикова Динара Ержановна");
+    expect(seen).toContain("live.test/api/patients");
+
+    const visits = await h.get("/v1/patient/appointments?scope=past", auth.tokens.accessToken);
+    expect(visits.statusCode).toBe(200);
+    const items = (visits.json() as { appointments: { place: { clinicId: string } }[] })
+      .appointments;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((a) => a.place.clinicId === "md")).toBe(true);
+
+    // A live clinic: nothing is labelled or served as demo.
+    const meta = await h.app.inject({ method: "GET", url: "/v1/meta/capabilities" });
+    const caps = meta.json() as { authProvider: string; clinics: Record<string, unknown> };
+    expect(caps.authProvider).toBe("mydoc");
+    expect(Object.keys(caps.clinics)).toEqual(["md"]);
+  });
+
+  it("refuses a wrong password, an unknown phone and the wrong role alike", async () => {
+    h = await createHarness({ config: LIVE });
+    for (const [kind, phone, password] of [
+      ["patient", "77000000001", "wrong-password"],
+      ["patient", "77000000099", "clinic-issued-1"],
+      ["doctor", "77000000001", "clinic-issued-1"],
+    ] as const) {
+      const res = await login(kind, phone, password);
+      expect(res.statusCode).toBe(401);
+    }
+  });
+
+  it("signs the doctor in to their MyDoc user and opens their real schedule", async () => {
+    h = await createHarness({ config: LIVE });
+    const res = await login("doctor", "+7 999 000 00 61", "clinic-issued-2");
+    expect(res.statusCode).toBe(200);
+    const auth = res.json() as AuthResponse;
+    expect(auth.me.roles).toEqual(["doctor"]);
+    expect(auth.me.displayName).toBe("Нурланов Ерлан Маратович");
+    const schedule = await h.get(
+      `/v1/doctor/clinics/md/schedule?date=${todayInMyDoc()}`,
+      auth.tokens.accessToken,
+    );
+    expect(schedule.statusCode).toBe(200);
+    // Another clinic's schedule stays closed.
+    const foreign = await h.get(
+      `/v1/doctor/clinics/alpha/schedule?date=${todayInMyDoc()}`,
+      auth.tokens.accessToken,
+    );
+    expect(foreign.statusCode).toBeGreaterThanOrEqual(400);
+  });
+
+  it("gives no access when the phone finds several cards", async () => {
+    h = await createHarness({
+      config: LIVE,
+      wrapFetch: (f) =>
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          const res = await f(input, init);
+          if (!new URL(String(input)).pathname.endsWith("/patients")) return res;
+          const body = (await res.json()) as { Data: { id: number }[] };
+          // A second card with the same phone (a family member, a duplicate).
+          body.Data = body.Data.flatMap((p) => [p, { ...p, id: p.id + 90_000 }]);
+          return Response.json(body);
+        }) as typeof fetch,
+    });
+    const res = await login("patient", "77000000001", "clinic-issued-1");
+    expect(res.statusCode).toBe(403);
+    expect(JSON.stringify(res.json())).toContain("несколько карточек");
+  });
+
+  it("says MyDoc is unavailable instead of «wrong password» when MyDoc does not answer", async () => {
+    h = await createHarness({
+      config: LIVE,
+      wrapFetch: (f) =>
+        (async (input: string | URL | Request, init?: RequestInit) =>
+          new URL(String(input)).pathname.endsWith("/patients")
+            ? Response.json({ IsSuccess: false, Error: "down", Data: null, Pagination: null })
+            : f(input, init)) as typeof fetch,
+    });
+    const res = await login("patient", "77000000001", "clinic-issued-1");
+    expect(res.statusCode).toBe(502);
+    expect(JSON.stringify(res.json())).toContain("MYDOC_UNAVAILABLE");
+  });
+
+  it("refuses OTP: WhatsApp codes are not connected to MyDoc", async () => {
+    h = await createHarness({ config: LIVE });
+    const res = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/doctor/otp/request",
+      payload: { phone: "+7 999 000 00 61" },
+    });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe("configuration of the live stand", () => {
+  const base = {
+    ...LIVE,
+    DEPLOYMENT_PROFILE: "live-demo",
+    STORAGE: "memory",
+    MYDOC_MIN_TIME_MS: "2000",
+  };
+
+  it("accepts the live-demo profile with a real clinic and accounts", () => {
+    const config = testConfig(base);
+    expect(config.profile).toBe("live-demo");
+    expect(config.accounts.map((a) => `${a.role}:${a.phone}`)).toEqual([
+      "doctor:79990000061",
+      "patient:77000000001",
+    ]);
+  });
+
+  it("refuses synthetic clinics, guest writes or missing accounts on live-demo", () => {
+    expect(() => testConfig({ ...base, DEMO_SEED_CLINICS: "true" })).toThrow(/live-demo/);
+    expect(() => testConfig({ ...base, MYDOC_ALLOW_FIRST_BOOKING: "true" })).toThrow(/live-demo/);
+    const noAccounts = Object.fromEntries(
+      Object.entries(base).filter(([k]) => !k.startsWith("MYDOC_ACCOUNT_")),
+    );
+    expect(() => testConfig(noAccounts)).toThrow(/live-demo/);
+  });
+
+  it("never echoes a password and checks every account", () => {
+    const run = (extra: Record<string, string>) => () => testConfig({ ...LIVE, ...extra });
+    let message = "";
+    try {
+      run({ MYDOC_ACCOUNT_PATIENT_PHONE: "not-a-phone" })();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/MYDOC_ACCOUNT_PATIENT_/);
+    expect(message).not.toContain("clinic-issued-1");
+    expect(run({ MYDOC_ACCOUNT_DOCTOR_USER_ID: "" })).toThrow(/USER_ID/);
+    expect(run({ MYDOC_ACCOUNT_PATIENT_CLINIC: "elsewhere" })).toThrow(/names no MYDOC_CLINIC/);
+    expect(() =>
+      loadConfig({
+        JWT_SECRET: "x".repeat(40),
+        CLINIC_TOKEN_ENC_KEY: "y".repeat(40),
+        MYDOC_CLINIC_MD_TOKEN: TEST_TOKENS.alpha,
+        MYDOC_CLINIC_MD_NAME: "MD",
+        MYDOC_ACCOUNT_P_ROLE: "patient",
+        MYDOC_ACCOUNT_P_CLINIC: "md",
+        MYDOC_ACCOUNT_P_PHONE: "77000000001",
+        MYDOC_ACCOUNT_P_PASSWORD: "secret-pw",
+      }),
+    ).toThrow(/AUTH_PROVIDER=mydoc/);
+  });
+});

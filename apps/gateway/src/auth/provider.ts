@@ -6,8 +6,11 @@ import type { DoctorClinicAccess, Storage } from "../storage/types";
 export interface AuthIdentity {
   phone: string;
   displayName: string;
-  /** Proven patient: the IIN is the primary key for finding cards in clinics (ТЗ 2.4). */
-  patient: { iin: string } | null;
+  /**
+   * Proven patient: the IIN is the primary key for finding cards in clinics (ТЗ 2.4). `cards` —
+   * cards the provider already resolved in MyDoc for this phone; they are linked as they are.
+   */
+  patient: { iin: string | null; cards?: { clinicId: string; patientId: number }[] } | null;
   /** Proven doctor and the clinics where MyDoc granted access. */
   doctor: { clinics: DoctorClinicAccess[] } | null;
 }

@@ -99,6 +99,34 @@ export async function linkPatientCards(
   return { memberships, unreachable };
 }
 
+/**
+ * Cards the auth provider resolved live in MyDoc (the only card with the login phone). They are
+ * the patient's memberships as they are; linkedAt starts the same re-check window as IIN links.
+ */
+export async function linkResolvedCards(
+  storage: Storage,
+  registry: ClinicRegistry,
+  userId: string,
+  cards: { clinicId: string; patientId: number }[],
+  now: () => number = Date.now,
+): Promise<LinkResult> {
+  const known = new Set((await registry.accountClinics()).map((c) => c.id));
+  const memberships: MembershipRecord[] = cards
+    .filter((card) => known.has(card.clinicId))
+    .map((card) => ({
+      userId,
+      role: "patient",
+      clinicId: card.clinicId,
+      mydocPatientId: card.patientId,
+      mydocUserId: null,
+      branchIds: [],
+      linkedAt: new Date(now()),
+      linkedBy: "phone" as const,
+    }));
+  await storage.memberships.replaceForRole(userId, "patient", memberships);
+  return { memberships, unreachable: [] };
+}
+
 /** Doctor access comes from the auth provider (MyDoc /users has no phone to match by). */
 export async function linkDoctorAccess(
   storage: Storage,

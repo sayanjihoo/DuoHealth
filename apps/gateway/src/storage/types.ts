@@ -58,7 +58,7 @@ export interface MembershipRecord {
    * "booking" — created or confirmed (same phone) at the first booking in the app. Login keeps
    * "booking" links: they are not found by the account's IIN.
    */
-  linkedBy?: "iin" | "booking";
+  linkedBy?: "iin" | "booking" | "phone";
 }
 
 export interface SessionRecord {
