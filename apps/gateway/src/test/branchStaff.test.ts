@@ -95,7 +95,16 @@ describe("specialists of a branch (public catalog)", () => {
       wrapFetch: (f) =>
         (async (input: string | URL | Request, init?: RequestInit) => {
           if (failStaff && new URL(String(input)).pathname.endsWith("/bookingstaff")) {
-            return new Response("{}", { status: 500 });
+            // MyDoc's documented failure shape (HTTP 200, IsSuccess false): not retried.
+            return new Response(
+              JSON.stringify({
+                IsSuccess: false,
+                Error: "test failure",
+                Data: null,
+                Pagination: null,
+              }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
           }
           return f(input, init);
         }) as typeof fetch,
