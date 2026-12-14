@@ -8,13 +8,20 @@ import {
   BookingDoctorsResponseSchema,
   BookingServicesQuerySchema,
   BookingServicesResponseSchema,
+  BranchStaffQuerySchema,
+  BranchStaffResponseSchema,
   ClinicParamsSchema,
   ClinicsResponseSchema,
   FirstAppointmentBodySchema,
 } from "@mydoc/shared";
 import type { GatewayDeps } from "../http/context";
 import { availability } from "../patient/appointments";
-import { assertBookingClinic, bookingDoctors, bookingServices } from "../patient/catalog";
+import {
+  assertBookingClinic,
+  bookingDoctors,
+  bookingServices,
+  branchStaff,
+} from "../patient/catalog";
 import { bookFirstVisit } from "../patient/firstVisit";
 import { BookingRetryDescription, BookingWriteErrors, IdempotencyHeadersSchema } from "./patient";
 
@@ -82,6 +89,28 @@ export function registerPublicRoutes(app: FastifyInstance, deps: GatewayDeps): v
     async (req) => {
       await assertBookingClinic(deps, req.params.clinicId);
       return bookingDoctors(deps, req.params.clinicId, req.query.branchId, req.query.serviceIds);
+    },
+  );
+
+  r.get(
+    "/v1/public/clinics/:clinicId/specialists",
+    {
+      config: READ_LIMIT,
+      schema: {
+        tags: ["guest booking"],
+        summary: "Специальности и врачи филиала (без входа)",
+        description:
+          "Врачи, которых MyDoc предлагает для онлайн-услуг филиала, по зарегистрированной " +
+          "должности. fetchedAt — когда шлюз прочитал данные; снимок старше 10 минут отдаётся, " +
+          "пока идёт обновление, но не дольше часа.",
+        params: ClinicParamsSchema,
+        querystring: BranchStaffQuerySchema,
+        response: { 200: BranchStaffResponseSchema },
+      },
+    },
+    async (req) => {
+      await assertBookingClinic(deps, req.params.clinicId);
+      return branchStaff(deps, req.params.clinicId, req.query.branchId);
     },
   );
 

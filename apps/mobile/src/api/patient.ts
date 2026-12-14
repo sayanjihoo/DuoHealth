@@ -7,6 +7,7 @@ import {
   BookingDoctorsResponseSchema,
   BonusesResponseSchema,
   BookingServicesResponseSchema,
+  BranchStaffResponseSchema,
   ClinicsResponseSchema,
   FirstAppointmentResponseSchema,
   PatientFilesResponseSchema,
@@ -251,6 +252,23 @@ export function useFirstAppointment(clinicId: string, idempotencyKey: string) {
         ]);
       }
     },
+  });
+}
+
+/**
+ * Specialties and doctors of a branch. Public catalog data, the same for a guest and a patient,
+ * so it always uses the public route. The answer carries when the gateway read MyDoc.
+ */
+export function useBranchSpecialists(clinicId: string | null, branchId: number | null) {
+  return useQuery({
+    queryKey: ["public", "specialists", clinicId ?? "-", branchId ?? 0],
+    queryFn: () =>
+      api(`/v1/public/clinics/${clinicId}/specialists?branchId=${branchId}`, {
+        auth: false,
+        schema: BranchStaffResponseSchema,
+      }),
+    enabled: Boolean(clinicId && branchId),
+    staleTime: 60_000,
   });
 }
 

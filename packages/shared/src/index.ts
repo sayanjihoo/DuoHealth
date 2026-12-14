@@ -21,3 +21,4 @@ export * from "./api/inbox";
 export * from "./api/notifications";
 export * from "./navigationAssistant";
 export * from "./infinityIntent";
+export * from "./catalogFreshness";

@@ -1,4 +1,11 @@
-import { AppError, type BookingDoctorsResponse, type BookingServicesResponse } from "@mydoc/shared";
+import { PRIORITY } from "@mydoc/mydoc-client";
+import {
+  AppError,
+  type BookingDoctorsResponse,
+  type BookingServicesResponse,
+  type BranchStaffDoctor,
+  type BranchStaffResponse,
+} from "@mydoc/shared";
 import type { GatewayDeps } from "../http/context";
 
 /**
@@ -60,4 +67,75 @@ export async function bookingDoctors(
         durationMin: Math.round((Number(d.duration) || 0) / 60),
       })),
   };
+}
+
+/**
+ * Specialists of a branch for the catalog: every doctor MyDoc offers for any online service of
+ * the branch (/bookingstaff per service), grouped by the position registered for them
+ * (/userpositions → /positions; the booking card's position when none is registered). Nothing is
+ * invented: a doctor appears only if MyDoc returned them for a service of this branch.
+ */
+export async function branchStaff(
+  deps: GatewayDeps,
+  clinicId: string,
+  branchId: number,
+): Promise<BranchStaffResponse> {
+  const record = await deps.registry.get(clinicId);
+  // Only a branch the clinic's token opens: an arbitrary id never starts N MyDoc reads.
+  const branches = await deps.registry.branches(clinicId);
+  if (!branches.some((b) => b.id === branchId)) throw new AppError("NOT_FOUND");
+  return deps.directory.branchStaff(clinicId, branchId, async () => {
+    const catalog = await bookingServices(deps, clinicId, branchId);
+    const doctors = new Map<number, BranchStaffDoctor & { bookingPosition: string | null }>();
+    let complete = true;
+    for (const service of catalog.services) {
+      // Sequential and at normal priority: a person choosing a time is served first.
+      const staff = await deps.directory
+        .bookingStaff(clinicId, branchId, [service.id], PRIORITY.normal)
+        .catch(() => null);
+      if (!staff) {
+        complete = false;
+        continue;
+      }
+      for (const d of staff) {
+        const entry = doctors.get(d.id) ?? {
+          id: d.id,
+          name: d.fullname,
+          photo: d.photo,
+          rating: d.rating,
+          services: [],
+          bookingPosition: d.position,
+        };
+        entry.services.push({
+          id: service.id,
+          name: service.name,
+          durationMin: service.durationMin,
+        });
+        doctors.set(d.id, entry);
+      }
+    }
+    const registered = await deps.directory
+      .registeredPositions(clinicId)
+      .catch(() => new Map<number, string>());
+    const groups = new Map<string | null, BranchStaffDoctor[]>();
+    for (const { bookingPosition, ...doctor } of doctors.values()) {
+      const name = registered.get(doctor.id) ?? bookingPosition ?? null;
+      groups.set(name, [...(groups.get(name) ?? []), doctor]);
+    }
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "ru");
+    return {
+      source: record.source,
+      fetchedAt: new Date(deps.now()).toISOString(),
+      complete,
+      specialties: [...groups]
+        .map(([name, list]) => ({
+          name,
+          doctors: list.map((d) => ({ ...d, services: d.services.sort(byName) })).sort(byName),
+        }))
+        // Named specialties alphabetically; doctors without a registered position last.
+        .sort((a, b) =>
+          a.name === null ? 1 : b.name === null ? -1 : a.name.localeCompare(b.name, "ru"),
+        ),
+    };
+  });
 }

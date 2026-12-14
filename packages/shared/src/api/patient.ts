@@ -76,6 +76,44 @@ export type BookingDoctor = z.infer<typeof BookingDoctorSchema>;
 export const BookingDoctorsResponseSchema = z.object({ doctors: z.array(BookingDoctorSchema) });
 export type BookingDoctorsResponse = z.infer<typeof BookingDoctorsResponseSchema>;
 
+// ---------- specialists of a branch ----------
+
+export const BranchStaffQuerySchema = z.object({ branchId: Id });
+
+export const BranchStaffDoctorSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  photo: z.string().nullable(),
+  rating: z.number().nullable(),
+  /** Online services this doctor provides in the branch (/bookingstaff per service). */
+  services: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string(),
+      durationMin: z.number().int(),
+    }),
+  ),
+});
+export type BranchStaffDoctor = z.infer<typeof BranchStaffDoctorSchema>;
+
+export const BranchStaffResponseSchema = z.object({
+  /** "mock" — synthetic demo clinic: never presented as MyDoc data. */
+  source: z.enum(["mydoc", "mock"]),
+  /** When the gateway read this from the clinic's system (ISO). The app shows it. */
+  fetchedAt: z.string(),
+  /** false — some services could not be read; the list may lack doctors. */
+  complete: z.boolean(),
+  /** Grouped by the doctor's registered position (/userpositions → /positions). */
+  specialties: z.array(
+    z.object({
+      /** null — no position is registered for these doctors in MyDoc. */
+      name: z.string().nullable(),
+      doctors: z.array(BranchStaffDoctorSchema),
+    }),
+  ),
+});
+export type BranchStaffResponse = z.infer<typeof BranchStaffResponseSchema>;
+
 export const AvailabilityQuerySchema = z.object({
   branchId: Id,
   serviceIds: IdList,

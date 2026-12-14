@@ -1,4 +1,4 @@
-import { type ReactNode, useContext, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Keyboard, Linking, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type {
@@ -6,19 +6,28 @@ import type {
   BookingDoctor,
   BookingService,
   Branch,
+  BranchStaffResponse,
   Clinic,
   FirstAppointmentBody,
 } from "@mydoc/shared";
+import { catalogFreshness } from "@mydoc/shared";
 import {
   BookingScope,
   newIdempotencyKey,
   useBookingDoctors,
   useBookingServices,
+  useBranchSpecialists,
   useCreateAppointment,
   useFirstAppointment,
 } from "@/api/patient";
 import { isApiError } from "@/lib/api";
-import { formatDayLong, formatDuration, formatMoney, formatPriceRange } from "@/lib/format";
+import {
+  formatDay,
+  formatDayLong,
+  formatDuration,
+  formatMoney,
+  formatPriceRange,
+} from "@/lib/format";
 import { colors, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { Screen } from "./Screen";
@@ -125,6 +134,8 @@ function BookingFlow({
   const [branch, setBranch] = useState<Branch | null>(selection?.branch ?? initialBranch);
   const [service, setService] = useState<BookingService | null>(selection?.service ?? null);
   const [doctor, setDoctor] = useState<BookingDoctor | null>(selection?.doctor ?? null);
+  /** Chosen in «Врачи» before the service: the doctor step selects them when MyDoc offers them. */
+  const [preferredDoctorId, setPreferredDoctorId] = useState<number | null>(null);
   const [day, setDay] = useState<string | null>(selection?.day ?? null);
   const [time, setTime] = useState<string | null>(selection?.time ?? null);
   const [step, setStep] = useState<Step>(
@@ -223,10 +234,11 @@ function BookingFlow({
           key={`${clinic.id}:${branch.id}`}
           clinicId={clinic.id}
           branchId={branch.id}
-          onPick={(s) => {
+          onPick={(s, doctorId = null) => {
             Keyboard.dismiss();
             setService(s);
             setDoctor(null);
+            setPreferredDoctorId(doctorId);
             setDay(null);
             setTime(null);
             setStep("doctor");
@@ -240,8 +252,10 @@ function BookingFlow({
           clinicId={clinic.id}
           branchId={branch.id}
           serviceId={service.id}
+          preferredDoctorId={preferredDoctorId}
           onPick={(d) => {
             Keyboard.dismiss();
+            setPreferredDoctorId(null);
             setDoctor(d);
             setDay(null);
             setTime(null);
@@ -411,9 +425,10 @@ function ServiceStep({
 }: {
   clinicId: string;
   branchId: number;
-  onPick: (s: BookingService) => void;
+  onPick: (s: BookingService, doctorId?: number | null) => void;
 }) {
   const query = useBookingServices(clinicId, branchId);
+  const [mode, setMode] = useState<"services" | "doctors">("services");
   const [category, setCategory] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const data = query.data;
@@ -438,8 +453,40 @@ function ServiceStep({
       (activeCategory === null || service.categoryId === activeCategory) && matches(service.name),
   );
 
+  const modeSwitch = (
+    <View style={styles.chips} accessibilityRole="tablist">
+      <Chip
+        label={tr("Услуги")}
+        selected={mode === "services"}
+        onPress={() => setMode("services")}
+      />
+      <Chip
+        label={tr("Врачи и специальности")}
+        selected={mode === "doctors"}
+        onPress={() => setMode("doctors")}
+      />
+    </View>
+  );
+
+  if (mode === "doctors") {
+    return (
+      <View style={styles.list}>
+        {modeSwitch}
+        <SpecialistsView
+          clinicId={clinicId}
+          branchId={branchId}
+          onPick={(serviceId, doctorId) => {
+            const picked = data.services.find((item) => item.id === serviceId);
+            if (picked) onPick(picked, doctorId);
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.list}>
+      {modeSwitch}
       <SearchField label={tr("Поиск услуг")} value={search} onChange={setSearch} />
       {data.categories.length > 1 ? (
         <View style={styles.chips}>
@@ -498,15 +545,25 @@ function DoctorStep({
   clinicId,
   branchId,
   serviceId,
+  preferredDoctorId = null,
   onPick,
 }: {
   clinicId: string;
   branchId: number;
   serviceId: number;
+  preferredDoctorId?: number | null;
   onPick: (d: BookingDoctor) => void;
 }) {
   const query = useBookingDoctors(clinicId, branchId, [serviceId]);
   const [search, setSearch] = useState("");
+  const preferred =
+    preferredDoctorId === null
+      ? null
+      : (query.data?.doctors.find((d) => d.id === preferredDoctorId) ?? null);
+  useEffect(() => {
+    // The doctor chosen in «Врачи» is still offered by MyDoc for this service: go on to the time.
+    if (preferred) onPick(preferred);
+  }, [preferred, onPick]);
   if (awaitingData(query)) return <LoadingState label={tr("Загружаем врачей…")} />;
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const doctors = query.data?.doctors ?? [];
@@ -560,6 +617,135 @@ function DoctorStep({
         </View>
       )}
     </View>
+  );
+}
+
+/**
+ * «Врачи и специальности»: who MyDoc offers in this branch, by registered position, and when the
+ * gateway read it. A service under a doctor opens the usual time step for that doctor.
+ */
+function SpecialistsView({
+  clinicId,
+  branchId,
+  onPick,
+}: {
+  clinicId: string;
+  branchId: number;
+  onPick: (serviceId: number, doctorId: number) => void;
+}) {
+  const query = useBranchSpecialists(clinicId, branchId);
+  const [search, setSearch] = useState("");
+  if (awaitingData(query)) return <LoadingState label={tr("Загружаем врачей филиала…")} />;
+  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  const data = query.data;
+  if (!data) return null;
+  const matches = catalogSearch(search);
+  const groups = data.specialties
+    .map((group) => ({
+      ...group,
+      doctors: group.doctors.filter((d) =>
+        matches(`${d.name} ${group.name ?? ""} ${d.services.map((s) => s.name).join(" ")}`),
+      ),
+    }))
+    .filter((group) => group.doctors.length > 0);
+
+  return (
+    <View style={styles.list}>
+      <CatalogFreshnessNotice data={data} />
+      {data.specialties.length ? (
+        <SearchField
+          label={tr("Врач, специальность или услуга")}
+          value={search}
+          onChange={setSearch}
+        />
+      ) : null}
+      {groups.length ? (
+        groups.map((group) => (
+          <View key={group.name ?? "-"} style={styles.list}>
+            <AppText variant="title3" accessibilityRole="header">
+              {group.name ?? tr("Специальность не указана в МИС")}
+            </AppText>
+            {group.doctors.map((d) => (
+              <Card key={d.id} accessibilityLabel={`${d.name}, ${group.name ?? ""}`}>
+                <View style={styles.doctorTop}>
+                  <View style={styles.avatar}>
+                    <AppText variant="bodyStrong" tone="primary">
+                      {initials(d.name)}
+                    </AppText>
+                  </View>
+                  <View style={styles.rowMain}>
+                    <AppText variant="bodyStrong">{d.name}</AppText>
+                    {d.rating ? (
+                      <AppText variant="caption" tone="muted">
+                        {`★ ${d.rating.toFixed(1)}`}
+                      </AppText>
+                    ) : null}
+                  </View>
+                </View>
+                <View style={styles.chips}>
+                  {d.services.map((service) => (
+                    <Chip
+                      key={service.id}
+                      label={service.name}
+                      sublabel={formatDuration(service.durationMin)}
+                      onPress={() => onPick(service.id, d.id)}
+                    />
+                  ))}
+                </View>
+              </Card>
+            ))}
+          </View>
+        ))
+      ) : (
+        <View accessibilityLiveRegion="polite">
+          <EmptyState
+            title={
+              data.specialties.length ? tr("Врачи не найдены") : tr("Нет врачей с онлайн-записью")
+            }
+            body={
+              data.specialties.length
+                ? tr("Измените запрос.")
+                : tr("В этом филиале сейчас нет врачей для онлайн-записи.")
+            }
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** «Данные MyDoc на 14:05» — the age of the catalog; old or partial data is said to be so. */
+function CatalogFreshnessNotice({ data }: { data: BranchStaffResponse }) {
+  const f = catalogFreshness(data.fetchedAt);
+  const when = f.sameDay ? f.time : `${formatDay(f.day)}, ${f.time}`;
+  const title =
+    data.source === "mydoc"
+      ? tr("Данные MyDoc на {{when}}", { when })
+      : tr("Данные демо-МИС на {{when}}", { when });
+  if (!data.complete) {
+    return (
+      <Notice
+        tone="warning"
+        icon="alert-circle-outline"
+        title={title}
+        body={tr("Часть врачей не загрузилась. Список может быть неполным, обновите позже.")}
+      />
+    );
+  }
+  if (f.stale) {
+    return (
+      <Notice
+        tone="warning"
+        icon="time-outline"
+        title={title}
+        body={tr("Список мог устареть. Свободное время всё равно проверяется в МИС при выборе.")}
+      />
+    );
+  }
+  return (
+    <AppText variant="caption" tone="muted">
+      {title}
+    </AppText>
   );
 }
 

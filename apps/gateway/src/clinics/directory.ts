@@ -1,11 +1,11 @@
-import { PRIORITY } from "@mydoc/mydoc-client";
+import { PRIORITY, type Priority } from "@mydoc/mydoc-client";
 import type {
   BookingAvailabilityResult,
   BookingServicesResult,
   MyDocBookingStaff,
   MyDocPatient,
 } from "@mydoc/mydoc-client";
-import type { DoctorRef, Place } from "@mydoc/shared";
+import type { BranchStaffResponse, DoctorRef, Place } from "@mydoc/shared";
 import { TtlCache } from "../lib/cache";
 import type { ClinicRegistry } from "./registry";
 
@@ -21,6 +21,9 @@ export const TTL = {
   slots: 30_000,
   /** Name, birth date and sex for the doctor's schedule — no medical data, memory only */
   patientBrief: 10 * MIN,
+  /** Specialists of a branch: fresh for 10 min, then served while a refresh runs, up to 1 h. */
+  branchStaff: 10 * MIN,
+  branchStaffStale: 60 * MIN,
 } as const;
 
 export type PatientBrief = Pick<MyDocPatient, "id" | "fio" | "dob" | "sex">;
@@ -45,6 +48,8 @@ export class ClinicDirectory {
   private readonly bookingStaffCache = new TtlCache<MyDocBookingStaff[]>(500);
   private readonly slots = new TtlCache<BookingAvailabilityResult>(2000);
   private readonly patients = new TtlCache<PatientBrief | null>(5000);
+  private readonly branchStaffFresh: TtlCache<BranchStaffResponse>;
+  private readonly branchStaffLast: TtlCache<BranchStaffResponse>;
 
   constructor(
     private readonly registry: ClinicRegistry,
@@ -52,6 +57,8 @@ export class ClinicDirectory {
   ) {
     this.services = new TtlCache(100, now);
     this.recentServices = new TtlCache(100, now);
+    this.branchStaffFresh = new TtlCache(200, now);
+    this.branchStaffLast = new TtlCache(200, now);
   }
 
   private userNames(clinicId: string): Promise<Map<number, string>> {
@@ -163,17 +170,49 @@ export class ClinicDirectory {
     clinicId: string,
     branchId: number,
     serviceIds: number[],
+    priority: Priority = PRIORITY.interactive,
   ): Promise<MyDocBookingStaff[]> {
     const csv = [...serviceIds].sort((a, b) => a - b).join(",");
     return this.bookingStaffCache.getOrLoad(
       `${clinicId}:${branchId}:${csv}`,
       TTL.bookingStaff,
       async () =>
-        (await this.registry.client(clinicId)).bookingStaff({
-          branch_id: branchId,
-          service_ids: csv,
-        }),
+        (await this.registry.client(clinicId)).bookingStaff(
+          { branch_id: branchId, service_ids: csv },
+          priority,
+        ),
     );
+  }
+
+  /** Clinic-wide userId → registered position names (the branch can be any of the doctor's). */
+  async registeredPositions(clinicId: string): Promise<Map<number, string>> {
+    return this.userPositions(clinicId);
+  }
+
+  /**
+   * Specialists of a branch, built by `build` from MyDoc reads. A snapshot older than 10 min is
+   * still returned (with its own fetchedAt, so the app shows its age) while one refresh runs;
+   * after 1 h the caller waits for fresh data.
+   */
+  async branchStaff(
+    clinicId: string,
+    branchId: number,
+    build: () => Promise<BranchStaffResponse>,
+  ): Promise<BranchStaffResponse> {
+    const key = `${clinicId}:${branchId}`;
+    const load = async () => {
+      const value = await this.branchStaffFresh.getOrLoad(key, TTL.branchStaff, build);
+      // An incomplete read is shown once but not kept: the next request reads MyDoc again.
+      if (value.complete) this.branchStaffLast.set(key, value, TTL.branchStaffStale);
+      else this.branchStaffFresh.delete(key);
+      return value;
+    };
+    const fresh = this.branchStaffFresh.get(key);
+    if (fresh) return fresh;
+    const last = this.branchStaffLast.get(key);
+    if (!last) return load();
+    void load().catch(() => undefined);
+    return last;
   }
 
   /** Free windows; 30 s cache, dropped for the doctor after every booking change. */
@@ -240,5 +279,6 @@ export class ClinicDirectory {
     this.slots.deletePrefix(`${clinicId}:${doctorId}:`);
     // bookingservices carries slots_count / first_date of the branch
     this.bookingServicesCache.deletePrefix(`${clinicId}:`);
+    // Who works in a branch does not change with a booking: the staff snapshot stays.
   }
 }
