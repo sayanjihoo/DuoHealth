@@ -1,5 +1,5 @@
 import { hash, verify } from "@node-rs/argon2";
-import { PRIORITY, type MyDocPatient } from "@mydoc/mydoc-client";
+import { PRIORITY, type MyDocPatient, type MyDocUser } from "@mydoc/mydoc-client";
 import { AppError, normalizePhone, phoneSearchVariants, type Role } from "@mydoc/shared";
 import type { ClinicRegistry } from "../clinics/registry";
 import type { ClinicAccount } from "./accountsEnv";
@@ -110,14 +110,27 @@ export class ClinicAccountsAuthProvider implements AuthProvider {
   /** The doctor's MyDoc user must exist in the clinic; branches default to all of the clinic's. */
   private async doctorIdentity(account: PreparedAccount): Promise<AuthIdentity> {
     const client = await this.registry.client(account.clinicId);
-    const users = await client.users({ id: account.userId! }, PRIORITY.interactive);
-    const user = users.items.find((u) => u.id === account.userId);
-    if (!user) {
+    let found: MyDocUser[] = [];
+    if (account.userId !== undefined) {
+      const users = await client.users({ id: account.userId }, PRIORITY.interactive);
+      found = users.items.filter((u) => u.id === account.userId);
+    } else {
+      // Staff have no phone field in /users; their MyDoc login (username) is the phone number.
+      for (const variant of phoneSearchVariants(account.phone)) {
+        const users = await client.users({ username: variant }, PRIORITY.interactive);
+        found = users.items.filter((u) => normalizePhone(u.username ?? "") === account.phone);
+        if (found.length) break;
+      }
+    }
+    if (found.length !== 1) {
       throw new AppError(
         "FORBIDDEN",
-        "Сотрудник не найден в MyDoc. Обратитесь к управляющему клиники.",
+        found.length
+          ? "В MyDoc несколько сотрудников с этим логином. Укажите USER_ID врача."
+          : "Сотрудник не найден в MyDoc. Обратитесь к управляющему клиники.",
       );
     }
+    const user = found[0]!;
     const branches = await this.registry.branches(account.clinicId);
     const branchIds = account.branchIds?.length
       ? account.branchIds.filter((id) => branches.some((b) => b.id === id))

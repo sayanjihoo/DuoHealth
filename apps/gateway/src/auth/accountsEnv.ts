@@ -11,7 +11,8 @@ import { ClinicIdSchema, normalizePhone } from "@mydoc/shared";
  *   MYDOC_ACCOUNT_<KEY>_CLINIC      gateway clinic id of a MYDOC_CLINIC_<ID>_* clinic (e.g. md)
  *   MYDOC_ACCOUNT_<KEY>_PHONE       login phone, any format (+7 776 …)
  *   MYDOC_ACCOUNT_<KEY>_PASSWORD    the password the clinic issued (secret)
- *   MYDOC_ACCOUNT_<KEY>_USER_ID     doctor: MyDoc /users id (the API has no phone for staff)
+ *   MYDOC_ACCOUNT_<KEY>_USER_ID     doctor, optional: MyDoc /users id; without it the doctor is
+ *                                   the one /users entry whose username is this phone
  *   MYDOC_ACCOUNT_<KEY>_BRANCH_IDS  doctor, optional: branches, default every branch of the clinic
  *   MYDOC_ACCOUNT_<KEY>_PATIENT_ID  patient, optional: card id when the phone finds several cards
  */
@@ -37,9 +38,6 @@ const AccountSchema = z
     userId: positiveInt.optional(),
     branchIds: z.array(positiveInt).optional(),
     patientId: positiveInt.optional(),
-  })
-  .refine((a) => a.role !== "doctor" || a.userId !== undefined, {
-    message: "USER_ID (MyDoc /users id) is required for a doctor",
   })
   .refine((a) => a.role !== "patient" || (a.userId === undefined && !a.branchIds), {
     message: "USER_ID and BRANCH_IDS are for doctors only",

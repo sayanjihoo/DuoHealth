@@ -9,7 +9,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
   const sourceRevision = process.env.DUOHEALTH_SOURCE_REVISION;
   const profile = process.env.EXPO_PUBLIC_DEPLOYMENT_PROFILE;
-  const managed = profile === "staging" || profile === "production";
+  // live-demo: the final's stand bound to real MyDoc data; installs beside the jury APK.
+  const managed = profile === "staging" || profile === "production" || profile === "live-demo";
   if (managed) {
     const url = new URL(process.env.EXPO_PUBLIC_API_URL ?? "");
     if (
@@ -19,14 +20,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       url.search ||
       url.hash ||
       url.pathname !== "/" ||
-      url.hostname === "mydocgateway-production.up.railway.app"
+      url.hostname === "mydocgateway-production.up.railway.app" ||
+      url.hostname.endsWith(".invalid")
     ) {
       throw new Error(
         "Set EXPO_PUBLIC_API_URL to the approved HTTPS gateway origin for this build",
       );
     }
   }
-  const bundleId = managed ? `kz.duotech.mydoc.${profile}` : undefined;
+  const bundleId = managed ? `kz.duotech.mydoc.${profile.replace("-", "")}` : undefined;
   return {
     ...config,
     name: config.name ?? "MyDoc",

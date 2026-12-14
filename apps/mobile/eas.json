@@ -22,6 +22,15 @@
       "distribution": "store",
       "autoIncrement": true
     },
+    "live-demo": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_DEPLOYMENT_PROFILE": "live-demo",
+        "EXPO_PUBLIC_INFINITY_PREVIEW": "1",
+        "EXPO_PUBLIC_API_URL": "https://set-the-live-stand-url.invalid"
+      }
+    },
     "staging": {
       "distribution": "internal",
       "environment": "preview",

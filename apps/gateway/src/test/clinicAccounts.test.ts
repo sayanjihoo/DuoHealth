@@ -102,6 +102,41 @@ describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => 
     expect(foreign.statusCode).toBeGreaterThanOrEqual(400);
   });
 
+  it("finds the doctor by their MyDoc login (phone) when no USER_ID is configured", async () => {
+    const byLogin = { ...LIVE } as Record<string, string>;
+    delete byLogin.MYDOC_ACCOUNT_DOCTOR_USER_ID;
+    const asked: string[] = [];
+    h = await createHarness({
+      config: byLogin,
+      wrapFetch: (f) =>
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(String(input));
+          if (!url.pathname.endsWith("/users") || !url.searchParams.has("username")) {
+            return f(input, init);
+          }
+          asked.push(url.searchParams.get("username")!);
+          // MyDoc keeps the staff login in `username`; here it is spelled with a plus.
+          const matches = url.searchParams.get("username") === "+79990000061";
+          return Response.json({
+            IsSuccess: true,
+            Error: null,
+            Data: matches
+              ? [
+                  { id: 1103, fullname: "Нурланов Ерлан Маратович", username: "+79990000061" },
+                  { id: 1199, fullname: "Другой сотрудник", username: "+799900000612" },
+                ]
+              : [],
+            Pagination: null,
+          });
+        }) as typeof fetch,
+    });
+    const res = await login("doctor", "+7 999 000 00 61", "clinic-issued-2");
+    expect(res.statusCode).toBe(200);
+    const auth = res.json() as AuthResponse;
+    expect(auth.me.displayName).toBe("Нурланов Ерлан Маратович");
+    expect(asked).toEqual(["79990000061", "+79990000061"]);
+  });
+
   it("gives no access when the phone finds several cards", async () => {
     h = await createHarness({
       config: LIVE,
@@ -181,7 +216,7 @@ describe("configuration of the live stand", () => {
     }
     expect(message).toMatch(/MYDOC_ACCOUNT_PATIENT_/);
     expect(message).not.toContain("clinic-issued-1");
-    expect(run({ MYDOC_ACCOUNT_DOCTOR_USER_ID: "" })).toThrow(/USER_ID/);
+    expect(run({ MYDOC_ACCOUNT_DOCTOR_USER_ID: "abc" })).toThrow(/MYDOC_ACCOUNT_DOCTOR_/);
     expect(run({ MYDOC_ACCOUNT_PATIENT_CLINIC: "elsewhere" })).toThrow(/names no MYDOC_CLINIC/);
     expect(() =>
       loadConfig({

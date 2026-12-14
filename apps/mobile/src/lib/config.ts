@@ -9,6 +9,7 @@ export const API_URL = RAW_API_URL === "same-origin" ? "" : RAW_API_URL.replace(
 
 export const IS_WEB = Platform.OS === "web";
 const profile = process.env.EXPO_PUBLIC_DEPLOYMENT_PROFILE;
-export const SHOW_DEMO_ACCOUNTS = profile !== "staging" && profile !== "production";
+export const SHOW_DEMO_ACCOUNTS =
+  profile !== "staging" && profile !== "production" && profile !== "live-demo";
 
 export const REQUEST_TIMEOUT_MS = 20_000;

@@ -1,0 +1,49 @@
+# LIVE stand for the final: the gateway talks only to api.my-doc.kz (no mock, no demo seeds,
+# no lab model). It serves the web build and the iOS Expo Go bundle on the same origin.
+# Railway: a NEW service with RAILWAY_DOCKERFILE_PATH=Dockerfile.live and the config file
+# railway.live.json. The existing demo service keeps Dockerfile and railway.json untouched.
+# Build arg EXPO_IOS_API_URL = the public https URL of THIS stand (baked into the iOS bundle).
+FROM node:22-alpine AS base
+RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/mydoc-client/package.json packages/mydoc-client/
+COPY apps/gateway/package.json apps/gateway/
+COPY apps/mock-mydoc/package.json apps/mock-mydoc/
+COPY apps/mobile/package.json apps/mobile/
+RUN pnpm install --frozen-lockfile --filter "@mydoc/gateway..."
+COPY packages packages
+COPY apps/gateway apps/gateway
+COPY apps/mock-mydoc apps/mock-mydoc
+ENV NODE_ENV=production
+USER node
+
+FROM node:22-bookworm-slim AS web
+RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY packages packages
+COPY apps/mobile apps/mobile
+RUN pnpm install --frozen-lockfile --filter "@mydoc/mobile..."
+WORKDIR /app/apps/mobile
+ARG RAILWAY_GIT_COMMIT_SHA
+ARG EXPO_IOS_API_URL
+ENV CI=1 DUOHEALTH_SOURCE_REVISION=$RAILWAY_GIT_COMMIT_SHA EXPO_PUBLIC_INFINITY_PREVIEW=1
+RUN EXPO_PUBLIC_API_URL=same-origin npx expo export --platform web --output-dir /app/web
+COPY scripts/expo-go-ios-manifest.mjs /app/scripts/
+RUN test -n "$EXPO_IOS_API_URL" || { echo "Set EXPO_IOS_API_URL to this stand's https URL"; exit 1; } \
+    && EXPO_PUBLIC_API_URL="$EXPO_IOS_API_URL" npx expo export --platform ios --no-bytecode --output-dir /app/expo-go-ios \
+    && npx expo config --type public --json > /tmp/expo-config.json \
+    && node /app/scripts/expo-go-ios-manifest.mjs /app/expo-go-ios /tmp/expo-config.json "$EXPO_IOS_API_URL/expo-go-ios/" > /app/expo-go-ios/manifest.json \
+    && rm /app/expo-go-ios/metadata.json /tmp/expo-config.json
+
+FROM base AS live
+COPY --from=web --chown=node:node /app/web /app/web
+COPY --from=web --chown=node:node /app/expo-go-ios /app/expo-go-ios
+WORKDIR /app/apps/gateway
+ENV WEB_DIST_DIR=/app/web EXPO_GO_IOS_DIR=/app/expo-go-ios \
+    DEPLOYMENT_PROFILE=live-demo AUTH_PROVIDER=mydoc STORAGE=memory
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:${PORT:-8080}/ready || exit 1
+CMD ["node", "--import", "tsx", "src/server.ts"]
