@@ -3,7 +3,17 @@ import { scaleTextStyle, useTextScale } from "@/state/textSize";
 import { colors, type as typeScale } from "@/theme/tokens";
 
 type Variant = keyof typeof typeScale;
-type Tone = "ink" | "muted" | "faint" | "primary" | "danger" | "success" | "onPrimary";
+type Tone =
+  | "ink"
+  | "muted"
+  | "faint"
+  | "primary"
+  | "danger"
+  | "success"
+  | "onPrimary"
+  | "onMidnight"
+  | "onMidnightMuted"
+  | "lime";
 
 const toneColor: Record<Tone, string> = {
   ink: colors.ink,
@@ -13,6 +23,9 @@ const toneColor: Record<Tone, string> = {
   danger: colors.danger,
   success: colors.success,
   onPrimary: colors.onPrimary,
+  onMidnight: colors.onMidnight,
+  onMidnightMuted: colors.onMidnightMuted,
+  lime: colors.lime,
 };
 
 /**

@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
 import { tabIcon } from "@/components/TabIcon";
-import { tabScreenOptions } from "@/components/tabOptions";
+import { doctorTabScreenOptions } from "@/components/tabOptions";
 import { useInbox } from "@/api/inbox";
 
 export default function DoctorTabs() {
@@ -11,7 +11,7 @@ export default function DoctorTabs() {
   return (
     <>
       <StatusBar style="light" />
-      <Tabs screenOptions={tabScreenOptions}>
+      <Tabs screenOptions={doctorTabScreenOptions}>
         <Tabs.Screen
           name="schedule"
           options={{

@@ -13,3 +13,15 @@ export const tabScreenOptions = {
   tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, minHeight: 60 },
   sceneStyle: { backgroundColor: colors.paper },
 } as const;
+
+/** The doctor's workspace: a midnight tab bar with the lime accent — never mistaken for the patient app. */
+export const doctorTabScreenOptions = {
+  ...tabScreenOptions,
+  tabBarActiveTintColor: colors.lime,
+  tabBarInactiveTintColor: colors.onMidnightMuted,
+  tabBarStyle: {
+    backgroundColor: colors.midnight,
+    borderTopColor: colors.midnightRaised,
+    minHeight: 60,
+  },
+} as const;

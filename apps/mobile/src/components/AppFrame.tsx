@@ -19,7 +19,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#E3EBF0", alignItems: "center" },
+  page: { flex: 1, backgroundColor: colors.sunken, alignItems: "center" },
   frame: {
     flex: 1,
     width: "100%",

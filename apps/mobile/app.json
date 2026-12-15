@@ -18,7 +18,7 @@
       "package": "kz.duotech.mydoc",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0F6E8C"
+        "backgroundColor": "#0F3B35"
       }
     },
     "web": {
@@ -40,13 +40,13 @@
       [
         "expo-notifications",
         {
-          "color": "#0F6E8C"
+          "color": "#0F3B35"
         }
       ],
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0F6E8C",
+          "backgroundColor": "#0F3B35",
           "image": "./assets/splash-icon.png",
           "imageWidth": 120
         }

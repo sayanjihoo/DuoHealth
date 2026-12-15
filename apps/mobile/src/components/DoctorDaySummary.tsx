@@ -31,19 +31,19 @@ export function DoctorDaySummary({ day, items }: { day: string; items: ScheduleI
     <View style={styles.card} accessibilityRole="summary">
       <View style={styles.stats}>
         <Stat value={active.length} label={tr("приёмов")} />
-        <Stat value={waiting} label={tr("ожидают")} />
+        <Stat value={waiting} label={tr("ожидают")} accent />
         <Stat value={came} label={tr("состоялись")} />
         {cancelled ? <Stat value={cancelled} label={tr("отменены")} /> : null}
       </View>
       {next ? (
         <View style={styles.next}>
-          <Ionicons name="time-outline" size={18} color={colors.onPrimary} />
-          <AppText variant="bodyStrong" tone="onPrimary" style={styles.flex}>
+          <Ionicons name="time-outline" size={18} color={colors.lime} />
+          <AppText variant="bodyStrong" tone="onMidnight" style={styles.flex}>
             {tr("Следующий: {{time}} · {{name}}", { time: next.timeFrom, name: next.patient.name })}
           </AppText>
         </View>
       ) : isToday && active.length ? (
-        <AppText variant="caption" tone="onPrimary" style={styles.muted}>
+        <AppText variant="caption" tone="onMidnightMuted">
           {tr("Приёмов на сегодня больше нет")}
         </AppText>
       ) : null}
@@ -51,13 +51,13 @@ export function DoctorDaySummary({ day, items }: { day: string; items: ScheduleI
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label, accent }: { value: number; label: string; accent?: boolean }) {
   return (
     <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
-      <AppText variant="title2" tone="onPrimary">
+      <AppText variant="title2" tone={accent ? "lime" : "onMidnight"} style={styles.number}>
         {value}
       </AppText>
-      <AppText variant="caption" tone="onPrimary" style={styles.muted}>
+      <AppText variant="caption" tone="onMidnightMuted">
         {label}
       </AppText>
     </View>
@@ -66,7 +66,7 @@ function Stat({ value, label }: { value: number; label: string }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.midnight,
     borderRadius: radius.lg,
     padding: space.lg,
     gap: space.md,
@@ -79,8 +79,8 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingTop: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#FFFFFF40",
+    borderTopColor: colors.midnightRaised,
   },
   flex: { flex: 1 },
-  muted: { opacity: 0.8 },
+  number: { fontVariant: ["tabular-nums"] },
 });

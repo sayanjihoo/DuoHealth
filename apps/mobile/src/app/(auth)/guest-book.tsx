@@ -11,7 +11,7 @@ import { Chip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { TextSizeButton } from "@/components/TextSizeSwitch";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { Wordmark } from "@/components/BrandMark";
 import { clinicAccent, colors, radius, shadow, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
 import { awaitingData } from "@/lib/queryState";
@@ -32,10 +32,7 @@ export default function GuestBook() {
       <View style={styles.hero}>
         <View style={styles.brandRow}>
           <View style={styles.brand}>
-            <View style={styles.logo}>
-              <Ionicons name="medkit" size={18} color={colors.onPrimary} />
-            </View>
-            <AppText variant="title3">{t("welcome.title")}</AppText>
+            <Wordmark size={30} />
           </View>
           <View style={styles.settings}>
             <View style={styles.language}>
@@ -142,14 +139,6 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   brand: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  logo: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   title: { marginTop: space.xs },
   settings: { flexDirection: "row", gap: space.sm, alignItems: "center", minWidth: 260, flexGrow: 1, maxWidth: 380 },
   language: { flex: 1 },

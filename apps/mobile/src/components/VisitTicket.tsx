@@ -12,7 +12,7 @@ export const ticketColors = {
   surface: colors.surface,
   edge: colors.line,
   accent: colors.primary,
-  lime: "#D9FA62",
+  lime: colors.lime,
 } as const;
 
 export function TicketButton({
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 14,
     borderTopWidth: 1,
     borderStyle: "dashed",
-    borderColor: "#B9C6CE",
+    borderColor: colors.lineStrong,
   },
   notch: {
     position: "absolute",

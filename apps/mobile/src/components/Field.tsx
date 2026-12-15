@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { useTranslation } from "react-i18next";
 import { scaleTextStyle, useTextScale } from "@/state/textSize";
 import { colors, fonts, radius, space, touch } from "@/theme/tokens";
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.lineStrong,
     paddingHorizontal: space.md,
   },
   prefix: { marginRight: space.sm },
@@ -154,6 +154,8 @@ const styles = StyleSheet.create({
     fontSize: 19,
     color: colors.ink,
     paddingVertical: space.sm,
+    // the box draws the focus ring; the browser's own outline doubled it on web
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
   },
   toggle: {
     minHeight: touch,

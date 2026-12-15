@@ -21,7 +21,7 @@ import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { isApiError } from "@/lib/api";
 import { formatDay } from "@/lib/format";
-import { space } from "@/theme/tokens";
+import { colors, space } from "@/theme/tokens";
 import { tr } from "@/i18n/tr";
 import { awaitingData } from "@/lib/queryState";
 
@@ -323,7 +323,7 @@ export default function ProtocolScreen() {
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: "center", padding: space.lg, backgroundColor: "#0008" },
+  overlay: { flex: 1, justifyContent: "center", padding: space.lg, backgroundColor: colors.scrim },
   list: { gap: space.md },
   head: { gap: space.xs },
   actions: { gap: space.sm },
