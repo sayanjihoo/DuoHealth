@@ -1,5 +1,7 @@
 import { useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, View } from "react-native";
+import { colors, radius, space } from "@/theme/tokens";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { useFiles, useVisits } from "@/api/patient";
 import { FileList } from "@/components/FileList";
@@ -10,7 +12,7 @@ import { Notice } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
 import { ticketColors, ticketType } from "@/components/VisitTicket";
 import { Segmented } from "@/components/Segmented";
-import { EmptyState, ErrorState, LoadingState } from "@/components/States";
+import { EmptyState, ErrorState, LoadingState, UnavailableState } from "@/components/States";
 import { formatDay } from "@/lib/format";
 import { isApiError } from "@/lib/api";
 import { useActiveClinic } from "@/state/useActiveClinic";
@@ -55,10 +57,10 @@ export default function Records() {
           if (section === "docs") router.setParams({ section: undefined });
         }}
         options={[
-          { value: "visits", label: tr("Приёмы") },
-          { value: "labs", label: tr("Анализы") },
-          { value: "docs", label: tr("Документы") },
-          { value: "media", label: tr("Снимки") },
+          { value: "visits", label: tr("Приёмы"), icon: "medkit-outline" },
+          { value: "labs", label: tr("Анализы"), icon: "flask-outline" },
+          { value: "docs", label: tr("Документы"), icon: "document-text-outline" },
+          { value: "media", label: tr("Снимки"), icon: "images-outline" },
         ]}
       />
 
@@ -107,6 +109,12 @@ export default function Records() {
                     {v.place.branchName}
                   </AppText>
                 </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.inkMuted}
+                  style={styles.chevron}
+                />
               </Pressable>
             ))}
           </View>
@@ -123,10 +131,37 @@ export default function Records() {
           {awaitingData(files) ? <LoadingState /> : null}
           {files.error ? (
             isApiError(files.error) && files.error.code === "CAPABILITY_UNAVAILABLE" ? (
-              <Notice
-                icon="construct-outline"
-                title={tr("Требует метода API MyDoc")}
-                body={files.error.message}
+              <UnavailableState
+                icon={
+                  tab === "labs"
+                    ? "flask-outline"
+                    : tab === "docs"
+                      ? "document-text-outline"
+                      : "images-outline"
+                }
+                title={
+                  tab === "labs"
+                    ? tr("Анализы пока недоступны")
+                    : tab === "docs"
+                      ? tr("Документы пока недоступны")
+                      : tr("Снимки пока недоступны")
+                }
+                body={tr(
+                  "В API MyDoc сейчас нет метода для этого раздела. Мы не показываем здесь примеры вместо ваших настоящих данных.",
+                )}
+                expected={
+                  tab === "labs"
+                    ? tr(
+                        "Результаты лабораторных исследований из карточки клиники: дата, показатели и нормы.",
+                      )
+                    : tab === "docs"
+                      ? tr("Заключения, направления и справки из вашей карточки в клинике.")
+                      : tr("Снимки УЗИ, рентгена и МРТ вместе с описанием врача.")
+                }
+                action={{
+                  title: tr("Открыть приёмы и заключения"),
+                  onPress: () => setSelectedTab("visits"),
+                }}
               />
             ) : (
               <ErrorState error={files.error} onRetry={() => void files.refetch()} />
@@ -173,21 +208,25 @@ export default function Records() {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 6 },
+  list: { gap: space.sm },
   stub: {
     flexDirection: "row",
+    alignItems: "center",
     minHeight: 76,
-    backgroundColor: ticketColors.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: ticketColors.edge,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    overflow: "hidden",
   },
   stubDate: {
+    alignSelf: "stretch",
     width: "29%",
-    borderRightWidth: 1,
-    borderStyle: "dashed",
-    borderColor: ticketColors.edge,
+    maxWidth: 200,
+    backgroundColor: colors.primarySoft,
     justifyContent: "center",
-    padding: 10,
+    padding: space.md,
   },
-  stubBody: { flex: 1, padding: 12, gap: 3, justifyContent: "center" },
+  stubBody: { flex: 1, padding: space.md, gap: 3, justifyContent: "center" },
+  chevron: { marginRight: space.md },
 });

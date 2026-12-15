@@ -81,3 +81,92 @@ const styles = StyleSheet.create({
   centerText: { textAlign: "center" },
   block: { borderRadius: radius.lg, padding: space.lg, gap: space.md },
 });
+
+/**
+ * A section the MyDoc API has no method for (AGENTS.md §7): says so plainly, says what will
+ * appear once the method exists, and offers a way back. Never shows sample content.
+ */
+export function UnavailableState({
+  icon,
+  title,
+  body,
+  expected,
+  action,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  title: string;
+  body: string;
+  expected: string;
+  action?: { title: string; onPress: () => void };
+}) {
+  return (
+    <View style={unavailable.card}>
+      <View style={unavailable.head}>
+        <View style={unavailable.glyph}>
+          <Ionicons name={icon} size={28} color={colors.primary} />
+        </View>
+        <View style={unavailable.badge}>
+          <Ionicons name="lock-closed-outline" size={14} color={colors.warning} />
+          <AppText variant="caption" style={unavailable.badgeText}>
+            {tr("Нет метода в API MyDoc")}
+          </AppText>
+        </View>
+      </View>
+      <View style={{ gap: space.xs }}>
+        <AppText variant="title2">{title}</AppText>
+        <AppText variant="body" tone="muted">
+          {body}
+        </AppText>
+      </View>
+      <View style={unavailable.expected}>
+        <AppText variant="label" tone="muted">
+          {tr("Что появится, когда MyDoc добавит метод")}
+        </AppText>
+        <AppText variant="body">{expected}</AppText>
+      </View>
+      {action ? <Button variant="secondary" title={action.title} onPress={action.onPress} /> : null}
+    </View>
+  );
+}
+
+const unavailable = StyleSheet.create({
+  card: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    gap: space.lg,
+  },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.md,
+  },
+  glyph: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs + 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.warningSoft,
+    flexShrink: 1,
+  },
+  badgeText: { color: colors.warning, fontWeight: "600" },
+  expected: {
+    gap: space.xs,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.sunken,
+  },
+});

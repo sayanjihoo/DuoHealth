@@ -1,5 +1,6 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, View } from "react-native";
-import { colors, radius, space, touch } from "@/theme/tokens";
+import { colors, radius, shadow, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 
 export function Segmented<T extends string>({
@@ -8,7 +9,7 @@ export function Segmented<T extends string>({
   onChange,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: React.ComponentProps<typeof Ionicons>["name"] }[];
   onChange: (value: T) => void;
 }) {
   return (
@@ -21,9 +22,21 @@ export function Segmented<T extends string>({
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            style={[styles.item, selected && styles.selected]}
+            style={({ hovered }) => [
+              styles.item,
+              o.icon && styles.withIcon,
+              hovered && !selected && styles.hover,
+              selected && styles.selected,
+            ]}
           >
-            <AppText variant="label" tone={selected ? "ink" : "muted"} style={styles.label}>
+            {o.icon ? (
+              <Ionicons
+                name={o.icon}
+                size={20}
+                color={selected ? colors.primary : colors.inkMuted}
+              />
+            ) : null}
+            <AppText variant="label" tone={selected ? "primary" : "muted"} style={styles.label}>
               {o.label}
             </AppText>
           </Pressable>
@@ -51,5 +64,7 @@ const styles = StyleSheet.create({
   },
   // a long option wraps to two centred lines at large text instead of being cut
   label: { textAlign: "center" },
-  selected: { backgroundColor: colors.surface },
+  withIcon: { minHeight: 60, gap: 2 },
+  hover: { backgroundColor: colors.paper },
+  selected: { backgroundColor: colors.surface, ...shadow.card },
 });

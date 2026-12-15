@@ -70,6 +70,20 @@ describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => 
     expect(Object.keys(caps.clinics)).toEqual(["md"]);
   });
 
+  it("answers CAPABILITY_UNAVAILABLE for documents, labs and images of a live clinic — no samples", async () => {
+    h = await createHarness({ config: LIVE });
+    const auth = (await login("patient", "77000000001", "clinic-issued-1")).json() as AuthResponse;
+    const files = await h.get("/v1/patient/clinics/md/files", auth.tokens.accessToken);
+    expect(files.statusCode).toBe(501);
+    expect((files.json() as { error: { code: string } }).error.code).toBe("CAPABILITY_UNAVAILABLE");
+
+    const meta = await h.app.inject({ method: "GET", url: "/v1/meta/capabilities" });
+    const md = (meta.json() as { clinics: Record<string, Record<string, string>> }).clinics.md!;
+    for (const key of ["documents", "labResults", "media", "protocols"])
+      expect(md[key]).toBe("unavailable");
+    expect(md.records).toBe("live");
+  });
+
   it("refuses a wrong password, an unknown phone and the wrong role alike", async () => {
     h = await createHarness({ config: LIVE });
     for (const [kind, phone, password] of [
