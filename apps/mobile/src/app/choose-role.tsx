@@ -23,7 +23,7 @@ export default function ChooseRole() {
   };
 
   return (
-    <Screen>
+    <Screen narrow>
       <AppText variant="title1" accessibilityRole="header">
         {t("role.title")}
       </AppText>

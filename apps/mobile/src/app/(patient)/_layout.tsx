@@ -8,7 +8,7 @@ export default function PatientStack() {
   return (
     <Stack
       screenOptions={{
-        ...webHeaderBack,
+        ...webHeaderBack("/home"),
         headerShown: true,
         headerBackTitle: tr("Назад"),
         headerTintColor: colors.primary,

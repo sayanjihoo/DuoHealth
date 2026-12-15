@@ -4,16 +4,16 @@
  * Everything else stays quiet: cool clinical paper, slate ink, one steel-blue action colour.
  */
 export const colors = {
-  paper: "#F2F5F6",
+  paper: "#F3F6F8",
   surface: "#FFFFFF",
-  ink: "#13242C",
-  inkMuted: "#56676F",
+  ink: "#102230",
+  inkMuted: "#526471",
   /** Placeholders, disabled rows, chevrons — still 4.5:1 on white. */
-  inkFaint: "#687880",
-  line: "#D9E3E7",
-  primary: "#1D6A86",
-  primaryPressed: "#16566D",
-  primarySoft: "#E3EFF3",
+  inkFaint: "#647683",
+  line: "#E0E7EC",
+  primary: "#0F6E8C",
+  primaryPressed: "#0B5870",
+  primarySoft: "#E4F2F6",
   onPrimary: "#FFFFFF",
   danger: "#B3261E",
   dangerSoft: "#FBE9E7",
@@ -41,7 +41,10 @@ export function clinicAccent(clinicId: string, order: readonly string[]): string
 
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 
-export const radius = { sm: 8, md: 12, lg: 18, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
+
+/** Wide screens (desktop browser, tablet): the app sits in a centred frame, text in a readable column. */
+export const layout = { wide: 900, frame: 900, content: 840 } as const;
 
 export const fonts = {
   regular: "GolosText_400Regular",
@@ -70,3 +73,21 @@ export const type = {
 
 /** Minimum touch target (pt) — above the 44 pt platform minimum. */
 export const touch = 48;
+
+/** Soft card elevation that looks the same on iOS, Android and the web. */
+export const shadow = {
+  card: {
+    shadowColor: "#0B2230",
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  raised: {
+    shadowColor: "#0B2230",
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+} as const;

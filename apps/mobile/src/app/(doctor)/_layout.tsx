@@ -8,7 +8,7 @@ export default function DoctorStack() {
   return (
     <Stack
       screenOptions={{
-        ...webHeaderBack,
+        ...webHeaderBack("/schedule"),
         headerShown: true,
         headerBackTitle: tr("Назад"),
         headerTintColor: colors.primary,

@@ -1,14 +1,17 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppText } from "./AppText";
-import { fonts } from "@/theme/tokens";
+import { colors, fonts, radius, shadow } from "@/theme/tokens";
 
+/** The ticket shares the app palette, so home and the other screens read as one product. */
 export const ticketColors = {
-  ink: "#27182D",
-  muted: "#695E69",
-  paper: "#F4EFE8",
-  surface: "#FFFFFF",
-  edge: "#DFD7DC",
+  ink: colors.ink,
+  muted: colors.inkMuted,
+  paper: colors.paper,
+  surface: colors.surface,
+  edge: colors.line,
+  accent: colors.primary,
   lime: "#D9FA62",
 } as const;
 
@@ -17,15 +20,19 @@ export function TicketButton({
   onPress,
   secondary,
   quiet,
+  icon,
 }: {
   label: string;
   onPress: () => void;
   secondary?: boolean;
   quiet?: boolean;
+  icon?: ComponentProps<typeof Ionicons>["name"];
 }) {
+  const tint = secondary || quiet ? colors.primary : colors.onPrimary;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -34,7 +41,8 @@ export function TicketButton({
         pressed && styles.pressed,
       ]}
     >
-      <AppText variant="bodyStrong" style={secondary || quiet ? styles.ink : styles.onInk}>
+      {icon ? <Ionicons name={icon} size={quiet ? 18 : 20} color={tint} /> : null}
+      <AppText variant={quiet ? "label" : "bodyStrong"} style={[styles.label, { color: tint }]}>
         {label}
       </AppText>
     </Pressable>
@@ -82,7 +90,8 @@ const styles = StyleSheet.create({
     backgroundColor: ticketColors.surface,
     borderColor: ticketColors.edge,
     borderWidth: 1,
-    overflow: "hidden",
+    borderRadius: radius.lg,
+    ...shadow.card,
   },
   main: { padding: 20, paddingBottom: 15, gap: 9 },
   stub: { padding: 20, paddingTop: 14, gap: 6 },
@@ -91,7 +100,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 14,
     borderTopWidth: 1,
     borderStyle: "dashed",
-    borderColor: "#AEA2AE",
+    borderColor: "#B9C6CE",
   },
   notch: {
     position: "absolute",
@@ -103,29 +112,33 @@ const styles = StyleSheet.create({
   left: { left: -11 },
   right: { right: -11 },
   button: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
     minWidth: 44,
     minHeight: 54,
     paddingVertical: 10,
-    paddingHorizontal: 18,
-    backgroundColor: ticketColors.ink,
+    paddingHorizontal: 20,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
     borderWidth: 1,
-    borderColor: ticketColors.ink,
+    borderColor: colors.primary,
   },
   secondary: {
-    minHeight: 44,
-    backgroundColor: "transparent",
-    borderColor: ticketColors.edge,
+    minHeight: 46,
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
   },
   quiet: {
     minHeight: 44,
-    backgroundColor: "transparent",
+    backgroundColor: colors.primarySoft,
     borderColor: "transparent",
-    paddingHorizontal: 4,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 6,
+    borderRadius: radius.pill,
   },
-  pressed: { opacity: 0.76 },
-  ink: { color: ticketColors.ink, textAlign: "center" },
-  onInk: { color: ticketColors.surface, textAlign: "center" },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  label: { textAlign: "center" },
 });

@@ -67,6 +67,7 @@ export default function Book() {
       loginPhoneMasked={phoneMasked}
       canLinkCard={!(me.data?.demo && clinic.source === "mydoc")}
       onMine={() => router.dismissTo("/appointments")}
+      inlineBack={false}
     />
   );
 }

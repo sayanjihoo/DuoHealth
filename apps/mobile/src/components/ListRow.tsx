@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { colors, space, touch } from "@/theme/tokens";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { colors, radius, shadow, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 
 export function ListRow({
@@ -33,6 +34,9 @@ export function ListRow({
           </AppText>
         ) : null}
       </View>
+      {onPress && !disabled ? (
+        <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
+      ) : null}
     </Pressable>
   );
 }
@@ -44,10 +48,10 @@ export function ListGroup({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   group: {
     backgroundColor: colors.surface,
-    borderRadius: 14,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.line,
-    overflow: "hidden",
+    ...shadow.card,
   },
   row: {
     minHeight: touch + 8,
@@ -55,7 +59,9 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
   },
-  text: { gap: space.xxs },
+  text: { flex: 1, gap: space.xxs },
 });

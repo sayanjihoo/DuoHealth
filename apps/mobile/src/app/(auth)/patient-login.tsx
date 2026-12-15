@@ -41,7 +41,7 @@ export default function PatientLogin() {
   const submit = () => void handleSubmit((values) => login.mutate(values))();
 
   return (
-    <Screen topInset={false}>
+    <Screen topInset={false} narrow>
       <AppText variant="title1" accessibilityRole="header">
         {t("login.patientTitle")}
       </AppText>

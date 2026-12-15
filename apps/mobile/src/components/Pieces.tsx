@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { StatusTone } from "@/lib/format";
-import { colors, radius, space, touch } from "@/theme/tokens";
+import { colors, radius, shadow, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 
 const TONES: Record<StatusTone, { bg: string; fg: string }> = {
@@ -43,6 +43,11 @@ export function Card({
     <>
       {accent ? <View style={[styles.stripe, { backgroundColor: accent }]} /> : null}
       <View style={styles.cardBody}>{children}</View>
+      {onPress ? (
+        <View style={styles.cardChevron}>
+          <Ionicons name="chevron-forward" size={20} color={colors.inkFaint} />
+        </View>
+      ) : null}
     </>
   );
   if (!onPress) return <View style={[styles.card, style]}>{body}</View>;
@@ -197,22 +202,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm + 2,
     paddingVertical: space.xxs + 1,
   },
+  // No overflow:hidden: it would clip the shadow on iOS; the stripe rounds its own corners.
   card: {
     flexDirection: "row",
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.line,
-    overflow: "hidden",
+    ...shadow.card,
   },
-  stripe: { width: 6 },
+  stripe: { width: 6, borderTopLeftRadius: radius.lg, borderBottomLeftRadius: radius.lg },
   cardBody: { flex: 1, padding: space.lg, gap: space.sm },
+  cardChevron: { justifyContent: "center", paddingRight: space.md },
   chip: {
     minHeight: touch,
     minWidth: 76,
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,

@@ -7,7 +7,7 @@ export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
-        ...webHeaderBack,
+        ...webHeaderBack("/guest-book"),
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.paper },
         headerTintColor: colors.primary,

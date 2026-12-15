@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Vibration,
   View,
+  type ViewStyle,
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useInbox } from "@/api/inbox";
@@ -25,6 +26,7 @@ import { ClinicRibbon } from "@/components/ClinicRibbon";
 import { Field } from "@/components/Field";
 import { visitResultsHref } from "@/components/InboxView";
 import { Notice } from "@/components/Pieces";
+import { QuickTile, QuickTiles } from "@/components/QuickTile";
 import { Screen } from "@/components/Screen";
 import { ErrorState, LoadingState } from "@/components/States";
 import { TicketButton, VisitTicket, ticketColors, ticketType } from "@/components/VisitTicket";
@@ -108,6 +110,7 @@ export default function PatientHome() {
     setDemo({ key, step });
   };
   const status = results ? tr("Заключение опубликовано") : tr("После приёма");
+  const unread = inbox.data?.items.filter((item) => !item.read).length ?? 0;
 
   return (
     <Screen
@@ -126,7 +129,11 @@ export default function PatientHome() {
       footer={
         demoStep ? null : (
           <View style={styles.footer}>
-            <TicketButton label={tr("Новый талон")} onPress={() => router.push("/book")} />
+            <TicketButton
+              icon="add-circle-outline"
+              label={tr("Новый талон")}
+              onPress={() => router.push("/book")}
+            />
           </View>
         )
       }
@@ -136,7 +143,12 @@ export default function PatientHome() {
           {tr("Живой талон")}
         </AppText>
         {!demoStep ? (
-          <TicketButton label={tr("Ещё")} quiet onPress={() => router.navigate("/more")} />
+          <TicketButton
+            icon="ellipsis-horizontal"
+            label={tr("Ещё")}
+            quiet
+            onPress={() => router.navigate("/more")}
+          />
         ) : null}
       </View>
       {awaitingData(upcoming) || awaitingData(query) || (!results && awaitingData(visits)) ? (
@@ -165,7 +177,7 @@ export default function PatientHome() {
           onPress={() => router.push("/notifications")}
         />
       ) : null}
-      <View {...swipe.panHandlers} style={styles.swipe}>
+      <View {...swipe.panHandlers} style={swipeStyle}>
         {next ? (
           <ActiveTicket
             key={key ?? undefined}
@@ -238,30 +250,29 @@ export default function PatientHome() {
         />
       ) : null}
       {!demoStep ? (
-        <View style={styles.navigation}>
-          <TicketButton
+        <QuickTiles>
+          <QuickTile
+            icon="document-text-outline"
             label={t("patient.tabs.records")}
-            quiet
             onPress={() => router.navigate("/records")}
           />
-          <TicketButton
+          <QuickTile
+            icon="calendar-outline"
             label={tr("Мои записи")}
-            quiet
             onPress={() => router.navigate("/appointments")}
           />
-          <TicketButton
+          <QuickTile
+            icon="notifications-outline"
             label={tr("Уведомления")}
-            quiet
+            badge={unread}
             onPress={() => router.push("/notifications")}
           />
-        </View>
-      ) : null}
-      {next && !demoStep ? (
-        <TicketButton
-          label={tr("Подобрать время")}
-          quiet
-          onPress={() => router.push("/booking-assistant")}
-        />
+          <QuickTile
+            icon="sparkles-outline"
+            label={tr("Подобрать время")}
+            onPress={() => router.push("/booking-assistant")}
+          />
+        </QuickTiles>
       ) : null}
     </Screen>
   );
@@ -510,6 +521,9 @@ function ActiveTicket({
   );
 }
 
+/** Web only: vertical scrolling stays with the browser, the sideways swipe goes to the ticket. */
+const swipeStyle = { touchAction: "pan-y" } as unknown as ViewStyle;
+
 const styles = StyleSheet.create({
   head: {
     flexDirection: "row",
@@ -519,10 +533,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dateRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 6 },
-  links: { flexDirection: "row", flexWrap: "wrap", columnGap: 10 },
-  navigation: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+  links: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   note: { minHeight: 116, textAlignVertical: "top" },
   guide: { borderLeftWidth: 2, borderColor: ticketColors.lime, paddingLeft: 10 },
-  swipe: { touchAction: "pan-y" },
   footer: { paddingHorizontal: 16, paddingVertical: 8 },
 });

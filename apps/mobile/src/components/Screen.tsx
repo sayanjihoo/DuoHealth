@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, space } from "@/theme/tokens";
+import { colors, layout, space } from "@/theme/tokens";
 import { OfflineBanner } from "./OfflineBanner";
 
 interface ScreenProps {
@@ -27,6 +27,8 @@ interface ScreenProps {
   onRefresh?: () => void;
   /** Respect the top inset (screens without a navigation header). */
   topInset?: boolean;
+  /** Short forms (sign-in, consent): a narrow column reads better on a wide screen. */
+  narrow?: boolean;
 }
 
 export function Screen({
@@ -41,9 +43,10 @@ export function Screen({
   refreshing,
   onRefresh,
   topInset = true,
+  narrow = false,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
-  const content = <View style={styles.content}>{children}</View>;
+  const content = <View style={[styles.content, narrow && styles.narrow]}>{children}</View>;
   return (
     <View
       style={[styles.root, { backgroundColor, paddingTop: topInset && !header ? insets.top : 0 }]}
@@ -52,7 +55,9 @@ export function Screen({
       <OfflineBanner />
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        // Android draws edge to edge (SDK 54+), so the window no longer shrinks for the keyboard:
+        // both phones need the padding, otherwise the keyboard covers fields and the footer.
+        behavior={Platform.OS === "web" ? undefined : "padding"}
       >
         {scroll ? (
           <ScrollView
@@ -77,7 +82,11 @@ export function Screen({
         ) : (
           content
         )}
-        {footer ? <View style={{ paddingBottom: insets.bottom }}>{footer}</View> : null}
+        {footer ? (
+          <View style={{ paddingBottom: insets.bottom }}>
+            <View style={styles.column}>{footer}</View>
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </View>
   );
@@ -86,5 +95,15 @@ export function Screen({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
-  content: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
+  // A readable column on tablets and desktop; phones are narrower than it anyway.
+  content: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    gap: space.lg,
+    width: "100%",
+    maxWidth: layout.content,
+    alignSelf: "center",
+  },
+  narrow: { maxWidth: 520 },
+  column: { width: "100%", maxWidth: layout.content, alignSelf: "center" },
 });

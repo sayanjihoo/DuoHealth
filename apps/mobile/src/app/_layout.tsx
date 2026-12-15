@@ -15,6 +15,7 @@ import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { authApi } from "@/api/queries";
+import { AppFrame } from "@/components/AppFrame";
 import { PushBridge } from "@/components/PushBridge";
 import { SessionExpiredModal } from "@/components/SessionExpiredModal";
 import { restoreLanguage } from "@/i18n/language";
@@ -111,6 +112,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
+        <AppFrame>
         <Fragment key={i18n.language}>
           <Stack
             screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
@@ -131,6 +133,7 @@ export default function RootLayout() {
             </Stack.Protected>
           </Stack>
         </Fragment>
+        </AppFrame>
         <SessionExpiredModal />
         {isRunningInExpoGo() ? null : <PushBridge />}
       </QueryClientProvider>

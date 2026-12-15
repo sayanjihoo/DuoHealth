@@ -70,7 +70,7 @@ export default function DoctorLogin() {
       : undefined;
 
   return (
-    <Screen topInset={false}>
+    <Screen topInset={false} narrow>
       <AppText variant="title1" accessibilityRole="header">
         {t("login.doctorTitle")}
       </AppText>

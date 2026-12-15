@@ -1,6 +1,7 @@
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Keyboard, Linking, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { usePreventRemove } from "expo-router";
 import type {
   Appointment,
   BookingDoctor,
@@ -28,7 +29,7 @@ import {
   formatMoney,
   formatPriceRange,
 } from "@/lib/format";
-import { colors, space, touch } from "@/theme/tokens";
+import { colors, radius, space, touch } from "@/theme/tokens";
 import { AppText } from "./AppText";
 import { Screen } from "./Screen";
 import { Button } from "./Button";
@@ -94,6 +95,11 @@ type BookingWizardProps = {
   intro?: ReactNode;
   after?: ReactNode;
   topInset?: boolean;
+  /**
+   * Own «Назад» above the step title. Off where the screen has a navigation header: its back
+   * arrow already steps back through the wizard.
+   */
+  inlineBack?: boolean;
 };
 
 export function BookingWizard(props: BookingWizardProps) {
@@ -126,6 +132,7 @@ function BookingFlow({
   intro,
   after,
   topInset = true,
+  inlineBack = true,
 }: BookingWizardProps) {
   const scope = useContext(BookingScope);
   const initialBranch =
@@ -169,10 +176,14 @@ function BookingFlow({
   const stepIndex = ORDER.indexOf(step) + (clinic.branches.length <= 1 ? 0 : 1);
   const stepCount = clinic.branches.length <= 1 ? ORDER.length - 1 : ORDER.length;
   const canGoBack = step !== "done" && step !== (clinic.branches.length > 1 ? "branch" : "service");
+  // Header arrow, browser «Back», Android back button and the iOS swipe go one step back
+  // inside the wizard instead of leaving it; from the first step they leave as usual.
+  usePreventRemove(canGoBack, () => back());
 
   return (
     <Screen header={header} topInset={topInset} scrollKey={step}>
-      {intro}
+      {/* The intro (sign-in, clinic choice) belongs to the start: deeper steps open at their title. */}
+      {canGoBack ? null : intro}
       {refreshClinics && step !== "done" ? (
         <Notice
           tone="warning"
@@ -183,7 +194,7 @@ function BookingFlow({
       ) : null}
       {step !== "done" ? (
         <View style={styles.head}>
-          {canGoBack ? (
+          {canGoBack && inlineBack ? (
             <Pressable
               onPress={back}
               accessibilityRole="button"
@@ -197,6 +208,7 @@ function BookingFlow({
               </AppText>
             </Pressable>
           ) : null}
+          <StepProgress index={stepIndex} count={stepCount} accent={accent} />
           <AppText variant="caption" tone="muted">
             {tr("Шаг {{stepIndex}} из {{stepCount}}", { stepIndex, stepCount })}
           </AppText>
@@ -1024,8 +1036,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.xs,
     alignSelf: "flex-start",
-    minHeight: 36,
+    minHeight: 40,
+    paddingHorizontal: space.md,
+    marginLeft: -space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
   },
+  progress: { flexDirection: "row", gap: space.xs, marginTop: space.xs },
+  progressStep: { flex: 1, height: 4, borderRadius: radius.pill },
   list: { gap: space.md },
   clearSearch: {
     minWidth: touch,
@@ -1059,3 +1077,25 @@ const styles = StyleSheet.create({
   center: { textAlign: "center" },
   doneIcon: { alignItems: "center", paddingTop: space.lg },
 });
+
+/** Where the person is in the wizard, at a glance: one segment per step. */
+function StepProgress({
+  index,
+  count,
+  accent = colors.primary,
+}: {
+  index: number;
+  count: number;
+  accent?: string | undefined;
+}) {
+  return (
+    <View style={styles.progress} accessible={false} importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: count }, (_, i) => (
+        <View
+          key={i}
+          style={[styles.progressStep, { backgroundColor: i < index ? accent : colors.line }]}
+        />
+      ))}
+    </View>
+  );
+}

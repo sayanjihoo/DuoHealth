@@ -14,7 +14,7 @@ export default function Consent() {
   const acceptAndGo = () => accept.mutate(undefined, { onSuccess: () => router.replace("/") });
   const signOut = useSignOut();
   return (
-    <Screen>
+    <Screen narrow>
       <AppText variant="title2" accessibilityRole="header">
         {t("consent.title")}
       </AppText>
