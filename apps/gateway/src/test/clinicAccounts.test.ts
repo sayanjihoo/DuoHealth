@@ -102,6 +102,53 @@ describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => 
     expect(foreign.statusCode).toBeGreaterThanOrEqual(400);
   });
 
+  it("keeps a DuoHealth protocol draft for a live clinic, labelled, never as final", async () => {
+    h = await createHarness({ config: LIVE });
+    const auth = (await login("doctor", "+7 999 000 00 61", "clinic-issued-2")).json() as AuthResponse;
+    const t = auth.tokens.accessToken;
+    // Any visit of this doctor in the next weeks.
+    let visitId: number | undefined;
+    for (let d = -7; d < 21 && visitId === undefined; d++) {
+      const day = new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+      const res = await h.get(`/v1/doctor/clinics/md/schedule?date=${day}`, t);
+      const items = (res.json() as { items?: { id: number; status: string }[] }).items ?? [];
+      visitId = items.find((i) => i.status !== "cancelled")?.id;
+    }
+    expect(visitId).toBeDefined();
+    const visit = await h.get(`/v1/doctor/clinics/md/appointments/${visitId}`, t);
+    expect((visit.json() as { appointment: { actions: { protocol: string } } }).appointment.actions)
+      .toMatchObject({ protocol: "edit" });
+
+    const templates = await h.get("/v1/doctor/clinics/md/protocol-templates", t);
+    const list = templates.json() as { mode: string; templates: { id: number; name: string }[] };
+    expect(list.mode).toBe("draft");
+    expect(list.templates.every((x) => x.name.includes("шаблон DuoHealth"))).toBe(true);
+
+    const url = `/v1/doctor/clinics/md/appointments/${visitId}/protocol`;
+    const put = (status: "draft" | "final") =>
+      h!.app.inject({
+        method: "PUT",
+        url,
+        headers: { authorization: `Bearer ${t}`, "idempotency-key": `p-${status}-${visitId}` },
+        payload: { templateId: list.templates[0]!.id, status, values: { complaints: "Синтетика" } },
+      });
+    const draft = await put("draft");
+    expect(draft.statusCode).toBe(200);
+    expect(draft.json()).toMatchObject({ protocol: { status: "draft", mode: "draft" } });
+    expect((await h.get(url, t)).json()).toMatchObject({ protocol: { mode: "draft" } });
+
+    // «Итоговый» would mean «saved in MyDoc»: refused while MyDoc has no method.
+    const final = await put("final");
+    expect(final.statusCode).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(final.json())).toContain("CAPABILITY_UNAVAILABLE");
+
+    // The MIS capability stays honest: protocols are not available in MyDoc.
+    const caps = (await h.app.inject({ method: "GET", url: "/v1/meta/capabilities" })).json() as {
+      clinics: { md: { protocols: string } };
+    };
+    expect(caps.clinics.md.protocols).toBe("unavailable");
+  });
+
   it("finds the doctor by their MyDoc login (phone) when no USER_ID is configured", async () => {
     const byLogin = { ...LIVE } as Record<string, string>;
     delete byLogin.MYDOC_ACCOUNT_DOCTOR_USER_ID;
@@ -155,6 +202,51 @@ describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => 
     expect(JSON.stringify(res.json())).toContain("несколько карточек");
   });
 
+  it("finds the card by ИИН first (ТЗ 2.4) and never returns the ИИН to the app", async () => {
+    const queries: string[] = [];
+    h = await createHarness({
+      config: { ...LIVE, MYDOC_ACCOUNT_PATIENT_IIN: "000000000101" },
+      wrapFetch: (f) =>
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(String(input));
+          if (url.pathname.endsWith("/patients")) queries.push(url.search);
+          return f(input, init);
+        }) as typeof fetch,
+    });
+    const res = await login("patient", "77000000001", "clinic-issued-1");
+    expect(res.statusCode).toBe(200);
+    expect(queries[0]).toContain("iin=000000000101");
+    expect(JSON.stringify(res.json())).not.toContain("000000000101");
+    expect((res.json() as AuthResponse).me.displayName).toBe("Серикова Динара Ержановна");
+  });
+
+  it("refuses an ИИН card whose phone is not the login phone", async () => {
+    h = await createHarness({
+      // ИИН of another synthetic patient (Petrov): his card has another phone.
+      config: { ...LIVE, MYDOC_ACCOUNT_PATIENT_IIN: "000000000202" },
+    });
+    const res = await login("patient", "77000000001", "clinic-issued-1");
+    expect(res.statusCode).toBe(403);
+    expect(JSON.stringify(res.json())).not.toContain("000000000202");
+  });
+
+  it("picks the ИИН card when the phone also finds a relative's card", async () => {
+    h = await createHarness({
+      config: { ...LIVE, MYDOC_ACCOUNT_PATIENT_IIN: "000000000101" },
+      wrapFetch: (f) =>
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          const res = await f(input, init);
+          if (!new URL(String(input)).pathname.endsWith("/patients")) return res;
+          const body = (await res.json()) as { Data: { id: number; iin: string }[] };
+          // A relative's card with the same phone but another ИИН.
+          body.Data = body.Data.flatMap((p) => [p, { ...p, id: p.id + 90_000, iin: "999999999999" }]);
+          return Response.json(body);
+        }) as typeof fetch,
+    });
+    const res = await login("patient", "77000000001", "clinic-issued-1");
+    expect(res.statusCode).toBe(200);
+  });
+
   it("says MyDoc is unavailable instead of «wrong password» when MyDoc does not answer", async () => {
     h = await createHarness({
       config: LIVE,
@@ -195,6 +287,25 @@ describe("configuration of the live stand", () => {
       "doctor:79990000061",
       "patient:77000000001",
     ]);
+  });
+
+  it("keeps sessions in PostgreSQL on live-demo when a database is attached", () => {
+    const config = testConfig({
+      ...base,
+      STORAGE: "postgres",
+      DATABASE_URL: "postgres://user:pass@db.internal:5432/duohealth",
+    });
+    expect(config.storage).toBe("postgres");
+    expect(() => testConfig({ ...base, STORAGE: "postgres" })).toThrow(/DATABASE_URL/);
+  });
+
+  it("rejects an ИИН that is not 12 digits or set for a doctor, without echoing it", () => {
+    expect(() => testConfig({ ...base, MYDOC_ACCOUNT_PATIENT_IIN: "12345" })).toThrow(
+      /12 digits/,
+    );
+    expect(() => testConfig({ ...base, MYDOC_ACCOUNT_DOCTOR_IIN: "000000000101" })).toThrow(
+      /patients only/,
+    );
   });
 
   it("refuses synthetic clinics, guest writes or missing accounts on live-demo", () => {

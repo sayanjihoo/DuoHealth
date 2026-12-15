@@ -15,9 +15,12 @@ import { ClinicIdSchema, normalizePhone } from "@mydoc/shared";
  *                                   the one /users entry whose username is this phone
  *   MYDOC_ACCOUNT_<KEY>_BRANCH_IDS  doctor, optional: branches, default every branch of the clinic
  *   MYDOC_ACCOUNT_<KEY>_PATIENT_ID  patient, optional: card id when the phone finds several cards
+ *   MYDOC_ACCOUNT_<KEY>_IIN         patient, optional: the ИИН the clinic confirmed (ТЗ 2.4 — the
+ *                                   primary key). The card is then found by GET /patients?iin= and
+ *                                   must also carry this phone; never sent to the app or logs
  */
 const PATTERN =
-  /^MYDOC_ACCOUNT_([A-Z0-9_]+?)_(ROLE|CLINIC|PHONE|PASSWORD|USER_ID|BRANCH_IDS|PATIENT_ID)$/;
+  /^MYDOC_ACCOUNT_([A-Z0-9_]+?)_(ROLE|CLINIC|PHONE|PASSWORD|USER_ID|BRANCH_IDS|PATIENT_ID|IIN)$/;
 
 const positiveInt = z.coerce.number().int().positive();
 
@@ -38,9 +41,16 @@ const AccountSchema = z
     userId: positiveInt.optional(),
     branchIds: z.array(positiveInt).optional(),
     patientId: positiveInt.optional(),
+    iin: z
+      .string()
+      .regex(/^\d{12}$/, "IIN must be 12 digits")
+      .optional(),
   })
   .refine((a) => a.role !== "patient" || (a.userId === undefined && !a.branchIds), {
     message: "USER_ID and BRANCH_IDS are for doctors only",
+  })
+  .refine((a) => a.role === "patient" || a.iin === undefined, {
+    message: "IIN is for patients only",
   });
 
 export type ClinicAccount = z.infer<typeof AccountSchema>;
@@ -65,6 +75,7 @@ export function accountsFromEnv(source: NodeJS.ProcessEnv): ClinicAccount[] {
       userId: g.USER_ID,
       branchIds: g.BRANCH_IDS?.split(",").map((v) => v.trim()),
       patientId: g.PATIENT_ID,
+      iin: g.IIN?.replace(/\s/g, ""),
     });
     if (!parsed.success) {
       // Never echo values: one of them is a password.

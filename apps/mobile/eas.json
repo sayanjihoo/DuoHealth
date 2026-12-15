@@ -24,18 +24,29 @@
     },
     "live-demo": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
         "EXPO_PUBLIC_DEPLOYMENT_PROFILE": "live-demo",
         "EXPO_PUBLIC_INFINITY_PREVIEW": "1",
-        "EXPO_PUBLIC_API_URL": "https://set-the-live-stand-url.invalid"
+        "EXPO_PUBLIC_API_URL": "https://duohealth-production.up.railway.app"
       }
+    },
+    "live-demo-testflight": {
+      "extends": "live-demo",
+      "distribution": "store",
+      "autoIncrement": true
     },
     "staging": {
       "distribution": "internal",
       "environment": "preview",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_DEPLOYMENT_PROFILE": "staging" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_DEPLOYMENT_PROFILE": "staging"
+      }
     },
     "staging-testflight": {
       "extends": "staging",
@@ -46,7 +57,9 @@
       "autoIncrement": true,
       "distribution": "store",
       "environment": "production",
-      "android": { "buildType": "app-bundle" },
+      "android": {
+        "buildType": "app-bundle"
+      },
       "env": {
         "EXPO_PUBLIC_DEPLOYMENT_PROFILE": "production"
       }
@@ -54,6 +67,7 @@
   },
   "submit": {
     "jury-testflight": {},
+    "live-demo-testflight": {},
     "staging-testflight": {},
     "production": {}
   }

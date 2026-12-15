@@ -68,11 +68,23 @@ export class ClinicAccountsAuthProvider implements AuthProvider {
     return this.requestOtp().then(() => null);
   }
 
-  /** The card in the clinic: by its configured id, or the only card with this phone. */
+  /**
+   * The card in the clinic. ТЗ 2.4: ИИН is the primary key, so when the clinic confirmed the
+   * patient's ИИН the card is found by it (documented GET /patients?iin=); otherwise by the
+   * configured card id, or the only card with this phone. In every case the card must carry the
+   * login phone, and anything but exactly one card means no access: medical data is never shown
+   * for a guessed card.
+   */
   private async patientIdentity(account: PreparedAccount): Promise<AuthIdentity> {
     const client = await this.registry.client(account.clinicId);
     let candidates: MyDocPatient[] = [];
-    if (account.patientId !== undefined) {
+    if (account.iin !== undefined) {
+      const res = await client.patients(
+        { iin: account.iin, limit: 10 },
+        { maxPages: 1, priority: PRIORITY.interactive },
+      );
+      candidates = res.items.filter((p) => p.iin === account.iin);
+    } else if (account.patientId !== undefined) {
       const res = await client.patients(
         { id: account.patientId, limit: 5 },
         { maxPages: 1, priority: PRIORITY.interactive },
@@ -89,13 +101,18 @@ export class ClinicAccountsAuthProvider implements AuthProvider {
         if (candidates.length) break;
       }
     }
+    if (account.patientId !== undefined) {
+      candidates = candidates.filter((p) => p.id === account.patientId);
+    }
     const owned = candidates.filter((p) => normalizePhone(p.phone ?? "") === account.phone);
     if (owned.length !== 1) {
       throw new AppError(
         "FORBIDDEN",
         owned.length
           ? "По этому номеру в клинике несколько карточек. Обратитесь в регистратуру."
-          : "Карточка с этим номером в клинике не найдена. Обратитесь в регистратуру.",
+          : candidates.length
+            ? "Телефон в карточке клиники не совпадает с номером входа. Обратитесь в регистратуру."
+            : "Карточка с этим номером в клинике не найдена. Обратитесь в регистратуру.",
       );
     }
     const card = owned[0]!;

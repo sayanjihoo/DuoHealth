@@ -81,6 +81,15 @@ const EnvSchema = z.object({
   /** Only if "enhanced push security" is on for the EAS project. Secret: env only. */
   EXPO_ACCESS_TOKEN: z.string().optional(),
 
+  /**
+   * Live clinics: let doctors fill protocol drafts in DuoHealth while MyDoc has no protocol method.
+   * Drafts stay in gateway memory for 24 h, are never sent to MyDoc and never shown to patients.
+   */
+  PROTOCOL_DRAFTS: z
+    .enum(["true", "false", "1", "0"])
+    .default("true")
+    .transform((v) => v === "true" || v === "1"),
+
   STORAGE: z.enum(["memory", "postgres"]).default("memory"),
   DATABASE_URL: z.string().optional(),
   DATABASE_MIGRATE: z
@@ -138,6 +147,7 @@ export interface GatewayConfig {
   syncIntervalMs: number;
   push: { provider: Env["PUSH_PROVIDER"]; expoAccessToken: string | undefined };
   storage: Env["STORAGE"];
+  protocolDrafts: boolean;
   databaseUrl: string | undefined;
   databaseMigrate: boolean;
   backupReceiptPath: Env["BACKUP_RECEIPT_PATH"];
@@ -200,7 +210,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     throw new Error(`MYDOC_ACCOUNT_${strayAccount.key}_CLINIC names no MYDOC_CLINIC_<ID>_* clinic`);
   }
   // The final-stage stand: real MyDoc clinics and clinic-issued accounts, nothing synthetic, no
-  // writes without a signed-in patient. Memory storage: a restart drops sessions, never MyDoc data.
+  // writes without a signed-in patient. Storage holds only sessions, links and audit: memory (a
+  // restart signs everybody out) or PostgreSQL (sessions survive restarts and redeploys).
   if (
     profile === "live-demo" &&
     (env.AUTH_PROVIDER !== "mydoc" ||
@@ -210,12 +221,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
       env.CLINICS_FILE ||
       env.MYDOC_ALLOW_FIRST_BOOKING ||
       env.ASSISTANT_LAB_CHAT_ENABLED ||
-      env.STORAGE !== "memory" ||
       env.MYDOC_MIN_TIME_MS < 500)
   ) {
     throw new Error(
       "live-demo requires AUTH_PROVIDER=mydoc, MYDOC_CLINIC_* and MYDOC_ACCOUNT_* settings, " +
-        "memory storage, MYDOC_MIN_TIME_MS ≥ 500 and no demo seeds, guest writes or lab chat",
+        "MYDOC_MIN_TIME_MS ≥ 500 and no demo seeds, guest writes or lab chat",
     );
   }
   if (profile === "test-sandbox" && (env.SYNC_INTERVAL_MS !== 0 || env.STORAGE !== "memory")) {
@@ -303,6 +313,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): GatewayConf
     syncIntervalMs: env.SYNC_INTERVAL_MS,
     push: { provider: env.PUSH_PROVIDER, expoAccessToken: env.EXPO_ACCESS_TOKEN || undefined },
     storage: env.STORAGE,
+    protocolDrafts: env.PROTOCOL_DRAFTS,
     databaseUrl: env.DATABASE_URL,
     databaseMigrate: env.DATABASE_MIGRATE,
     backupReceiptPath: env.BACKUP_RECEIPT_PATH,

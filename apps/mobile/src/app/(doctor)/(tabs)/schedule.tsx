@@ -7,6 +7,7 @@ import { useSchedule } from "@/api/doctor";
 import { AppText } from "@/components/AppText";
 import { ClinicRibbon } from "@/components/ClinicRibbon";
 import { DayStrip } from "@/components/DayStrip";
+import { DoctorDaySummary } from "@/components/DoctorDaySummary";
 import { StatusChip } from "@/components/Pieces";
 import { Screen } from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
@@ -48,6 +49,7 @@ export default function Schedule() {
       </View>
 
       <DayStrip value={day} onChange={setDay} {...(accent ? { accent } : {})} />
+      {schedule.isSuccess && items.length ? <DoctorDaySummary day={day} items={items} /> : null}
       {clinicsQuery.error ? (
         <ErrorState error={clinicsQuery.error} onRetry={() => void clinicsQuery.refetch()} />
       ) : null}

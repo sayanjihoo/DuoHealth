@@ -57,6 +57,8 @@ export default function ProtocolScreen() {
   );
   const a = appointment.data?.appointment;
   const readOnly = a?.actions.protocol === "view";
+  // A live MyDoc clinic: MyDoc has no protocol method, so only a DuoHealth draft can be kept.
+  const draftOnly = templates.data?.mode === "draft" || existing?.mode === "draft";
 
   // An existing protocol opens with its template and values.
   useEffect(() => {
@@ -175,6 +177,16 @@ export default function ProtocolScreen() {
               <AppText variant="bodyStrong">{t.name}</AppText>
             </Card>
           ))}
+          {templates.data?.mode === "draft" ? (
+            <Notice
+              tone="warning"
+              icon="cloud-offline-outline"
+              title={tr("Черновик DuoHealth, не MyDoc")}
+              body={tr(
+                "В API MyDoc пока нет методов шаблонов и сохранения протокола. Шаблоны — DuoHealth. Протокол сохранится черновиком в DuoHealth на 24 часа, в MyDoc не попадёт, пациенту не виден.",
+              )}
+            />
+          ) : null}
           {templates.data?.mode === "demo" ? (
             <Notice
               title={tr("Шаблоны демо-МИС")}
@@ -256,7 +268,9 @@ export default function ProtocolScreen() {
               icon="checkmark-circle-outline"
               title={done.status === "final" ? tr("Протокол сохранён") : tr("Черновик сохранён")}
               body={
-                done.mode === "demo"
+                done.mode === "draft"
+                  ? tr("Черновик хранится в DuoHealth 24 часа. В MyDoc не отправлен, пациенту не виден.")
+                  : done.mode === "demo"
                   ? done.status === "final"
                     ? tr("Сохранён в демо-МИС. Пациент увидит заключение в своей медкарте.")
                     : tr(
@@ -269,16 +283,25 @@ export default function ProtocolScreen() {
 
           {!readOnly ? (
             <View style={styles.actions}>
-              <Button
-                title={tr("Сохранить итоговый протокол")}
-                loading={save.isPending && save.variables?.status === "final"}
-                disabled={save.isPending}
-                onPress={() => submit("final")}
-              />
+              {draftOnly ? (
+                <Notice
+                  tone="warning"
+                  icon="information-circle-outline"
+                  title={tr("Итоговый протокол — только в MyDoc")}
+                  body={tr("Станет доступен, когда в API MyDoc появится метод сохранения протокола.")}
+                />
+              ) : (
+                <Button
+                  title={tr("Сохранить итоговый протокол")}
+                  loading={save.isPending && save.variables?.status === "final"}
+                  disabled={save.isPending}
+                  onPress={() => submit("final")}
+                />
+              )}
               {existing?.status !== "final" && done?.status !== "final" ? (
                 <Button
-                  title={tr("Сохранить черновик")}
-                  variant="secondary"
+                  title={draftOnly ? tr("Сохранить черновик в DuoHealth") : tr("Сохранить черновик")}
+                  variant={draftOnly ? "primary" : "secondary"}
                   loading={save.isPending && save.variables?.status === "draft"}
                   disabled={save.isPending}
                   onPress={() => submit("draft")}

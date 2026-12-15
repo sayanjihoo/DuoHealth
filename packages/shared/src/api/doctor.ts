@@ -131,8 +131,11 @@ export type ProtocolTemplate = z.infer<typeof ProtocolTemplateSchema>;
 
 export const TemplatesResponseSchema = z.object({
   templates: z.array(z.object({ id: z.number().int(), name: z.string(), kind: z.string() })),
-  /** demo — templates of the demo MIS (no MyDoc method yet) */
-  mode: z.enum(["live", "demo"]),
+  /**
+   * demo — templates of the demo MIS; draft — DuoHealth templates for a live clinic: MyDoc has no
+   * template or protocol method yet, so protocols stay drafts in DuoHealth and never reach MyDoc.
+   */
+  mode: z.enum(["live", "demo", "draft"]),
 });
 export const TemplateResponseSchema = z.object({ template: ProtocolTemplateSchema });
 
@@ -151,7 +154,8 @@ export const ProtocolSchema = z.object({
   status: z.enum(["draft", "final"]),
   values: ProtocolValuesSchema,
   updatedAt: z.string(),
-  mode: z.enum(["live", "demo"]),
+  /** draft — kept in DuoHealth only (not sent to MyDoc: no API method yet), never shown to the patient */
+  mode: z.enum(["live", "demo", "draft"]),
 });
 export type Protocol = z.infer<typeof ProtocolSchema>;
 export const ProtocolResponseSchema = z.object({ protocol: ProtocolSchema.nullable() });

@@ -29,6 +29,7 @@ import type { AuthContext } from "../auth/sessions";
 import { audit, type GatewayDeps } from "../http/context";
 import { statusOf, timesOf } from "../patient/appointments";
 import { seeingDataToText } from "../patient/records";
+import { DRAFT_TEMPLATES, draftStoreFor } from "./protocolDrafts";
 import type { MembershipRecord } from "../storage/types";
 import { unixToMyDocDate, unixToMyDocTime } from "@mydoc/shared";
 
@@ -209,7 +210,11 @@ export async function appointmentDetails(
     actions: {
       setStatus: active && record.capabilities.visitStatus !== "unavailable" && item.day <= today,
       protocol:
-        record.capabilities.protocols === "unavailable" ? "unavailable" : active ? "edit" : "view",
+        record.capabilities.protocols === "unavailable" && !draftsOn(deps, record)
+          ? "unavailable"
+          : active
+            ? "edit"
+            : "view",
       documents:
         record.capabilities.documents === "unavailable" ? "unavailable" : active ? "edit" : "view",
     },
@@ -345,24 +350,39 @@ export async function patientHistory(
 
 // ---------- protocols (ТЗ 5.7–5.9) ----------
 
-async function proposedFor(deps: GatewayDeps, clinicId: string): Promise<ProposedMethods> {
+type ClinicRecordOf = Awaited<ReturnType<GatewayDeps["registry"]["get"]>>;
+
+/** A live MyDoc clinic without a protocol method: DuoHealth drafts (doctor/protocolDrafts.ts). */
+function draftsOn(deps: GatewayDeps, record: ClinicRecordOf): boolean {
+  return (
+    deps.config.protocolDrafts &&
+    record.source === "mydoc" &&
+    record.capabilities.protocols === "unavailable"
+  );
+}
+
+async function protocolBackend(
+  deps: GatewayDeps,
+  clinicId: string,
+): Promise<{ kind: "proposed"; proposed: ProposedMethods } | { kind: "draft" }> {
   const record = await deps.registry.get(clinicId);
+  if (draftsOn(deps, record)) return { kind: "draft" };
   if (record.source !== "mock" || record.capabilities.protocols === "unavailable") {
     throw new AppError(
       "CAPABILITY_UNAVAILABLE",
       "Шаблоны и сохранение протоколов требуют метода API MyDoc, которого пока нет.",
     );
   }
-  return new ProposedMethods(await deps.registry.client(clinicId));
+  return { kind: "proposed", proposed: new ProposedMethods(await deps.registry.client(clinicId)) };
 }
 
 export async function listTemplates(deps: GatewayDeps, m: MembershipRecord) {
   doctorId(m);
-  const proposed = await proposedFor(deps, m.clinicId);
-  const templates = await proposed.templates();
+  const backend = await protocolBackend(deps, m.clinicId);
+  const templates = backend.kind === "draft" ? DRAFT_TEMPLATES : await backend.proposed.templates();
   return {
     templates: templates.map((t) => ({ id: t.id, name: t.name, kind: t.kind })),
-    mode: "demo" as const,
+    mode: backend.kind === "draft" ? ("draft" as const) : ("demo" as const),
   };
 }
 
@@ -372,9 +392,14 @@ export async function getTemplate(
   id: number,
 ): Promise<ProtocolTemplate> {
   doctorId(m);
-  const proposed = await proposedFor(deps, m.clinicId);
+  const backend = await protocolBackend(deps, m.clinicId);
+  if (backend.kind === "draft") {
+    const template = DRAFT_TEMPLATES.find((t) => t.id === id);
+    if (!template) throw new AppError("NOT_FOUND", "Шаблон не найден.");
+    return template;
+  }
   try {
-    return await proposed.template(id);
+    return await backend.proposed.template(id);
   } catch (error) {
     if (isMyDocError(error) && error.httpStatus === 404)
       throw new AppError("NOT_FOUND", "Шаблон не найден.");
@@ -382,20 +407,23 @@ export async function getTemplate(
   }
 }
 
-function toProtocol(saved: {
-  journal_id: number;
-  template_id: number;
-  status: "draft" | "final";
-  values: Record<string, unknown>;
-  updated_at: number;
-}): Protocol {
+function toProtocol(
+  saved: {
+    journal_id: number;
+    template_id: number;
+    status: "draft" | "final";
+    values: Record<string, unknown>;
+    updated_at: number;
+  },
+  mode: "demo" | "draft" = "demo",
+): Protocol {
   return {
     appointmentId: saved.journal_id,
     templateId: saved.template_id,
     status: saved.status,
     values: saved.values as Protocol["values"],
     updatedAt: new Date(saved.updated_at * 1000).toISOString(),
-    mode: "demo",
+    mode,
   };
 }
 
@@ -405,8 +433,12 @@ export async function getProtocol(
   appointmentId: number,
 ): Promise<Protocol | null> {
   await loadOwnVisit(deps, m, appointmentId);
-  const proposed = await proposedFor(deps, m.clinicId);
-  const saved = await proposed.protocol(appointmentId);
+  const backend = await protocolBackend(deps, m.clinicId);
+  if (backend.kind === "draft") {
+    const draft = draftStoreFor(deps, deps.now).get(m.clinicId, appointmentId);
+    return draft ? toProtocol(draft, "draft") : null;
+  }
+  const saved = await backend.proposed.protocol(appointmentId);
   return saved ? toProtocol(saved) : null;
 }
 
@@ -423,6 +455,14 @@ export async function saveProtocol(
 ): Promise<Protocol> {
   const row = await loadOwnVisit(deps, m, appointmentId);
   if (statusOf(row) === "cancelled") throw new AppError("APPOINTMENT_CANCELLED");
+  const backend = await protocolBackend(deps, m.clinicId);
+  // «Итоговый» means «in MyDoc»: without a MyDoc method only a DuoHealth draft is honest.
+  if (backend.kind === "draft" && body.status === "final") {
+    throw new AppError(
+      "CAPABILITY_UNAVAILABLE",
+      "Итоговый протокол сохраняется в MyDoc, а метода API для этого пока нет. Сохраните черновик.",
+    );
+  }
   const template = await getTemplate(deps, m, body.templateId);
   const fields = validateProtocolValues(template, body.values, body.status);
   if (Object.keys(fields).length) {
@@ -434,7 +474,21 @@ export async function saveProtocol(
       { fields },
     );
   }
-  const proposed = await proposedFor(deps, m.clinicId);
+  if (backend.kind === "draft") {
+    const draft = draftStoreFor(deps, deps.now).save(m.clinicId, {
+      journal_id: appointmentId,
+      template_id: body.templateId,
+      values: body.values,
+      author_id: doctorId(m),
+    });
+    await audit(deps, auth, "protocol.draft", {
+      clinicId: m.clinicId,
+      entity: "appointment",
+      entityId: appointmentId,
+    });
+    return toProtocol(draft, "draft");
+  }
+  const proposed = backend.proposed;
   const before = body.status === "final" ? await proposed.protocol(appointmentId) : null;
   const saved = await proposed
     .saveProtocol(appointmentId, {
