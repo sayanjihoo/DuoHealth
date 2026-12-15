@@ -49,6 +49,39 @@ const deviceOf = (req: FastifyRequest): string | null =>
   (req.headers["x-device"] as string | undefined) ?? req.headers["user-agent"] ?? null;
 
 /** Creates the user, links clinics for every proven role and opens a session in `role`. */
+/**
+ * Clinic-issued accounts: a refresh re-checks the person's record in MyDoc (the card still has
+ * the login phone; the doctor's user still exists) and renews the 30-minute live link. When MyDoc
+ * refuses or is down, the link is left to expire — the session itself is not extended to data.
+ */
+async function reverifyLiveLink(
+  deps: GatewayDeps,
+  userId: string,
+  role: Role,
+  log: { warn: (obj: object, msg: string) => void },
+): Promise<void> {
+  if (!deps.authProvider.reverify) return;
+  const user = await deps.storage.users.findById(userId);
+  if (!user) return;
+  try {
+    const identity = await deps.authProvider.reverify(user.phone, role);
+    if (!identity) return;
+    if (role === "patient" && identity.patient?.cards) {
+      await linkResolvedCards(
+        deps.storage,
+        deps.registry,
+        user.id,
+        identity.patient.cards,
+        deps.now,
+      );
+    } else if (role === "doctor" && identity.doctor) {
+      await linkDoctorAccess(deps.storage, deps.registry, user.id, identity, deps.now);
+    }
+  } catch (error) {
+    log.warn({ code: (error as { code?: string }).code ?? "error" }, "live link not renewed");
+  }
+}
+
 async function establishSession(
   deps: GatewayDeps,
   identity: AuthIdentity,
@@ -203,7 +236,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: GatewayDeps): voi
         response: { 200: z.object({ tokens: AuthTokensSchema }) },
       },
     },
-    async (req) => ({ tokens: (await deps.sessions.refresh(req.body.refreshToken)).tokens }),
+    async (req) => {
+      const { session, tokens } = await deps.sessions.refresh(req.body.refreshToken);
+      await reverifyLiveLink(deps, session.userId, session.activeRole, req.log);
+      return { tokens };
+    },
   );
 }
 

@@ -57,6 +57,15 @@ export class ClinicAccountsAuthProvider implements AuthProvider {
     }
   }
 
+  /** Same MyDoc lookup as at login; the refresh token already proved the password once. */
+  async reverify(phone: string, role: Role): Promise<AuthIdentity | null> {
+    const account = this.accounts.find((a) => a.phone === phone && a.role === role);
+    if (!account) return null;
+    return account.role === "patient"
+      ? this.patientIdentity(account)
+      : this.doctorIdentity(account);
+  }
+
   async requestOtp(): Promise<{ expiresInSec: number }> {
     throw new AppError(
       "CAPABILITY_UNAVAILABLE",

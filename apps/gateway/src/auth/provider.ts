@@ -25,6 +25,12 @@ export interface AuthProvider {
   loginWithPassword(phone: string, password: string, role: Role): Promise<AuthIdentity | null>;
   requestOtp(phone: string): Promise<{ expiresInSec: number; demoHint?: string }>;
   loginWithOtp(phone: string, code: string): Promise<AuthIdentity | null>;
+  /**
+   * Re-checks in MyDoc, without a password, the record an existing session is bound to (on token
+   * refresh), so a live link stays current while the session is valid. null — not an account of
+   * this provider. Throws when MyDoc refuses or does not answer.
+   */
+  reverify?(phone: string, role: Role): Promise<AuthIdentity | null>;
 }
 
 export const DEMO_PASSWORD = "demo1234";

@@ -84,6 +84,50 @@ describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => 
     expect(md.records).toBe("live");
   });
 
+  it("renews the 30-minute live link on refresh, and lets it lapse when MyDoc refuses", async () => {
+    let now = Date.now();
+    let misDown = false;
+    h = await createHarness({
+      config: LIVE,
+      now: () => now,
+      wrapFetch: (f) =>
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          const url = new URL(String(input));
+          if (misDown && url.pathname.endsWith("/patients"))
+            return new Response(null, { status: 503 });
+          return f(input, init);
+        }) as typeof fetch,
+    });
+    const memberships = async (token: string) =>
+      ((await h!.get("/v1/me", token)).json() as { memberships: { clinicId: string }[] })
+        .memberships;
+    const first = (await login("patient", "77000000001", "clinic-issued-1")).json() as AuthResponse;
+    expect(await memberships(first.tokens.accessToken)).toMatchObject([{ clinicId: "md" }]);
+
+    // 31 minutes later the link is stale; a refresh re-checks the card in MyDoc and renews it.
+    now += 31 * 60_000;
+    const renewed = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: first.tokens.refreshToken },
+    });
+    expect(renewed.statusCode).toBe(200);
+    const second = (renewed.json() as { tokens: AuthResponse["tokens"] }).tokens;
+    expect(await memberships(second.accessToken)).toMatchObject([{ clinicId: "md" }]);
+
+    // MyDoc down at the next refresh: the session continues, but no stale access to records.
+    now += 31 * 60_000;
+    misDown = true;
+    const lapsed = await h.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: second.refreshToken },
+    });
+    expect(lapsed.statusCode).toBe(200);
+    const third = (lapsed.json() as { tokens: AuthResponse["tokens"] }).tokens;
+    expect(await memberships(third.accessToken)).toEqual([]);
+  });
+
   it("refuses a wrong password, an unknown phone and the wrong role alike", async () => {
     h = await createHarness({ config: LIVE });
     for (const [kind, phone, password] of [
@@ -118,7 +162,9 @@ describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => 
 
   it("keeps a DuoHealth protocol draft for a live clinic, labelled, never as final", async () => {
     h = await createHarness({ config: LIVE });
-    const auth = (await login("doctor", "+7 999 000 00 61", "clinic-issued-2")).json() as AuthResponse;
+    const auth = (
+      await login("doctor", "+7 999 000 00 61", "clinic-issued-2")
+    ).json() as AuthResponse;
     const t = auth.tokens.accessToken;
     // Any visit of this doctor in the next weeks.
     let visitId: number | undefined;
@@ -130,8 +176,9 @@ describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => 
     }
     expect(visitId).toBeDefined();
     const visit = await h.get(`/v1/doctor/clinics/md/appointments/${visitId}`, t);
-    expect((visit.json() as { appointment: { actions: { protocol: string } } }).appointment.actions)
-      .toMatchObject({ protocol: "edit" });
+    expect(
+      (visit.json() as { appointment: { actions: { protocol: string } } }).appointment.actions,
+    ).toMatchObject({ protocol: "edit" });
 
     const templates = await h.get("/v1/doctor/clinics/md/protocol-templates", t);
     const list = templates.json() as { mode: string; templates: { id: number; name: string }[] };
@@ -253,7 +300,10 @@ describe("sign-in of clinic-issued accounts bound to live MyDoc records", () => 
           if (!new URL(String(input)).pathname.endsWith("/patients")) return res;
           const body = (await res.json()) as { Data: { id: number; iin: string }[] };
           // A relative's card with the same phone but another ИИН.
-          body.Data = body.Data.flatMap((p) => [p, { ...p, id: p.id + 90_000, iin: "999999999999" }]);
+          body.Data = body.Data.flatMap((p) => [
+            p,
+            { ...p, id: p.id + 90_000, iin: "999999999999" },
+          ]);
           return Response.json(body);
         }) as typeof fetch,
     });
@@ -314,9 +364,7 @@ describe("configuration of the live stand", () => {
   });
 
   it("rejects an ИИН that is not 12 digits or set for a doctor, without echoing it", () => {
-    expect(() => testConfig({ ...base, MYDOC_ACCOUNT_PATIENT_IIN: "12345" })).toThrow(
-      /12 digits/,
-    );
+    expect(() => testConfig({ ...base, MYDOC_ACCOUNT_PATIENT_IIN: "12345" })).toThrow(/12 digits/);
     expect(() => testConfig({ ...base, MYDOC_ACCOUNT_DOCTOR_IIN: "000000000101" })).toThrow(
       /patients only/,
     );

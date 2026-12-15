@@ -347,6 +347,117 @@ describe.skipIf(!url)("gateway restart on PostgreSQL", () => {
   });
 });
 
+describe.skipIf(!url)("live clinic accounts across a gateway restart on PostgreSQL", () => {
+  it("keeps valid sessions, refuses revoked, reused and foreign ones", async () => {
+    const { buildGateway } = await import("../app");
+    const { createInjectFetch } = await import("@mydoc/mock-mydoc/testing");
+    const { testConfig, TEST_TOKENS } = await import("./harness");
+    const schema = schemaName("live_restart");
+    const mock = buildMockApp({ tokens: TEST_TOKENS, publicBaseUrl: "http://mock.test" });
+    await mock.ready();
+    // Synthetic live clinic "md" served by the mock (card 1501 has phone +7 700 000 00 01).
+    const LIVE = {
+      AUTH_PROVIDER: "mydoc",
+      DEMO_SEED_CLINICS: "false",
+      MYDOC_CLINIC_MD_TOKEN: TEST_TOKENS.alpha,
+      MYDOC_CLINIC_MD_NAME: "MD",
+      MYDOC_CLINIC_MD_URL: "https://live.test/api",
+      MYDOC_CLINIC_MD_SOURCE_ID: "1",
+      MYDOC_ACCOUNT_PATIENT_ROLE: "patient",
+      MYDOC_ACCOUNT_PATIENT_CLINIC: "md",
+      MYDOC_ACCOUNT_PATIENT_PHONE: "+7 700 000 00 01",
+      MYDOC_ACCOUNT_PATIENT_PASSWORD: "clinic-issued-1",
+      MYDOC_ACCOUNT_DOCTOR_ROLE: "doctor",
+      MYDOC_ACCOUNT_DOCTOR_CLINIC: "md",
+      MYDOC_ACCOUNT_DOCTOR_PHONE: "+7 999 000 00 61",
+      MYDOC_ACCOUNT_DOCTOR_PASSWORD: "clinic-issued-2",
+      MYDOC_ACCOUNT_DOCTOR_USER_ID: "1103",
+    };
+    const start = async () =>
+      buildGateway({
+        config: testConfig(LIVE),
+        storage: await postgres(schema),
+        mydocFetch: createInjectFetch(mock),
+        logger: false,
+      });
+    type Tokens = { accessToken: string; refreshToken: string };
+    const login = async (
+      app: Awaited<ReturnType<typeof start>>["app"],
+      kind: string,
+      phone: string,
+      password: string,
+    ) => {
+      const res = await app.inject({
+        method: "POST",
+        url: `/v1/auth/${kind}/login`,
+        payload: { phone, password },
+      });
+      expect(res.statusCode).toBe(200);
+      return (res.json() as { tokens: Tokens }).tokens;
+    };
+    const bearer = (t: string) => ({ authorization: `Bearer ${t}` });
+
+    const one = await start();
+    const patient = await login(one.app, "patient", "77000000001", "clinic-issued-1");
+    const doctor = await login(one.app, "doctor", "79990000061", "clinic-issued-2");
+    const out = await one.app.inject({
+      method: "POST",
+      url: "/v1/auth/logout",
+      headers: bearer(doctor.accessToken),
+    });
+    expect(out.statusCode).toBe(204);
+    await one.app.close();
+
+    const two = await start();
+    // 1–3: the patient's session survives the restart and reads their own MIS visits.
+    const visits = await two.app.inject({
+      method: "GET",
+      url: "/v1/patient/appointments?scope=past",
+      headers: bearer(patient.accessToken),
+    });
+    expect(visits.statusCode).toBe(200);
+    const refreshed = await two.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: patient.refreshToken },
+    });
+    expect(refreshed.statusCode).toBe(200);
+    // A rotated refresh token is single-use: replaying it is refused.
+    const replay = await two.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: patient.refreshToken },
+    });
+    expect(replay.statusCode).toBe(401);
+    // 5: the doctor logged out before the restart — neither token comes back.
+    for (const res of [
+      await two.app.inject({
+        method: "POST",
+        url: "/v1/auth/refresh",
+        payload: { refreshToken: doctor.refreshToken },
+      }),
+      await two.app.inject({
+        method: "GET",
+        url: "/v1/doctor/clinics/md/protocol-templates",
+        headers: bearer(doctor.accessToken),
+      }),
+    ])
+      expect(res.statusCode).toBe(401);
+    // 6: a patient token never opens the doctor's workspace.
+    const foreign = await two.app.inject({
+      method: "GET",
+      url: "/v1/doctor/clinics/md/protocol-templates",
+      headers: bearer((refreshed.json() as { tokens: Tokens }).tokens.accessToken),
+    });
+    expect([401, 403]).toContain(foreign.statusCode);
+    // 4: a forged or garbage token is refused.
+    const forged = await two.app.inject({ method: "GET", url: "/v1/me", headers: bearer("x.y.z") });
+    expect(forged.statusCode).toBe(401);
+    await two.app.close();
+    await mock.close();
+  });
+});
+
 describe("storage configuration", () => {
   const base = {
     JWT_SECRET: "x".repeat(40),
