@@ -11,9 +11,16 @@
 | --- | --- |
 | Ветка разработки | `claude/ecstatic-newton-cvl1lh` = `main` (`ff5a0ff`, хотфикс страницы жюри) + тег `infinity-ai-final-0.1.0` (`659fa1b`) + работа к финалу. `main`, теги `jury-mvp-0.1.0`/`infinity-ai-final-0.1.0`, Railway и мобильные бинарники **не трогать** без решения команды |
 | Старая ветка | `claude/focused-dijkstra-2l9hpv` — история до 11 дек, полностью заменена `main`; не продолжать |
-| Тесты | `pnpm test` — **362 PASS, 2 SKIP** (Expo Go 5, shared 147, mydoc-client 14, mock 16, gateway 180); на PostgreSQL 16 `TEST_DATABASE_URL=… pnpm --filter @mydoc/gateway test` — **177 PASS** (LOCAL VERIFIED, 14 дек) |
+| Тесты | `pnpm test` — **366 PASS, 2 SKIP** (shared 150, mydoc-client 14, mock 16, gateway 186; LOCAL VERIFIED, 15 дек); на PostgreSQL 16 `TEST_DATABASE_URL=… pnpm --filter @mydoc/gateway test` — 177 PASS (14 дек) |
 | Живой MyDoc | Тестовый подписчик, филиалы MD (id 2) и MD‑2 (id 19). Чтение каталога и одна согласованная запись подтверждены 13 дек (`docs/production/evidence/p0-mydoc.jsonl`). Из облачной среды агента `api.my-doc.kz` и Railway **недоступны** (сеть) и токена нет — живые прогоны делает владелец |
 | Пилот | `PILOT_CANDIDATE_BLOCKED` — см. ворота ниже |
+
+### Ответ на замечания жюри (15 дек)
+
+Подробно, по каждому замечанию — `docs/jury-improvements.md`. Коротко: черновики протокола
+врача на живой клинике (в MyDoc не уходят, итоговый отклоняется), ИИН как главный ключ карточки
+(`MYDOC_ACCOUNT_<KEY>_IIN`), сессии live-demo можно держать в PostgreSQL, сводка дня у врача,
+независимый набор Infinity на 105 запросов, EAS-профиль `live-demo-testflight`.
 
 ### Что добавлено к финалу (14 дек)
 
