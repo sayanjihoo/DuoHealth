@@ -36,6 +36,31 @@ function makeClient(fetchFn: typeof fetch, minTimeMs = 0) {
 }
 
 describe("MyDocClient transport", () => {
+  it("reads visits from /patientseeing and switches once to the documented /patient-seeing", async () => {
+    const { fn, calls } = fakeFetch(({ url }) =>
+      url.pathname.endsWith("/patientseeing")
+        ? json({ IsSuccess: false, Error: "Ресурс не найден", Data: null, Pagination: null })
+        : ok([{ id: 55, patient_id: 1 }], { HasMore: false, NextCursor: null }),
+    );
+    const client = makeClient(fn);
+    const first = await client.patientSeeing({ patient_id: 1 }, { maxPages: 1 });
+    expect(first.items.map((v) => v.id)).toEqual([55]);
+    await client.patientSeeing({ patient_id: 1 }, { maxPages: 1 });
+    expect(calls.map((c) => c.url.pathname)).toEqual([
+      "/api/patientseeing",
+      "/api/patient-seeing",
+      "/api/patient-seeing",
+    ]);
+  });
+
+  it("does not hide a real error behind the route fallback", async () => {
+    const { fn, calls } = fakeFetch(() => json({ error: "boom" }, 500));
+    await expect(
+      makeClient(fn).patientSeeing({ patient_id: 1 }, { maxPages: 1 }),
+    ).rejects.toThrow();
+    expect(calls.every((c) => c.url.pathname === "/api/patientseeing")).toBe(true);
+  });
+
   it("sends the raw token without Bearer and encodes the query", async () => {
     const { fn, calls } = fakeFetch(() => ok([{ id: 1 }]));
     const client = makeClient(fn);

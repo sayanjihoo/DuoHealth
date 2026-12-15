@@ -1,5 +1,5 @@
 import type Bottleneck from "bottleneck";
-import { MyDocError } from "./errors";
+import { isMyDocError, MyDocError } from "./errors";
 import { isDroppedByLimiter, PRIORITY, waitForDispatch, type Priority } from "./limiter";
 import type * as T from "./types";
 
@@ -300,9 +300,17 @@ export class MyDocClient {
    * 8. Visits with protocol groups, read only (cursor). The docs say /patient-seeing, but the live
    * API answers that path with «Ресурс не найден» — it serves /patientseeing (checked 10 Dec 2026).
    */
-  patientSeeing(q: T.PatientSeeingQuery, opts?: { maxPages?: number; priority?: Priority }) {
-    return this.listCursor<T.MyDocPatientSeeing>("/patientseeing", q, opts);
+  async patientSeeing(q: T.PatientSeeingQuery, opts?: { maxPages?: number; priority?: Priority }) {
+    try {
+      return await this.listCursor<T.MyDocPatientSeeing>(this.seeingPath, q, opts);
+    } catch (error) {
+      // If MyDoc aligns the route with its documentation, switch once to the other spelling.
+      if (!isRouteMissing(error)) throw error;
+      this.seeingPath = this.seeingPath === "/patientseeing" ? "/patient-seeing" : "/patientseeing";
+      return this.listCursor<T.MyDocPatientSeeing>(this.seeingPath, q, opts);
+    }
   }
+  private seeingPath: "/patientseeing" | "/patient-seeing" = "/patientseeing";
   /** 9. GET /journal (cursor) — appointments. */
   journal(q: T.JournalQuery, opts?: { maxPages?: number; priority?: Priority }) {
     return this.listCursor<T.MyDocJournalRecord>("/journal", q, opts);
@@ -429,4 +437,11 @@ export class MyDocClient {
   ): Promise<D> {
     return (await this.request<D>(method, path, options)).data;
   }
+}
+
+/** «Ресурс не найден» / HTTP 404 for the route itself, not an empty result. */
+function isRouteMissing(error: unknown): boolean {
+  if (!isMyDocError(error)) return false;
+  if (error.httpStatus === 404) return true;
+  return /ресурс не найден/i.test(error.apiMessage ?? "");
 }
